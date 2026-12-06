@@ -45,6 +45,8 @@ Rapira also sets CGI server variables:
 - For Unix socket clients, `REMOTE_ADDR` is `127.0.0.1` and `REMOTE_PORT` is `0`.
 - `PATH_INFO` is unset. `$_SERVER['HTTPS']` is always empty, and `REQUEST_SCHEME` is always `http`. Configure your application to read forwarded headers behind a TLS proxy.
 
+When [OpenTelemetry](/docs/opentelemetry/#host-spans) is enabled, Rapira replaces incoming `traceparent` headers with the host server span context while preserving `tracestate` and `baggage`. When OpenTelemetry is disabled, trace headers pass to PHP unchanged.
+
 ## Repeated headers
 
 HTTP permits repeated headers, while CGI stores one string per key. Rapira combines repeated headers by syntax:

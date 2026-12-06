@@ -339,7 +339,7 @@ An interceptor can also reject a call before PHP runs with its own status, such 
 
 Read request metadata from `$call->getContext()->metadata`. `values($name)` returns all values for `$name` in arrival order (case-insensitive). The read-only `entries` array stores lowercase names.
 
-Rapira strips transport headers (`grpc-timeout`, `content-type`, `te`) and drops non-printable ASCII text values. For `-bin` keys, Rapira splits values on `,`, base64-decodes each piece into raw bytes, and drops pieces that fail to decode.
+Rapira strips transport headers (`grpc-timeout`, `content-type`, `te`) and drops non-printable ASCII text values. For `-bin` keys, Rapira splits values on `,`, base64-decodes each piece into raw bytes, and drops pieces that fail to decode. When [OpenTelemetry](/docs/opentelemetry/#host-spans) is enabled, Rapira replaces incoming `traceparent` metadata with the host server span context while preserving `tracestate` and `baggage`. When OpenTelemetry is disabled, trace headers pass to PHP unchanged.
 
 Set response metadata before calling `respond()` or `fail()`:
 

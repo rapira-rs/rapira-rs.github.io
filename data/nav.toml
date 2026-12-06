@@ -85,6 +85,10 @@ key = "sidebar_group_running"
   key = "sidebar_observability"
 
   [[groups.items]]
+  page = "/docs/opentelemetry"
+  key = "sidebar_opentelemetry"
+
+  [[groups.items]]
   page = "/docs/packing"
   key = "sidebar_packing"
 

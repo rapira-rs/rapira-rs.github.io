@@ -45,6 +45,8 @@ Rapira 还会设置 CGI 服务器变量：
 - 对于 Unix socket 客户端，`REMOTE_ADDR` 为 `127.0.0.1`，`REMOTE_PORT` 为 `0`。
 - `PATH_INFO` 不设置。`$_SERVER['HTTPS']` 始终为空，`REQUEST_SCHEME` 始终为 `http`。在 TLS 代理后端运行时，请配置应用读取转发请求头。
 
+启用 [OpenTelemetry](/zh/docs/opentelemetry/#host-spans) 时，Rapira 会将传入的 `traceparent` 请求头替换为宿主服务端 span 上下文，同时保留 `tracestate` 和 `baggage`。禁用 OpenTelemetry 时，追踪请求头会原样传递给 PHP。
+
 ## 重复请求头
 
 HTTP 允许重复的请求头，而 CGI 为每个键保存单个字符串。Rapira 按语法合并重复请求头：

@@ -45,6 +45,8 @@ Rapira ustawia również zmienne serwera CGI:
 - Dla klientów na gnieździe Unix `REMOTE_ADDR` wynosi `127.0.0.1`, a `REMOTE_PORT` wynosi `0`.
 - `PATH_INFO` nie jest ustawiane. `$_SERVER['HTTPS']` jest zawsze puste, a `REQUEST_SCHEME` to zawsze `http`. Skonfiguruj aplikację, aby odczytywała nagłówki przekazane zza proxy TLS.
 
+Gdy włączone jest [OpenTelemetry](/pl/docs/opentelemetry/#host-spans), Rapira zastępuje przychodzące nagłówki `traceparent` kontekstem spanu serwera hosta, zachowując `tracestate` i `baggage`. Gdy OpenTelemetry jest wyłączone, nagłówki śledzenia trafiają do PHP bez zmian.
+
 ## Powtarzane nagłówki
 
 HTTP dopuszcza powtarzane nagłówki, podczas gdy CGI przechowuje jeden ciąg na klucz. Rapira łączy powtarzane nagłówki zgodnie ze składnią:

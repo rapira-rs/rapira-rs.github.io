@@ -41,6 +41,7 @@ http = "warn"
 | `grpc` | gRPC 监听器、传输故障、停机 |
 | `net` | HTTP 和 gRPC 监听器的 accept 循环和 accept 错误 |
 | `observability` | [指标与探针监听器](/zh/docs/observability)：监听器、排空、故障 |
+| `otel` | [OpenTelemetry](/zh/docs/opentelemetry/#monitoring)：无效 PHP span ID 警告与停机刷新警告 |
 | `php` | 来自 PHP 的输出与诊断信息 |
 | `app` | 通过 `\Rapira\log()` 写入的应用记录 |
 

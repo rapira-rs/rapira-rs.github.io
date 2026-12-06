@@ -123,8 +123,9 @@ Etykieta `pool` ma wartość `http` lub `grpc`. Jedna jednostka pracy to jedna w
 | `rapira_requests_queued` | gauge | `pool` | Jednostki czekające w kolejce puli. |
 | `rapira_script_restarts_total` | counter | `pool` | Recyklingi aplikacji w wątkach workerów (`max_requests`, przeładowania lub błędy krytyczne). |
 | `rapira_build_info` | gauge | `version`, `php_version` | Wersje Rapiry i zlinkowanego PHP (wartość zawsze `1`). |
+| `rapira_otel_spans_dropped_total` | counter | brak | Spany OpenTelemetry odrzucone z powodu nieprawidłowych identyfikatorów lub pełnej kolejki partii. |
 
-Liczniki żądań śledzą wyłącznie pracę pul PHP. Pomijają ruch obsłużony przed przekazaniem do PHP, taki jak pliki statyczne, zniekształcone żądania HTTP, odrzucenia uwierzytelniania gRPC, nieprawidłowy JSON, kontrole stanu i refleksja. Zakończone `fail()` w gRPC liczy się jako obsłużone, nie jako błąd hosta, a późniejsze błędy konwersji Connect JSON nie zwiększają `rapira_requests_failed_total`. Nie używaj `rapira_requests_failed_total` do zliczania statusów gRPC innych niż OK.
+`rapira_otel_spans_dropped_total` pojawia się tylko wtedy, gdy włączone jest [OpenTelemetry](/pl/docs/opentelemetry/#monitoring). Liczniki żądań śledzą wyłącznie pracę pul PHP. Pomijają ruch obsłużony przed przekazaniem do PHP, taki jak pliki statyczne, zniekształcone żądania HTTP, odrzucenia uwierzytelniania gRPC, nieprawidłowy JSON, kontrole stanu i refleksja. Zakończone `fail()` w gRPC liczy się jako obsłużone, nie jako błąd hosta, a późniejsze błędy konwersji Connect JSON nie zwiększają `rapira_requests_failed_total`. Nie używaj `rapira_requests_failed_total` do zliczania statusów gRPC innych niż OK.
 
 Liczniki zerują się wyłącznie po restarcie serwera. Pobranie metryk czyta pamięć wewnątrz procesu bez dotykania `/proc`.
 

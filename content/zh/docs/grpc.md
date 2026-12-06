@@ -339,7 +339,7 @@ Rapira 不会自动捕获 `Rapira\Grpc\Exception\GrpcException`。请自行捕�
 
 从 `$call->getContext()->metadata` 读取请求元数据。`values($name)` 按到达顺序返回 `$name` 的所有值（不区分大小写）。只读的 `entries` 数组以小写名称存储键。
 
-Rapira 会移除传输层请求头（`grpc-timeout`、`content-type`、`te`），并丢弃非可打印 ASCII 的文本值。对于 `-bin` 键，Rapira 按 `,` 分割值、对每段进行 base64 解码为原始字节，并丢弃解码失败的段。
+Rapira 会移除传输层请求头（`grpc-timeout`、`content-type`、`te`），并丢弃非可打印 ASCII 的文本值。对于 `-bin` 键，Rapira 按 `,` 分割值、对每段进行 base64 解码为原始字节，并丢弃解码失败的段。启用 [OpenTelemetry](/zh/docs/opentelemetry/#host-spans) 时，Rapira 会将传入的 `traceparent` 元数据替换为宿主服务端 span 上下文，同时保留 `tracestate` 和 `baggage`。禁用 OpenTelemetry 时，追踪请求头会原样传递给 PHP。
 
 在调用 `respond()` 或 `fail()` 前设置响应元数据：
 

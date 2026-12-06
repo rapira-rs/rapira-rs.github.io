@@ -9,7 +9,7 @@ Pasa la ruta del archivo de configuración como único argumento a `rapira serve
 rapira serve /etc/rapira/rapira.toml
 ```
 
-Configura al menos una sección de protocolo: `[http]`, `[grpc]` o ambas. Las secciones opcionales son `[observability]` (métricas y sondas de salud), `[server]` (ajustes globales del servidor) y `[log]` (registro en stderr). Las claves omitidas usan valores predeterminados integrados.
+Configura al menos una sección de protocolo: `[http]`, `[grpc]` o ambas. Las secciones opcionales son `[observability]` (métricas y sondas de salud), `[otel]` (exportación de trazas OpenTelemetry), `[server]` (ajustes globales del servidor) y `[log]` (registro en stderr). Las claves omitidas usan valores predeterminados integrados.
 
 > [!NOTE]
 > **¿Actualizas desde v0.9?** v0.10 renombra `[supervisor]` a `[server]`, `process_control_timeout_secs` a `stop_timeout_secs` y `processes` a `workers`, y elimina `max_memory_mb` e `io_threads`. Consulta [Cambios incompatibles y cómo actualizar](/es/docs/releases/#v0-10-0-breaking-changes).
@@ -90,6 +90,14 @@ keepalive_timeout_secs = 60           # Opcional.
 [observability.metrics]               # Activa GET /metrics. Activa esto, las sondas o ambos.
 
 [observability.probes]                # Activa GET /livez y GET /readyz.
+
+[otel]                                # Opcional. Exportación de trazas OTLP de OpenTelemetry.
+endpoint = "http://127.0.0.1:4318"    # Opcional. Toma por defecto las variables OTEL_* o localhost:4318.
+protocol = "http/protobuf"            # "http/protobuf", "http/json" o "grpc".
+service_name = "my-php-app"           # Opcional. Anula OTEL_SERVICE_NAME.
+
+[otel.headers]                        # Opcional. Cabeceras de metadatos para peticiones OTLP.
+authorization = "Bearer ..."
 
 [server]                              # Opcional. Ajustes globales del servidor.
 pidfile = "/run/rapira.pid"           # Opcional. Las rutas relativas usan el directorio de este archivo.
@@ -242,6 +250,19 @@ Inicia un hilo dedicado sin PHP (`rapira-obs`) que sirve métricas y sondas de s
 
 Activa al menos una subtabla. Ninguna subtabla acepta claves.
 
+## La sección `[otel]` {#otel}
+
+Configura la exportación de trazas OTLP para spans de servidor HTTP y gRPC del host y llamadas PHP a `Rapira\OpenTelemetry\export_span()`. Requiere `[http]` o `[grpc]` en el mismo archivo. Consulta [OpenTelemetry](/es/docs/opentelemetry/).
+
+| Clave | Tipo | Por defecto | Significado |
+| --- | --- | --- | --- |
+| `endpoint` | cadena | sin definir | URL OTLP `http://` o `https://` con host. Añade `/v1/traces` en rutas vacías o `/` para protocolos HTTP, y elimina una `/` final para `grpc`. Anula `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` y `OTEL_EXPORTER_OTLP_ENDPOINT`. |
+| `protocol` | `"http/protobuf"` \| `"http/json"` \| `"grpc"` | `"http/protobuf"` | Protocolo de transporte OTLP. Anula `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` y `OTEL_EXPORTER_OTLP_PROTOCOL`. |
+| `service_name` | cadena | sin definir | Atributo de recurso `service.name` no vacío. Anula `OTEL_SERVICE_NAME` y `OTEL_RESOURCE_ATTRIBUTES`. |
+| `[otel.headers]` | tabla de cadena a cadena | vacía | Cabeceras de metadatos HTTP o gRPC enviadas con las exportaciones OTLP. Se combina con `OTEL_EXPORTER_OTLP_TRACES_HEADERS` y `OTEL_EXPORTER_OTLP_HEADERS` (las cabeceras del entorno anulan las claves coincidentes). |
+
+Rapira activa OpenTelemetry cuando `[otel]` está presente, `OTEL_TRACES_EXPORTER=otlp`, o una variable de endpoint OTLP no está vacía, salvo que `OTEL_SDK_DISABLED=true` o `OTEL_TRACES_EXPORTER=none`. Configura el muestreo, el agrupamiento en lotes, la compresión, los timeouts de exportación, los límites de spans y los atributos de recurso mediante variables de entorno `OTEL_*` estándar. Consulta [Configuración y variables de entorno `OTEL_*`](/es/docs/opentelemetry/#configuration).
+
 ## La sección `[server]`
 
 Ajustes de proceso globales del servidor. Consulta [En producción](/es/docs/deployment).
@@ -274,7 +295,7 @@ Las claves de `[log.targets]` deben empezar con una letra, dígito o `_` y conte
 
 ## Reglas de validación
 
-Rapira rechaza tablas desconocidas, claves desconocidas, claves mal ubicadas y valores no válidos al arrancar en lugar de usar valores predeterminados. Las únicas tablas de clave abierta son `[http.pool.env]`, `[grpc.pool.env]` y `[log.targets]`. Las tablas `env` de los pools rechazan nombres vacíos, nombres con `=` o NUL, y valores con NUL. `[log.targets]` acepta nombres de target que coincidan con [`[log]`](#log). El número de workers, tamaños de cuerpo y límites de subida deben ser al menos `1`; toda clave `*_secs` debe estar entre `1` y `86400` (`request_terminate_timeout_secs` también acepta `0`).
+Rapira rechaza tablas desconocidas, claves desconocidas, claves mal ubicadas y valores no válidos al arrancar en lugar de usar valores predeterminados. Las únicas tablas de clave abierta son `[http.pool.env]`, `[grpc.pool.env]`, `[otel.headers]` y `[log.targets]`. Las tablas `env` de los pools rechazan nombres vacíos, nombres con `=` o NUL, y valores con NUL. `[otel.headers]` exige nombres y valores de cabecera HTTP válidos. `[log.targets]` acepta nombres de target que coincidan con [`[log]`](#log). El número de workers, tamaños de cuerpo y límites de subida deben ser al menos `1`; toda clave `*_secs` debe estar entre `1` y `86400` (`request_terminate_timeout_secs` también acepta `0`).
 
 > [!WARNING]
 > Rapira lee `rapira.toml` una vez al arrancar. Las señales de recarga (`SIGHUP`, `SIGUSR2`) no recargan la configuración; reinicia Rapira después de editar `rapira.toml`.

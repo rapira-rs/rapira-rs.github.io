@@ -118,7 +118,7 @@ Rapira 在正常停机以及宿主直接退出（`70`、`101`、`124`、`130`）
 >
 > 重载仅回收 PHP 应用而不重启服务器进程。修改以下任意内容后请重启 Rapira：
 >
-> - `rapira` 二进制文件、嵌入的 `/app` VFS 应用包、`rapira.toml` 或 `php.ini`。
+> - `rapira` 二进制文件、嵌入的 `/app` VFS 应用包、`rapira.toml`、`php.ini` 或 `OTEL_*` 环境变量。
 > - `grpc.descriptor_set`（文件或 URL）、`[grpc.auth]` 令牌文件或 `opcache.preload` 脚本。
 > - 设置了 `opcache.validate_timestamps = 0` 且启用了 `opcache.restrict_api` 时的 PHP 代码。
 > - 设置了 `opcache.validate_timestamps = 0` 且启用了 `opcache.file_cache` 时的 PHP 代码。请在重载或重启前清空文件缓存目录，或将每次发布部署到新目录中。
@@ -155,6 +155,28 @@ listen = "127.0.0.1:9180"
 ```
 
 由于 `[observability]` 不带身份验证或 TLS，请将其绑定到环回地址或 Unix 套接字。请参阅[指标和健康检查](/zh/docs/observability)。
+
+## OpenTelemetry 链路追踪
+
+在 `rapira.toml` 中启用 `[otel]`，无需加载厂商 `.so` 扩展即可通过 OTLP 导出宿主与 PHP span：
+
+```toml
+[otel]
+endpoint = "https://otlp-collector.example.com"
+protocol = "http/protobuf"
+service_name = "orders-api"
+```
+
+在 systemd unit 或容器运行时中通过 `OTEL_*` 环境变量传入提供商 API 密钥、比例采样和压缩配置：
+
+```ini
+Environment=OTEL_EXPORTER_OTLP_HEADERS=api-key=...
+Environment=OTEL_TRACES_SAMPLER=parentbased_traceidratio
+Environment=OTEL_TRACES_SAMPLER_ARG=0.1
+Environment=OTEL_EXPORTER_OTLP_COMPRESSION=gzip
+```
+
+关于提供商端点、W3C 链路追踪上下文传播以及 PHP span 导出 API，请参阅 [OpenTelemetry](/zh/docs/opentelemetry/)。
 
 ## 回收与请求超时
 

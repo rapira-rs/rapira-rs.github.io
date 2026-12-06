@@ -118,7 +118,7 @@ Dla katalogów wydań z dowiązaniem symbolicznym przełącz dowiązanie symboli
 >
 > Przeładowanie poddaje recyklingowi aplikacje PHP bez restartowania procesu serwera. Zrestartuj Rapirę po zmianie któregokolwiek z poniższych:
 >
-> - Plik binarny `rapira`, osadzona paczka VFS `/app`, `rapira.toml` lub `php.ini`.
+> - Plik binarny `rapira`, osadzona paczka VFS `/app`, `rapira.toml`, `php.ini` lub zmienne środowiskowe `OTEL_*`.
 > - `grpc.descriptor_set` (plik lub URL), plik tokenów `[grpc.auth]` lub skrypty `opcache.preload`.
 > - Kod PHP przy `opcache.validate_timestamps = 0` i ustawionym `opcache.restrict_api`.
 > - Kod PHP przy `opcache.validate_timestamps = 0` i włączonym `opcache.file_cache`. Wyczyść katalog plikowej pamięci podręcznej przed przeładowaniem lub restartem, albo wdrażaj każde wydanie do nowego katalogu.
@@ -155,6 +155,28 @@ listen = "127.0.0.1:9180"
 ```
 
 Binduj `[observability]` do pętli zwrotnej lub gniazda Unix, ponieważ nie ma uwierzytelniania ani TLS. Zobacz [Metryki i kontrole stanu](/pl/docs/observability).
+
+## Śledzenie OpenTelemetry
+
+Włącz `[otel]` w `rapira.toml`, aby eksportować spany hosta i PHP przez OTLP bez rozszerzeń `.so` dostawców:
+
+```toml
+[otel]
+endpoint = "https://otlp-collector.example.com"
+protocol = "http/protobuf"
+service_name = "orders-api"
+```
+
+Przekazuj klucze API dostawców, próbkowanie proporcjonalne i kompresję przez zmienne środowiskowe `OTEL_*` w jednostce systemd lub środowisku kontenerowym:
+
+```ini
+Environment=OTEL_EXPORTER_OTLP_HEADERS=api-key=...
+Environment=OTEL_TRACES_SAMPLER=parentbased_traceidratio
+Environment=OTEL_TRACES_SAMPLER_ARG=0.1
+Environment=OTEL_EXPORTER_OTLP_COMPRESSION=gzip
+```
+
+Zobacz [OpenTelemetry](/pl/docs/opentelemetry/), aby poznać punkty końcowe dostawców, propagację śladów W3C oraz API eksportu spanów PHP.
 
 ## Recykling i limity czasu żądań
 

@@ -62,6 +62,7 @@ sidebar_static_files = "Статические файлы"
 sidebar_process_model = "Модель процессов"
 sidebar_logging = "Логирование"
 sidebar_observability = "Метрики и проверки состояния"
+sidebar_opentelemetry = "OpenTelemetry"
 sidebar_packing = "Упаковка приложения"
 sidebar_deployment = "Запуск в продакшене"
 

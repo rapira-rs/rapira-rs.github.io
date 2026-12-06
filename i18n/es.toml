@@ -62,6 +62,7 @@ sidebar_static_files = "Archivos estáticos"
 sidebar_process_model = "Modelo de procesos"
 sidebar_logging = "Registros"
 sidebar_observability = "Métricas y comprobaciones de estado"
+sidebar_opentelemetry = "OpenTelemetry"
 sidebar_packing = "Empaquetar una aplicación"
 sidebar_deployment = "En producción"
 

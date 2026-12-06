@@ -339,7 +339,7 @@ Interceptor może również odrzucić wywołanie przed uruchomieniem PHP z włas
 
 Odczytuj metadane żądania z `$call->getContext()->metadata`. `values($name)` zwraca wszystkie wartości dla `$name` w kolejności nadejścia (bez rozróżniania wielkości liter). Tablica `entries` tylko do odczytu przechowuje nazwy pisanymi małymi literami.
 
-Rapira usuwa nagłówki transportowe (`grpc-timeout`, `content-type`, `te`) i odrzuca niedrukowalne wartości tekstowe ASCII. Dla kluczy `-bin` Rapira dzieli wartości po znaku `,`, dekoduje każdy fragment z base64 do surowych bajtów i odrzuca fragmenty, których nie da się zdekodować.
+Rapira usuwa nagłówki transportowe (`grpc-timeout`, `content-type`, `te`) i odrzuca niedrukowalne wartości tekstowe ASCII. Dla kluczy `-bin` Rapira dzieli wartości po znaku `,`, dekoduje każdy fragment z base64 do surowych bajtów i odrzuca fragmenty, których nie da się zdekodować. Gdy włączone jest [OpenTelemetry](/pl/docs/opentelemetry/#host-spans), Rapira zastępuje przychodzące metadane `traceparent` kontekstem spanu serwera hosta, zachowując `tracestate` i `baggage`. Gdy OpenTelemetry jest wyłączone, nagłówki śledzenia trafiają do PHP bez zmian.
 
 Ustaw metadane odpowiedzi przed wywołaniem `respond()` lub `fail()`:
 

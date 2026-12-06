@@ -16,7 +16,7 @@ rapira pack <APP_DIR> -o <PATH>
 
 不带参数运行未打包的 `rapira` 二进制文件可打印用法帮助。运行 `rapira serve --help` 或 `rapira pack --help` 可查看子命令帮助，运行 `rapira --version` 可查看已安装版本。
 
-`rapira serve` 不接受配置标志；请在 `rapira.toml` 中设置执行模式、worker 数量和监听地址。仅 `RUST_LOG` 和 `NO_COLOR` 会覆盖 stderr 日志设置，而 `PHPRC` 和 `PHP_INI_SCAN_DIR` 控制 `php.ini` 查找。请参阅[配置](/zh/docs/configuration)。
+`rapira serve` 不接受配置标志；请在 `rapira.toml` 中设置执行模式、worker 数量和监听地址。`RUST_LOG` 和 `NO_COLOR` 会覆盖 stderr 日志设置，`PHPRC` 和 `PHP_INI_SCAN_DIR` 控制 `php.ini` 查找，而 `OTEL_*` 变量用于配置 [OpenTelemetry](/zh/docs/opentelemetry/#configuration)。请参阅[配置](/zh/docs/configuration)。
 
 ## 运行 PHP CLI 命令 {#php-cli}
 

@@ -16,7 +16,7 @@ rapira pack <APP_DIR> -o <PATH>
 
 Запустите неупакованный бинарник `rapira` без аргументов, чтобы вывести справку по использованию. Выполните `rapira serve --help` или `rapira pack --help` для справки по подкомандам и `rapira --version` для просмотра установленной версии.
 
-`rapira serve` не принимает флагов конфигурации; задавайте режимы, число воркеров и адреса прослушивания в `rapira.toml`. Только `RUST_LOG` и `NO_COLOR` переопределяют логирование в stderr, а `PHPRC` и `PHP_INI_SCAN_DIR` управляют поиском `php.ini`. См. [Конфигурация](/ru/docs/configuration/).
+`rapira serve` не принимает флагов конфигурации; задавайте режимы, число воркеров и адреса прослушивания в `rapira.toml`. `RUST_LOG` и `NO_COLOR` переопределяют логирование в stderr, `PHPRC` и `PHP_INI_SCAN_DIR` управляют поиском `php.ini`, а переменные `OTEL_*` настраивают [OpenTelemetry](/ru/docs/opentelemetry/#configuration). См. [Конфигурация](/ru/docs/configuration/).
 
 ## Запуск команд PHP CLI {#php-cli}
 

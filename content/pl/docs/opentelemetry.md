@@ -98,6 +98,21 @@ rapira serve rapira.toml
 {{< /code-tab >}}
 {{< /code-group >}}
 
+### Próbkowanie śladów {#sampling}
+
+Ustaw `OTEL_TRACES_SAMPLER` w środowisku serwera, aby kontrolować, które żądania Rapira rejestruje i eksportuje. Gdy zmienna nie jest ustawiona lub ma nierozpoznaną wartość, OpenTelemetry Rust SDK `0.33.1` używa domyślnie `parentbased_always_on`.
+
+| Sampler | Przychodzący `traceparent` | Żądania główne (bez `traceparent`) | Zachowanie |
+| --- | --- | --- | --- |
+| `parentbased_always_on` (domyślny) | Podąża za `-01` lub `-00` | Próbkuje `100%` | Rejestruje próbkowane ślady i zapisuje `-01` lub `-00` w wychodzącym `traceparent`. |
+| `parentbased_always_off` | Podąża za `-01` lub `-00` | Rejestruje `0%` | Rejestruje tylko żądania przychodzące z próbkowanym (`-01`) zdalnym rodzicem. |
+| `parentbased_traceidratio` | Podąża za `-01` lub `-00` | Próbkuje ułamek `OTEL_TRACES_SAMPLER_ARG` | Próbkuje stały ułamek żądań głównych (na przykład `0.1` dla `10%`). |
+| `always_on` | Ignoruje flagę rodzica | Próbkuje `100%` | Rejestruje i eksportuje `100%` spanów oraz zapisuje `-01`, nawet gdy przychodzący nagłówek ma `-00`. |
+| `always_off` | Ignoruje flagę rodzica | Rejestruje `0%` | Pomija atrybuty spana i eksport OTLP, ale nadal generuje identyfikatory i zapisuje `-00` w wychodzącym `traceparent`. |
+| `traceidratio` | Ignoruje flagę rodzica | Próbkuje ułamek `OTEL_TRACES_SAMPLER_ARG` | Próbkuje stały ułamek wszystkich żądań według ID śladu niezależnie od przychodzącej flagi rodzica. |
+
+Tryb `always_on` generuje największe obciążenie CPU i eksportu OTLP, ponieważ Rapira rejestruje i eksportuje każdy span. Tryb `always_off` nie rejestruje żadnych spanów, więc produkcyjne próbkowanie proporcjonalne, takie jak `parentbased_traceidratio` z `OTEL_TRACES_SAMPLER_ARG=0.1`, utrzymuje narzut między tymi dwiema granicami. Gdy `OTEL_TRACES_SAMPLER_ARG` nie jest ustawiona lub jest nieprawidłowa, samplery proporcjonalne wracają do `1.0` (`100%`).
+
 ## Dostawcy observability {#providers}
 
 Skonfiguruj natywny eksporter OTLP Rapiry zamiast ładować rozszerzenia `.so` dostawców dla PHP, takie jak `newrelic.so` lub `ddtrace.so`. Pojedynczy `BatchSpanProcessor` po stronie hosta wysyła partie asynchronicznie w środowisku I/O serwera. Takie rozwiązanie eliminuje narzut pamięciowy rozszerzeń przypadający na każdego workera i zapobiega blokującym operacjom I/O do kolektora wewnątrz wątków workerów PHP.

@@ -98,6 +98,21 @@ rapira serve rapira.toml
 {{< /code-tab >}}
 {{< /code-group >}}
 
+### Trace sampling {#sampling}
+
+Set `OTEL_TRACES_SAMPLER` in the server environment to control which requests Rapira records and exports. When unset or unrecognized, OpenTelemetry Rust SDK `0.33.1` defaults to `parentbased_always_on`.
+
+| Sampler | Incoming `traceparent` | Root requests (no `traceparent`) | Behavior |
+| --- | --- | --- | --- |
+| `parentbased_always_on` (default) | Follows `-01` or `-00` | Samples `100%` | Records sampled traces and writes `-01` or `-00` in outbound `traceparent`. |
+| `parentbased_always_off` | Follows `-01` or `-00` | Records `0%` | Records only requests that arrive with a sampled (`-01`) remote parent. |
+| `parentbased_traceidratio` | Follows `-01` or `-00` | Samples `OTEL_TRACES_SAMPLER_ARG` fraction | Samples a fixed fraction of root requests (for example `0.1` for `10%`). |
+| `always_on` | Ignores parent flag | Samples `100%` | Records and exports `100%` of spans and writes `-01`, even when an incoming header is `-00`. |
+| `always_off` | Ignores parent flag | Records `0%` | Skips span attributes and OTLP export, while still generating IDs and writing `-00` in outbound `traceparent`. |
+| `traceidratio` | Ignores parent flag | Samples `OTEL_TRACES_SAMPLER_ARG` fraction | Samples a fixed fraction of all requests by trace ID regardless of the incoming parent flag. |
+
+`always_on` produces the highest CPU and OTLP export load because Rapira records and exports every span. `always_off` records no spans, so production ratio sampling such as `parentbased_traceidratio` with `OTEL_TRACES_SAMPLER_ARG=0.1` keeps overhead between those two bounds. If `OTEL_TRACES_SAMPLER_ARG` is unset or invalid, ratio samplers fall back to `1.0` (`100%`).
+
 ## Observability providers {#providers}
 
 Configure Rapira's native OTLP exporter instead of loading vendor PHP `.so` extensions such as `newrelic.so` or `ddtrace.so`. A single host `BatchSpanProcessor` sends batches asynchronously on the server I/O runtime. This design avoids per-worker extension memory overhead and prevents blocking collector socket I/O inside PHP worker threads.

@@ -98,6 +98,21 @@ rapira serve rapira.toml
 {{< /code-tab >}}
 {{< /code-group >}}
 
+### 追踪采样 {#sampling}
+
+在服务器环境中设置 `OTEL_TRACES_SAMPLER`，以控制 Rapira 记录和导出哪些请求。未设置或值无法识别时，OpenTelemetry Rust SDK `0.33.1` 默认使用 `parentbased_always_on`。
+
+| 采样器 | 传入的 `traceparent` | 根请求（无 `traceparent`） | 行为 |
+| --- | --- | --- | --- |
+| `parentbased_always_on`（默认） | 遵循 `-01` 或 `-00` | 采样 `100%` | 记录已采样的追踪，并在传出的 `traceparent` 中写入 `-01` 或 `-00`。 |
+| `parentbased_always_off` | 遵循 `-01` 或 `-00` | 记录 `0%` | 仅记录携带已采样（`-01`）远程父上下文的请求。 |
+| `parentbased_traceidratio` | 遵循 `-01` 或 `-00` | 按 `OTEL_TRACES_SAMPLER_ARG` 比例采样 | 按固定比例采样根请求（例如 `0.1` 表示 `10%`）。 |
+| `always_on` | 忽略父标志 | 采样 `100%` | 记录并导出 `100%` 的 span 并写入 `-01`，即使传入请求头为 `-00`。 |
+| `always_off` | 忽略父标志 | 记录 `0%` | 跳过 span 属性记录和 OTLP 导出，但仍会生成 ID 并在传出的 `traceparent` 中写入 `-00`。 |
+| `traceidratio` | 忽略父标志 | 按 `OTEL_TRACES_SAMPLER_ARG` 比例采样 | 按 trace ID 以固定比例采样所有请求，忽略传入的父标志。 |
+
+`always_on` 会产生最高的 CPU 和 OTLP 导出负载，因为 Rapira 会记录并导出每一个 span。`always_off` 不记录任何 span，因此在生产中使用比例采样（例如 `parentbased_traceidratio` 配合 `OTEL_TRACES_SAMPLER_ARG=0.1`）会将开销保持在这两者之间。如果未设置或设置了无效的 `OTEL_TRACES_SAMPLER_ARG`，比例采样器会回退到 `1.0`（`100%`）。
+
 ## 可观测性提供商 {#providers}
 
 请配置 Rapira 原生 OTLP 导出器，而不要加载厂商 PHP `.so` 扩展（例如 `newrelic.so` 或 `ddtrace.so`）。单个宿主 `BatchSpanProcessor` 会在服务器 I/O 运行时上异步发送批次数据。这种设计避免了每个 worker 加载扩展的内存开销，并防止在 PHP worker 线程内因连接收集器套接字而发生阻塞 I/O。

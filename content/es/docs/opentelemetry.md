@@ -98,6 +98,21 @@ rapira serve rapira.toml
 {{< /code-tab >}}
 {{< /code-group >}}
 
+### Muestreo de trazas {#sampling}
+
+Define `OTEL_TRACES_SAMPLER` en el entorno del servidor para controlar qué peticiones registra y exporta Rapira. Si no está definida o no se reconoce, OpenTelemetry Rust SDK `0.33.1` usa `parentbased_always_on` por defecto.
+
+| Muestreador | `traceparent` entrante | Peticiones raíz (sin `traceparent`) | Comportamiento |
+| --- | --- | --- | --- |
+| `parentbased_always_on` (por defecto) | Sigue `-01` o `-00` | Muestrea el `100%` | Registra las trazas muestreadas y escribe `-01` o `-00` en el `traceparent` saliente. |
+| `parentbased_always_off` | Sigue `-01` o `-00` | Registra el `0%` | Registra solo las peticiones que llegan con un padre remoto muestreado (`-01`). |
+| `parentbased_traceidratio` | Sigue `-01` o `-00` | Muestrea la fracción de `OTEL_TRACES_SAMPLER_ARG` | Muestrea una fracción fija de las peticiones raíz (por ejemplo `0.1` para un `10%`). |
+| `always_on` | Ignora el indicador del padre | Muestrea el `100%` | Registra y exporta el `100%` de los spans y escribe `-01`, incluso cuando la cabecera entrante es `-00`. |
+| `always_off` | Ignora el indicador del padre | Registra el `0%` | Omite los atributos del span y la exportación OTLP, pero sigue generando los IDs y escribiendo `-00` en el `traceparent` saliente. |
+| `traceidratio` | Ignora el indicador del padre | Muestrea la fracción de `OTEL_TRACES_SAMPLER_ARG` | Muestrea una fracción fija de todas las peticiones por ID de traza sin tener en cuenta el indicador entrante del padre. |
+
+`always_on` genera la mayor carga de CPU y exportación OTLP porque Rapira registra y exporta cada span. `always_off` no registra ningún span, de modo que el muestreo por proporción en producción como `parentbased_traceidratio` con `OTEL_TRACES_SAMPLER_ARG=0.1` mantiene la sobrecarga entre esos dos límites. Si `OTEL_TRACES_SAMPLER_ARG` no está definida o no es válida, los muestreadores por proporción vuelven a `1.0` (`100%`).
+
 ## Proveedores de observabilidad {#providers}
 
 Configura el exportador OTLP nativo de Rapira en lugar de cargar extensiones PHP `.so` de proveedores como `newrelic.so` o `ddtrace.so`. Un único `BatchSpanProcessor` del host envía lotes de forma asíncrona en el runtime de E/S del servidor. Este diseño evita la sobrecarga de memoria de extensiones por worker e impide E/S de sockets bloqueante hacia el collector dentro de los hilos worker de PHP.

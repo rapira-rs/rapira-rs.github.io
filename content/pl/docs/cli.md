@@ -26,7 +26,7 @@ Obecnie `rapira` udostępnia wyłącznie `rapira serve` i `rapira pack`. Nie ma 
 
 Uruchamiaj `bin/console` Symfony, `artisan` Laravela, Composera, migracje lub pojedyncze skrypty PHP na jeden z poniższych sposobów:
 
-- **Standardowy obraz Docker:** `ghcr.io/rapira-rs/rapira` zawiera `/usr/local/bin/php` z tą samą wersją PHP i rozszerzeniami co serwer. We wdrożeniach Distroless uruchamiaj polecenia budowania (`composer install`, `cache:warmup`, `config:cache`) w etapie budującym. Zadania czasu działania, takie jak migracje, uruchamiaj w kontenerze korzystającym ze standardowego obrazu.
+- **Standardowy obraz Docker:** `ghcr.io/rapira-rs/rapira` zawiera `/usr/local/bin/php` z tą samą wersją PHP i dołączonymi rozszerzeniami, ale nie zawiera Composera. W razie potrzeby skopiuj Composera do obrazu (`COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`). We wdrożeniach Distroless uruchamiaj polecenia budowania (`composer install`, `cache:warmup`, `config:cache`) w etapie budującym. Zadania czasu działania, takie jak migracje, uruchamiaj w kontenerze ze standardowym obrazem zbudowanym z tymi samymi rozszerzeniami i plikami aplikacji.
 - **PHP CLI na hoście:** zainstaluj osobny plik binarny `php` CLI na maszynie hosta. Rapira nie odczytuje instalacji `php` na hoście ani z nią nie koliduje.
 
 ## Ścieżki względne

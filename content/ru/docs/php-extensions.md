@@ -134,8 +134,8 @@ extension=/opt/rapira-ext/amqp.so
 ; extension=mongodb.so
 ; extension=amqp.so
 
-; Загружайте расширения Zend (например, opcache.so на PHP 8.4 или профайлер) через zend_extension:
-; zend_extension=/opt/rapira-ext/ddtrace.so
+; Загружайте расширения Zend (например, opcache.so на PHP 8.4 или xdebug.so) через zend_extension:
+; zend_extension=/opt/rapira-ext/xdebug.so
 ```
 
 ```bash
@@ -146,7 +146,7 @@ PHPRC=/etc/rapira/php.ini PHP_INI_SCAN_DIR=/etc/rapira/conf.d rapira serve /etc/
 
 - **Статические бинарники для Linux:** когда `PHPRC` не задан, PHP читает `/etc/rapira/php/php.ini` и `/etc/rapira/php/conf.d`. Скомпилированный `extension_dir` указывает на каталог этапа сборки, поэтому задайте `extension_dir` или используйте абсолютные пути к `.so`.
 - **Динамические сборки для Linux и macOS:** встроенные пути INI и `extension_dir` указывают на каталоги этапа сборки. Задайте `PHPRC` для поиска `php.ini`. Задайте `PHP_INI_SCAN_DIR` для дополнительных файлов `.ini`. Укажите пути к расширениям явно.
-- **Архивы для Windows:** PHP читает `php.ini` из того же каталога, где лежит `rapira.exe`, и загружает ZTS-расширения `.dll` из `ext\`.
+- **Архивы для Windows:** PHP читает `php.ini` из того же каталога, где лежит `rapira.exe`, и загружает ZTS-расширения `.dll` из `ext\`. Запускайте `.\rapira.exe` из этого каталога или задайте в `extension_dir` абсолютный путь к `ext`.
 - **Упакованные исполняемые файлы:** бинарники, созданные с помощью `rapira pack`, игнорируют файлы `php.ini` хоста и `PHP_INI_SCAN_DIR`, если не задано непустое значение `PHPRC`. Вы также можете встроить файл `php.ini` с помощью `--php-ini`, указывающий на файлы `.so` на хосте. См. [Упаковка приложения](/ru/docs/packing/#php-ini-opcache).
 - **Рабочий каталог:** Rapira игнорирует `php.ini` в текущем рабочем каталоге.
 

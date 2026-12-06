@@ -134,8 +134,8 @@ extension=/opt/rapira-ext/amqp.so
 ; extension=mongodb.so
 ; extension=amqp.so
 
-; Ładuj rozszerzenia Zend (takie jak opcache.so w PHP 8.4 lub profiler) przez zend_extension:
-; zend_extension=/opt/rapira-ext/ddtrace.so
+; Ładuj rozszerzenia Zend (takie jak opcache.so w PHP 8.4 lub xdebug.so) przez zend_extension:
+; zend_extension=/opt/rapira-ext/xdebug.so
 ```
 
 ```bash
@@ -146,7 +146,7 @@ PHP używa następujących domyślnych ścieżek konfiguracji w samodzielnych ko
 
 - **Statyczne binarki dla Linuksa:** gdy `PHPRC` jest nieustawiona, PHP odczytuje `/etc/rapira/php/php.ini` i `/etc/rapira/php/conf.d`. Wkompilowany `extension_dir` wskazuje na katalog z czasu budowania, więc ustaw `extension_dir` albo użyj bezwzględnych ścieżek `.so`.
 - **Dynamiczne kompilacje dla Linuksa i macOS:** wbudowane ścieżki INI i `extension_dir` wskazują na katalogi z czasu budowania. Ustaw `PHPRC` do wyszukiwania `php.ini`. Ustaw `PHP_INI_SCAN_DIR` dla dodatkowych plików `.ini`. Jawnie podaj ścieżki rozszerzeń.
-- **Archiwa dla Windowsa:** PHP odczytuje `php.ini` z tego samego folderu co `rapira.exe` i ładuje rozszerzenia ZTS `.dll` z katalogu `ext\`.
+- **Archiwa dla Windowsa:** PHP odczytuje `php.ini` z tego samego folderu co `rapira.exe` i ładuje rozszerzenia ZTS `.dll` z katalogu `ext\`. Uruchom `.\rapira.exe` z tego folderu albo ustaw `extension_dir` na bezwzględną ścieżkę katalogu `ext`.
 - **Spakowane pliki wykonywalne:** pliki binarne utworzone przez `rapira pack` ignorują pliki `php.ini` hosta i `PHP_INI_SCAN_DIR`, chyba że ustawisz niepustą wartość `PHPRC`. Możesz też osadzić `php.ini` przez `--php-ini`, który wskazuje na pliki `.so` na hoście. Zobacz [Pakowanie aplikacji](/pl/docs/packing/#php-ini-opcache).
 - **Katalog roboczy:** Rapira ignoruje `php.ini` w bieżącym katalogu roboczym.
 

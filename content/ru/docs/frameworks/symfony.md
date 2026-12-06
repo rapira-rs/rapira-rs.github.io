@@ -15,7 +15,7 @@ Symfony работает в режиме Worker без изменения код
 
 Установите [Rapira](/ru/docs/intro/installation/) и поместите `worker.php` рядом с `composer.json`. Для обслуживания HTTP не требуется бинарник `php` на хосте. В Rapira пока нет подкоманды PHP CLI. Запускайте Composer и `bin/console` в стандартном образе Docker или с помощью бинарника `php` на хосте. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
 
-Symfony требует встроенные расширения `ctype` и `iconv` (включены во все релизы Rapira); включите оба в системном PHP CLI и при [сборке из исходников](/ru/docs/intro/build-from-source/).
+Symfony требует нативные расширения `ctype` и `iconv` (включены во все релизы Rapira). Включите оба в PHP CLI на хосте и при [сборке из исходников](/ru/docs/intro/build-from-source/).
 
 Воркер использует `symfony/dotenv` для чтения `.env` без `symfony/runtime`. Оставьте `symfony/runtime` для `bin/console` и `public/index.php`, либо удалите вызов Dotenv, если среда развёртывания передаёт все переменные.
 

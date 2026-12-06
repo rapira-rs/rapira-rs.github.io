@@ -134,8 +134,8 @@ extension=/opt/rapira-ext/amqp.so
 ; extension=mongodb.so
 ; extension=amqp.so
 
-; 使用 zend_extension 加载 Zend 扩展（例如 PHP 8.4 上的 opcache.so 或性能分析器）：
-; zend_extension=/opt/rapira-ext/ddtrace.so
+; 使用 zend_extension 加载 Zend 扩展（例如 PHP 8.4 上的 opcache.so 或 xdebug.so）：
+; zend_extension=/opt/rapira-ext/xdebug.so
 ```
 
 ```bash
@@ -146,7 +146,7 @@ PHP 在各类独立构建中使用以下默认配置：
 
 - **静态 Linux 二进制文件：**未设置 `PHPRC` 时，PHP 会读取 `/etc/rapira/php/php.ini` 和 `/etc/rapira/php/conf.d`。其编译内置的 `extension_dir` 指向构建时目录，因此请设置 `extension_dir` 或使用绝对 `.so` 路径。
 - **动态 Linux 和 macOS 构建：**内置 INI 与 `extension_dir` 路径指向构建时目录。请设置 `PHPRC` 以查找 `php.ini`，设置 `PHP_INI_SCAN_DIR` 以加载额外的 `.ini` 文件，并显式指定扩展路径。
-- **Windows 压缩包：**PHP 会读取与 `rapira.exe` 同一文件夹中的 `php.ini`，并从 `ext\` 加载 ZTS `.dll` 扩展。
+- **Windows 压缩包：**PHP 会读取与 `rapira.exe` 同一文件夹中的 `php.ini`，并从 `ext\` 加载 ZTS `.dll` 扩展。请从该文件夹运行 `.\rapira.exe`，或将 `extension_dir` 设置为 `ext` 的绝对路径。
 - **打包后的可执行文件：**除非设置了非空的 `PHPRC`，否则使用 `rapira pack` 创建的二进制文件会忽略主机 `php.ini` 文件和 `PHP_INI_SCAN_DIR`。你也可以通过 `--php-ini` 嵌入指向主机 `.so` 文件的 `php.ini`。请参阅[打包应用](/zh/docs/packing/#php-ini-opcache)。
 - **工作目录：**Rapira 会忽略当前工作目录中的 `php.ini`。
 

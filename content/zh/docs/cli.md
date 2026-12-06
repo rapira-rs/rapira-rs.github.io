@@ -26,7 +26,7 @@ rapira pack <APP_DIR> -o <PATH>
 
 可通过以下方式之一运行 Symfony `bin/console`、Laravel `artisan`、Composer、数据库迁移或单个 PHP 脚本：
 
-- **标准 Docker 镜像：**`ghcr.io/rapira-rs/rapira` 包含与服务器相同 PHP 版本和扩展的 `/usr/local/bin/php`。在 Distroless 部署中，请在 builder 阶段运行构建命令（`composer install`、`cache:warmup`、`config:cache`），并在使用标准镜像的容器中运行迁移等运行时任务。
+- **标准 Docker 镜像：**`ghcr.io/rapira-rs/rapira` 包含与服务器相同 PHP 版本和随附扩展的 `/usr/local/bin/php`，但不包含 Composer。需要时请将 Composer 复制到镜像中（`COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`）。在 Distroless 部署中，请在 builder 阶段运行构建命令（`composer install`、`cache:warmup`、`config:cache`）。请在基于标准镜像并包含相同扩展和应用文件构建的容器中运行迁移等运行时任务。
 - **主机 PHP CLI：**在主机上单独安装 `php` CLI 二进制文件。Rapira 不会读取主机安装的 `php`，也不会与其冲突。
 
 ## 相对路径

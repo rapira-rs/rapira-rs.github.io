@@ -134,8 +134,8 @@ extension=/opt/rapira-ext/amqp.so
 ; extension=mongodb.so
 ; extension=amqp.so
 
-; Load Zend extensions (such as opcache.so on PHP 8.4 or a profiler) with zend_extension:
-; zend_extension=/opt/rapira-ext/ddtrace.so
+; Load Zend extensions (such as opcache.so on PHP 8.4 or xdebug.so) with zend_extension:
+; zend_extension=/opt/rapira-ext/xdebug.so
 ```
 
 ```bash
@@ -146,7 +146,7 @@ PHP uses these configuration defaults across standalone builds:
 
 - **Static Linux binaries:** When you do not set `PHPRC`, PHP reads `/etc/rapira/php/php.ini` and `/etc/rapira/php/conf.d`. The compiled `extension_dir` points to a build-time directory, so set `extension_dir` or use absolute `.so` paths.
 - **Dynamic Linux and macOS builds:** Built-in INI and `extension_dir` paths point to build-time directories. Set `PHPRC` for `php.ini` discovery. Set `PHP_INI_SCAN_DIR` for additional `.ini` files. Specify extension paths explicitly.
-- **Windows archives:** PHP reads `php.ini` in the same folder as `rapira.exe` and loads ZTS `.dll` extensions from `ext\`.
+- **Windows archives:** PHP reads `php.ini` in the same folder as `rapira.exe` and loads ZTS `.dll` extensions from `ext\`. Run `.\rapira.exe` from that folder, or set `extension_dir` to the absolute `ext` path.
 - **Packed executables:** Binaries created with `rapira pack` ignore host `php.ini` files and `PHP_INI_SCAN_DIR` unless you set a non-empty `PHPRC`. You can also embed a `php.ini` with `--php-ini` that points to `.so` files on the host. See [Packing an application](/docs/packing/#php-ini-opcache).
 - **Working directory:** Rapira ignores `php.ini` in the current working directory.
 

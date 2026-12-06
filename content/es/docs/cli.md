@@ -26,7 +26,7 @@ Actualmente, `rapira` solo ofrece `rapira serve` y `rapira pack`. Todavía no ti
 
 Ejecuta `bin/console` de Symfony, `artisan` de Laravel, Composer, migraciones o scripts PHP individuales con una de estas opciones:
 
-- **Imagen Docker estándar:** `ghcr.io/rapira-rs/rapira` incluye `/usr/local/bin/php` con la misma versión de PHP y las mismas extensiones que el servidor. En despliegues Distroless, ejecuta comandos de compilación (`composer install`, `cache:warmup`, `config:cache`) en la etapa de compilación. Ejecuta tareas en tiempo de ejecución como migraciones en un contenedor con la imagen estándar.
+- **Imagen Docker estándar:** `ghcr.io/rapira-rs/rapira` incluye `/usr/local/bin/php` con la misma versión de PHP y las extensiones incluidas, pero omite Composer. Copia Composer en la imagen cuando lo necesites (`COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`). En despliegues Distroless, ejecuta comandos de compilación (`composer install`, `cache:warmup`, `config:cache`) en la etapa de compilación. Ejecuta tareas en tiempo de ejecución como migraciones en un contenedor con la imagen estándar construido con las mismas extensiones y archivos de la aplicación.
 - **PHP CLI del host:** Instala un binario `php` CLI independiente en la máquina host. Rapira no lee ni entra en conflicto con la instalación de `php` del host.
 
 ## Rutas relativas

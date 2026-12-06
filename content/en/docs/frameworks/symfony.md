@@ -15,7 +15,7 @@ For each request, the handler builds a `Request` from superglobals, calls `handl
 
 Install [Rapira](/docs/intro/installation) and place `worker.php` next to `composer.json`. Serving HTTP requires no host `php` binary. Rapira currently has no PHP CLI subcommand. Run Composer and `bin/console` with the standard Docker image or a host `php` binary. See [Running PHP CLI commands](/docs/cli/#php-cli).
 
-Symfony requires native `ctype` and `iconv` extensions (included in all Rapira releases); enable both on your system PHP CLI and when [building from source](/docs/intro/build-from-source).
+Symfony requires native `ctype` and `iconv` extensions (included in all Rapira releases). Enable both on a host PHP CLI and when [building from source](/docs/intro/build-from-source).
 
 The worker uses `symfony/dotenv` to read `.env` without `symfony/runtime`. Keep `symfony/runtime` for `bin/console` and `public/index.php`, or remove the Dotenv call if your deployment environment supplies all variables.
 

@@ -63,7 +63,7 @@ kill -TERM "$(cat /run/rapira.pid)"   # 排空连接并停止。
 
 ### 停止
 
-收到 `SIGTERM`、`SIGINT`、`SIGQUIT`（或 Windows 上的 `Ctrl-C` / `Ctrl-Break`）时，Rapira 会停止接受新连接。它会在 `[server].stop_timeout_secs - 5` 秒内（当超时低于 10 秒时为超时的一半）排空打开的连接。默认 `30` 秒提供 25 秒排空时间和 5 秒 PHP 关闭时间。启用 [OpenTelemetry](/zh/docs/opentelemetry/#monitoring) 时，Rapira 会在 PHP worker 停止后，于剩余的 `stop_timeout_secs` 时间预算内（如果未设置则为 5 秒）刷新缓冲的 span。
+收到 `SIGTERM`、`SIGINT`、`SIGQUIT`（或 Windows 上的 `Ctrl-C` / `Ctrl-Break`）时，Rapira 会停止接受新连接。它会在 `[server].stop_timeout_secs - 5` 秒内（当超时低于 10 秒时为超时的一半）排空打开的连接。默认 `30` 秒提供 25 秒排空时间和 5 秒 PHP 关闭时间。启用 [OpenTelemetry](/zh/docs/opentelemetry/#monitoring) 时，Rapira 会在 PHP worker 停止后，于剩余的 `stop_timeout_secs` 时间预算内刷新缓冲的 span。
 
 如果停止超时到期，Rapira 会立即退出（操作员触发的停止退出码为 `0`，监听器故障后为 `1`）。请参阅[退出码](/zh/docs/cli#exit-codes)。
 

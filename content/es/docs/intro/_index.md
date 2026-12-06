@@ -30,4 +30,4 @@ Una sección opcional `[observability]` inicia una escucha en un hilo separado q
 
 ## OpenTelemetry
 
-Una sección opcional `[otel]` (o variables de entorno `OTEL_*`) exporta trazas distribuidas por OTLP (`http/protobuf`, `http/json` o `grpc`). Rapira crea spans de servidor del host para peticiones HTTP y gRPC, sustituye las cabeceras `traceparent` entrantes y permite a PHP enviar spans hijos mediante `Rapira\OpenTelemetry\export_span()`. Consulta [OpenTelemetry](/es/docs/opentelemetry/).
+Una sección opcional `[otel]` (o `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` u `OTEL_EXPORTER_OTLP_ENDPOINT`) exporta trazas distribuidas por OTLP (`http/protobuf`, `http/json` o `grpc`). Rapira crea spans de servidor del host para peticiones HTTP y gRPC, sustituye las cabeceras `traceparent` entrantes y permite a PHP enviar spans hijos mediante `Rapira\OpenTelemetry\export_span()`. Consulta [OpenTelemetry](/es/docs/opentelemetry/).

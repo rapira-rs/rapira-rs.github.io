@@ -118,7 +118,7 @@ Rapira удаляет pid-файл при нормальной остановк�
 >
 > Перезагрузка перезапускает PHP-приложения без перезапуска процесса сервера. Перезапустите Rapira после изменения любого из перечисленного:
 >
-> - Бинарник `rapira`, встроенный бандл VFS `/app`, `rapira.toml`, `php.ini` или переменные окружения `OTEL_*`.
+> - Бинарник `rapira`, встроенный бандл VFS `/app`, `rapira.toml`, `php.ini` или переменные окружения `OTEL_*`. После редактирования строк `Environment=` в юните выполните `sudo systemctl daemon-reload` перед `sudo systemctl restart rapira`.
 > - `grpc.descriptor_set` (файл или URL), файл токенов `[grpc.auth]` или скрипты `opcache.preload`.
 > - Код PHP, когда `opcache.validate_timestamps = 0` и задан `opcache.restrict_api`.
 > - Код PHP, когда `opcache.validate_timestamps = 0` и включён `opcache.file_cache`. Очистите каталог файлового кеша перед перезагрузкой или перезапуском либо разворачивайте каждый релиз в новый каталог.
@@ -167,14 +167,16 @@ protocol = "http/protobuf"
 service_name = "orders-api"
 ```
 
-Передавайте API-ключи провайдеров, долевое семплирование и сжатие через переменные окружения `OTEL_*` в юните systemd или среде контейнеризации:
+Передавайте долевое семплирование и сжатие в юните systemd. Загружайте API-ключи провайдеров из файла окружения с правами `0600` (`EnvironmentFile=`), чтобы локальные пользователи не могли прочитать секреты через `systemctl show`:
 
 ```ini
-Environment=OTEL_EXPORTER_OTLP_HEADERS=api-key=...
+EnvironmentFile=/etc/rapira/otel.env
 Environment=OTEL_TRACES_SAMPLER=parentbased_traceidratio
 Environment=OTEL_TRACES_SAMPLER_ARG=0.1
 Environment=OTEL_EXPORTER_OTLP_COMPRESSION=gzip
 ```
+
+Поместите `OTEL_EXPORTER_OTLP_HEADERS=api-key=...` в файл `/etc/rapira/otel.env` с правами `0600`. После редактирования файла юнита выполните `sudo systemctl daemon-reload` перед `sudo systemctl restart rapira`.
 
 См. [OpenTelemetry](/ru/docs/opentelemetry/) для эндпоинтов провайдеров, передачи контекста трассировки W3C и PHP API экспорта спанов.
 

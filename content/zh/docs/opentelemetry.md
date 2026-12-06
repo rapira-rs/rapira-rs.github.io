@@ -48,7 +48,7 @@ Rapira 在启动时按以下规则启用或禁用 OpenTelemetry：
 
 当未设置 `otel.endpoint` 时，`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 原样使用其完整 URL，而 `OTEL_EXPORTER_OTLP_ENDPOINT` 在使用 HTTP 协议时会追加 `/v1/traces`。当未配置任何端点时，SDK 对 HTTP 默认使用 `http://localhost:4318/v1/traces`，对 gRPC 默认使用 `http://localhost:4317`。
 
-HTTP 导出器使用系统证书存储对 `https://` 端点启用 TLS，并对 `http://` 端点使用明文 TCP。对于 `grpc`，除非设置了 `OTEL_EXPORTER_OTLP_TRACES_INSECURE=true` 或 `OTEL_EXPORTER_OTLP_INSECURE=true`，否则 Rapira 会使用系统证书存储对 `https://` 端点和无协议方案的环境变量端点启用 TLS。明文 `http://` gRPC 端点和默认的 `http://localhost:4317` 不使用 TLS。Rapira 不读取 `OTEL_EXPORTER_OTLP_CERTIFICATE`、`OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` 或 `OTEL_EXPORTER_OTLP_CLIENT_KEY`；请将私有根 CA 添加到操作系统信任存储中。
+HTTP 导出器使用系统证书存储对 `https://` 端点启用 TLS，并对 `http://` 端点使用明文 TCP。对于 `grpc`，Rapira 始终使用系统证书存储对 `https://` 端点启用 TLS。对于无协议方案的环境变量端点，除非设置了 `OTEL_EXPORTER_OTLP_TRACES_INSECURE=true` 或 `OTEL_EXPORTER_OTLP_INSECURE=true`，否则 Rapira 会启用 TLS。明文 `http://` gRPC 端点和默认的 `http://localhost:4317` 不使用 TLS。Rapira 不读取 `OTEL_EXPORTER_OTLP_CERTIFICATE`、`OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` 或 `OTEL_EXPORTER_OTLP_CLIENT_KEY`；请将私有根 CA 添加到操作系统信任存储中。
 
 特定于信号的 `OTEL_EXPORTER_OTLP_TRACES_*` 变量会覆盖通用的 `OTEL_EXPORTER_OTLP_*` 变量：
 
@@ -195,7 +195,7 @@ rapira serve rapira.toml
 {{< /code-tab >}}
 {{< /code-group >}}
 
-请使用对应 Datadog 站点的基础 URL：`https://otlp.datadoghq.com`（US1）、`https://otlp.us3.datadoghq.com`（US3）、`https://otlp.us5.datadoghq.com`（US5）、`https://otlp.datadoghq.eu`（EU1）或 `https://otlp.ap1.datadoghq.com`（AP1）。如果希望 Datadog 直连接收端点计算链路追踪指标，请在 `OTEL_EXPORTER_OTLP_TRACES_HEADERS` 中追加 `,compute_stats=true`。
+请使用对应 Datadog 站点的基础 URL：`https://otlp.datadoghq.com`（US1）、`https://otlp.us3.datadoghq.com`（US3）、`https://otlp.us5.datadoghq.com`（US5）、`https://otlp.datadoghq.eu`（EU1）或 `https://otlp.ap1.datadoghq.com`（AP1）。如果希望 Datadog 直连接收端点计算链路追踪指标，请在 `OTEL_EXPORTER_OTLP_HEADERS` 中追加 `,compute_stats=true`（例如 `OTEL_EXPORTER_OTLP_HEADERS="dd-api-key=<DATADOG_API_KEY>,compute_stats=true"`）。
 
 ### Honeycomb {#provider-honeycomb}
 
@@ -279,14 +279,14 @@ service_name = "my-php-app"
 | 协议 / 模式 | `traceparent` | `tracestate` / `baggage` |
 | --- | --- | --- |
 | HTTP Classic 与 Worker | `$_SERVER['HTTP_TRACEPARENT']` | `$_SERVER['HTTP_TRACESTATE']`、`$_SERVER['HTTP_BAGGAGE']` |
-| HTTP Dispatcher | `$exchange->getRequest()->headers['traceparent'][0]` | `$request->headers['tracestate']`、`$request->headers['baggage']` |
-| gRPC / gRPC-Web / Connect | `$call->getContext()->metadata->values('traceparent')[0]` | `$metadata->values('tracestate')`、`$metadata->values('baggage')` |
+| HTTP Dispatcher | `$exchange->getRequest()->headers['traceparent'][0]` | `$exchange->getRequest()->headers['tracestate']`、`$exchange->getRequest()->headers['baggage']` |
+| gRPC / gRPC-Web / Connect | `$call->getContext()->metadata->values('traceparent')[0]` | `$call->getContext()->metadata->values('tracestate')`、`$call->getContext()->metadata->values('baggage')` |
 
 ### HTTP 服务端 span {#http-spans}
 
 Rapira 会为每个已解析的 HTTP 请求创建服务端 span，包括 `[http.static]` 响应以及宿主级别的 `400`、`408`、`413`、`500`、`502` 和 `503` 拒绝响应。Rapira 不会追踪在 HTTP 解析前被拒绝的无法解析网络字节，也不会追踪 `[observability]` 请求（`/metrics`、`/livez`、`/readyz`）。
 
-span 名称为规范 HTTP 方法（`GET`、`HEAD`、`POST`、`PUT`、`DELETE`、`CONNECT`、`OPTIONS`、`TRACE`、`PATCH` 或 `QUERY`），其他方法则为 `"HTTP"`。记录的属性包括 `http.request.method`、`http.request.method_original`（用于非规范方法）、`http.response.status_code`、`url.scheme`、`url.path`、`url.query` 和 `network.protocol.version`。Rapira 还会记录 `server.address`、`server.port`、`client.address`、`client.port`（Unix 套接字下省略）以及 `user_agent.original`。
+span 名称为规范 HTTP 方法（`GET`、`HEAD`、`POST`、`PUT`、`DELETE`、`CONNECT`、`OPTIONS`、`TRACE`、`PATCH` 或 `QUERY`），其他方法则为 `"HTTP"`。记录的属性包括 `http.request.method`、`http.request.method_original`（用于非规范方法）、`http.response.status_code`、`url.scheme`、`url.path`、`url.query` 和 `network.protocol.version`。Rapira 还会记录 `server.address`、`server.port`、`client.address`、`client.port`（Unix 套接字下省略）以及 `user_agent.original`。Rapira 会原样导出 `url.query`，不进行脱敏处理且不提供禁用开关，因此请勿将机密信息放入查询字符串中，或在 OpenTelemetry Collector 中对其进行脱敏清理。
 
 状态码为 `500` 到 `599` 的响应会将 `error.type` 设为状态码字符串，并将 span 状态标记为 `Error`。状态码为 `100` 到 `499` 的响应使 span 状态保持为 `Unset`。连接、流和写入失败会将 span 以 `Error` 状态结束，并将 `error.type` 设为 `stream_aborted`、`write_timeout`、`response_write_error`、`connection_replaced`、`connection_closed` 或 `client_disconnected`。
 
@@ -306,7 +306,7 @@ span 名称为去掉前导斜杠的 `rpc.method`（例如 `example.v1.Echo/Echo`
 composer require rapira/opentelemetry
 ```
 
-若需零代码自动埋点，请在 `rapira.toml` 的 `[http.pool.env]` 或 `[grpc.pool.env]` 中启用 SDK 自动加载：
+若需通过环境变量自动配置 OpenTelemetry PHP SDK，请在 `rapira.toml` 的 `[http.pool.env]` 或 `[grpc.pool.env]` 中启用 SDK 自动加载：
 
 ```toml
 [http.pool.env]
@@ -317,12 +317,14 @@ OTEL_METRICS_EXPORTER = "none"
 OTEL_LOGS_EXPORTER = "none"
 ```
 
-Worker 进程池中的 `[*.pool.env]` 变量仅作用于 PHP worker，不会覆盖 Rust 宿主进程上的 `OTEL_TRACES_EXPORTER`。
+Worker 进程池中的 `[*.pool.env]` 变量仅作用于 PHP worker，不会覆盖 Rust 宿主进程上的 `OTEL_TRACES_EXPORTER`。SDK 自动加载仅负责初始化 OpenTelemetry SDK。若需自动采集框架或数据库 span，请安装 `opentelemetry` ZTS 扩展（请参阅 [PHP 扩展](/zh/docs/php-extensions/)）以及对应的 `open-telemetry/opentelemetry-auto-*` 扩展包。
 
 手动埋点应用代码时，请将 `SimpleSpanProcessor` 与 `RapiraSpanExporter` 和 `ParentBased` 配合使用。通过 `HeadersGetter::instance()` 提取传入上下文，它支持 `$_SERVER`（Classic 和 Worker 模式）、`$exchange->getRequest()->headers`（HTTP Dispatcher）、PSR-7 请求头数组以及 `$call->getContext()->metadata`（gRPC）：
 
 ```php
 <?php
+
+require __DIR__ . '/vendor/autoload.php';
 
 use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
 use OpenTelemetry\API\Trace\SpanKind;
@@ -339,23 +341,24 @@ $tracerProvider = TracerProvider::builder()
     ->build();
 
 $tracer = $tracerProvider->getTracer('app.tracing', '1.0.0');
+
+// 传入 $_SERVER（Classic/Worker）、$exchange->getRequest()->headers（HTTP Dispatcher）
+// 或 $call->getContext()->metadata（gRPC / gRPC-Web / Connect）。
 $parent = TraceContextPropagator::getInstance()->extract($_SERVER, HeadersGetter::instance());
 
-$scope = $parent->activate();
+$span = $tracer->spanBuilder('app.checkout')
+    ->setParent($parent)
+    ->setSpanKind(SpanKind::KIND_INTERNAL)
+    ->setAttribute('order.id', 'ord-42')
+    ->setAttribute('tags', ['fast', 'eu'])
+    ->startSpan();
+$scope = $span->activate();
 try {
-    $span = $tracer->spanBuilder('app.checkout')
-        ->setSpanKind(SpanKind::KIND_INTERNAL)
-        ->setAttribute('order.id', 'ord-42')
-        ->setAttribute('tags', ['fast', 'eu'])
-        ->startSpan();
-    try {
-        // 在此处执行应用逻辑。
-        $span->addEvent('payment.authorized', ['provider' => 'stripe']);
-    } finally {
-        $span->end();
-    }
+    // 在此处执行应用逻辑。
+    $span->addEvent('payment.authorized', ['provider' => 'stripe']);
 } finally {
     $scope->detach();
+    $span->end();
 }
 ```
 
@@ -390,10 +393,10 @@ try {
 
 - **已丢弃 span 指标：**当同时启用 `[observability.metrics]` 和 OpenTelemetry 时，`/metrics` 会暴露 `rapira_otel_spans_dropped_total` 计数器（无标签）。它统计因 ID 无效而被拒绝的 PHP span，以及因有界 `BatchSpanProcessor` 队列已满而被丢弃的已采样宿主或 PHP span。请参阅[指标和健康检查](/zh/docs/observability/)。
 - **日志目标：**OpenTelemetry 警告（无效的 PHP span ID 和停机刷新超时）以 `warn` 级别记录在 `otel` 目标下。请参阅[日志](/zh/docs/logging/#per-target-overrides)。
-- **停机刷新：**在监听器排空且 PHP worker 停止后，Rapira 会在剩余的 `[server].stop_timeout_secs` 时间预算内（如果未设置则为 5 秒）刷新缓冲的 span。如果排空率先达到 `stop_timeout_secs`，Rapira 会立即退出，不再等待导出刷新。
+- **停机刷新：**在监听器排空且 PHP worker 停止后，Rapira 会在剩余的 `[server].stop_timeout_secs` 时间预算内（默认 `30` 秒）刷新缓冲的 span。如果排空率先达到 `stop_timeout_secs`，Rapira 会立即退出，不再等待导出刷新。
 
 > [!TIP]
-> 在高吞吐生产服务中，请设置 `OTEL_TRACES_SAMPLER=parentbased_traceidratio` 和 `OTEL_TRACES_SAMPLER_ARG=0.1`。采样可降低导出开销并防止队列满载导致的丢弃。
+> 在高吞吐生产服务中，请设置 `OTEL_TRACES_SAMPLER=parentbased_traceidratio` 和 `OTEL_TRACES_SAMPLER_ARG=0.1`。采样可降低队列满载导致丢弃的风险；请同时在 `/metrics` 上监控 `rapira_otel_spans_dropped_total`。
 
 <section class="faq-section">
 <details class="faq-item">

@@ -92,7 +92,7 @@ keepalive_timeout_secs = 60           # Opcjonalny.
 [observability.probes]                # Włącza GET /livez i GET /readyz.
 
 [otel]                                # Opcjonalna. Eksport śladów OpenTelemetry OTLP.
-endpoint = "http://127.0.0.1:4318"    # Opcjonalny. Domyślnie zmienne OTEL_* lub localhost:4318.
+endpoint = "http://127.0.0.1:4318"    # Opcjonalny. Domyślnie zmienne OTEL_*, localhost:4318 (HTTP) lub localhost:4317 (gRPC).
 protocol = "http/protobuf"            # "http/protobuf", "http/json" lub "grpc".
 service_name = "my-php-app"           # Opcjonalna. Nadpisuje OTEL_SERVICE_NAME.
 
@@ -259,7 +259,7 @@ Konfiguruje eksport śladów OTLP dla spanów serwera HTTP i gRPC po stronie hos
 | `endpoint` | tekst | nieustawiony | Adres URL OTLP `http://` lub `https://` z nazwą hosta. Dopisuje `/v1/traces` dla pustych ścieżek lub `/` w protokołach HTTP oraz usuwa końcowy `/` dla `grpc`. Nadpisuje `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` i `OTEL_EXPORTER_OTLP_ENDPOINT`. |
 | `protocol` | `"http/protobuf"` \| `"http/json"` \| `"grpc"` | `"http/protobuf"` | Protokół transportowy OTLP. Nadpisuje `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` i `OTEL_EXPORTER_OTLP_PROTOCOL`. |
 | `service_name` | tekst | nieustawiony | Niepusty atrybut zasobu `service.name`. Nadpisuje `OTEL_SERVICE_NAME` i `OTEL_RESOURCE_ATTRIBUTES`. Gdy wszystkie trzy nie są ustawione, domyślna wartość to `unknown_service:rapira`. |
-| `[otel.headers]` | tabela tekst na tekst | pusta | Nagłówki metadanych HTTP lub gRPC wysyłane z eksportami OTLP. Łączy się z `OTEL_EXPORTER_OTLP_TRACES_HEADERS` i `OTEL_EXPORTER_OTLP_HEADERS` (nagłówki ze zmiennych środowiskowych nadpisują pasujące klucze). |
+| `[otel.headers]` | tabela tekst na tekst | pusta | Nagłówki metadanych HTTP lub gRPC wysyłane z eksportami OTLP. Łączy się z `OTEL_EXPORTER_OTLP_TRACES_HEADERS` (lub `OTEL_EXPORTER_OTLP_HEADERS`, gdy nie jest ustawiona); nagłówki ze zmiennych środowiskowych nadpisują pasujące klucze. |
 
 Rapira aktywuje OpenTelemetry, gdy obecna jest sekcja `[otel]`, ustawiono `OTEL_TRACES_EXPORTER=otlp` lub niepusta jest zmienna punktu końcowego OTLP, chyba że `OTEL_SDK_DISABLED=true` albo `OTEL_TRACES_EXPORTER=none`. Próbkowanie, grupowanie w partie, kompresję, limity czasu eksportu, limity spanów i atrybuty zasobu konfiguruj za pomocą standardowych zmiennych środowiskowych `OTEL_*`. Zobacz [Konfiguracja i zmienne środowiskowe `OTEL_*`](/pl/docs/opentelemetry/#configuration).
 

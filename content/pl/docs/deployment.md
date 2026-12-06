@@ -118,7 +118,7 @@ Dla katalogów wydań z dowiązaniem symbolicznym przełącz dowiązanie symboli
 >
 > Przeładowanie poddaje recyklingowi aplikacje PHP bez restartowania procesu serwera. Zrestartuj Rapirę po zmianie któregokolwiek z poniższych:
 >
-> - Plik binarny `rapira`, osadzona paczka VFS `/app`, `rapira.toml`, `php.ini` lub zmienne środowiskowe `OTEL_*`.
+> - Plik binarny `rapira`, osadzona paczka VFS `/app`, `rapira.toml`, `php.ini` lub zmienne środowiskowe `OTEL_*`. Po edycji wierszy `Environment=` w jednostce uruchom `sudo systemctl daemon-reload` przed `sudo systemctl restart rapira`.
 > - `grpc.descriptor_set` (plik lub URL), plik tokenów `[grpc.auth]` lub skrypty `opcache.preload`.
 > - Kod PHP przy `opcache.validate_timestamps = 0` i ustawionym `opcache.restrict_api`.
 > - Kod PHP przy `opcache.validate_timestamps = 0` i włączonym `opcache.file_cache`. Wyczyść katalog plikowej pamięci podręcznej przed przeładowaniem lub restartem, albo wdrażaj każde wydanie do nowego katalogu.
@@ -167,14 +167,16 @@ protocol = "http/protobuf"
 service_name = "orders-api"
 ```
 
-Przekazuj klucze API dostawców, próbkowanie proporcjonalne i kompresję przez zmienne środowiskowe `OTEL_*` w jednostce systemd lub środowisku kontenerowym:
+Przekazuj próbkowanie proporcjonalne i kompresję w jednostce systemd. Wczytuj klucze API dostawców z pliku zmiennych środowiskowych (`EnvironmentFile=`) o uprawnieniach `0600`, aby lokalni użytkownicy nie mogli odczytać sekretów przez `systemctl show`:
 
 ```ini
-Environment=OTEL_EXPORTER_OTLP_HEADERS=api-key=...
+EnvironmentFile=/etc/rapira/otel.env
 Environment=OTEL_TRACES_SAMPLER=parentbased_traceidratio
 Environment=OTEL_TRACES_SAMPLER_ARG=0.1
 Environment=OTEL_EXPORTER_OTLP_COMPRESSION=gzip
 ```
+
+Umieść `OTEL_EXPORTER_OTLP_HEADERS=api-key=...` w pliku `/etc/rapira/otel.env` z uprawnieniami `0600`. Po edycji pliku jednostki uruchom `sudo systemctl daemon-reload` przed `sudo systemctl restart rapira`.
 
 Zobacz [OpenTelemetry](/pl/docs/opentelemetry/), aby poznać punkty końcowe dostawców, propagację śladów W3C oraz API eksportu spanów PHP.
 

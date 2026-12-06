@@ -118,7 +118,7 @@ Para directorios de versión con enlaces simbólicos, cambia el enlace simbólic
 >
 > Una recarga recicla aplicaciones PHP sin reiniciar el proceso del servidor. Reinicia Rapira después de cambiar cualquiera de estos elementos:
 >
-> - El binario `rapira`, un paquete `/app` VFS incrustado, `rapira.toml`, `php.ini` o variables de entorno `OTEL_*`.
+> - El binario `rapira`, un paquete `/app` VFS incrustado, `rapira.toml`, `php.ini` o variables de entorno `OTEL_*`. Ejecuta `sudo systemctl daemon-reload` antes de `sudo systemctl restart rapira` después de editar las líneas `Environment=` de la unidad.
 > - `grpc.descriptor_set` (archivo o URL), archivo de tokens de `[grpc.auth]` o scripts de `opcache.preload`.
 > - Código PHP cuando `opcache.validate_timestamps = 0` y defines `opcache.restrict_api`.
 > - Código PHP cuando `opcache.validate_timestamps = 0` y activas `opcache.file_cache`. Limpia el directorio de caché de archivos antes de recargar o reiniciar, o despliega cada versión en un directorio nuevo.
@@ -167,14 +167,16 @@ protocol = "http/protobuf"
 service_name = "orders-api"
 ```
 
-Pasa claves API de proveedores, muestreo por proporción y compresión mediante variables de entorno `OTEL_*` en tu unidad de systemd o runtime de contenedores:
+Pasa el muestreo por proporción y la compresión en la unidad de systemd. Carga las claves API de proveedores desde un archivo de entorno con modo `0600` (`EnvironmentFile=`) para que los usuarios locales no puedan leer secretos mediante `systemctl show`:
 
 ```ini
-Environment=OTEL_EXPORTER_OTLP_HEADERS=api-key=...
+EnvironmentFile=/etc/rapira/otel.env
 Environment=OTEL_TRACES_SAMPLER=parentbased_traceidratio
 Environment=OTEL_TRACES_SAMPLER_ARG=0.1
 Environment=OTEL_EXPORTER_OTLP_COMPRESSION=gzip
 ```
+
+Pon `OTEL_EXPORTER_OTLP_HEADERS=api-key=...` dentro de `/etc/rapira/otel.env` con modo `0600`. Ejecuta `sudo systemctl daemon-reload` antes de `sudo systemctl restart rapira` después de editar el archivo de unidad.
 
 Consulta [OpenTelemetry](/es/docs/opentelemetry/) para ver endpoints de proveedores, propagación de trazas W3C y la API de exportación de spans en PHP.
 

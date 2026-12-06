@@ -30,4 +30,4 @@ HTTP 和 gRPC 可以使用不同的入口脚本在同一台服务器中同时运
 
 ## OpenTelemetry
 
-可选的 `[otel]` 配置节（或 `OTEL_*` 环境变量）通过 OTLP（`http/protobuf`、`http/json` 或 `grpc`）导出分布式追踪。Rapira 会为 HTTP 和 gRPC 请求创建宿主服务端 span、替换传入的 `traceparent` 请求头，并允许 PHP 通过 `Rapira\OpenTelemetry\export_span()` 提交子 span。请参阅 [OpenTelemetry](/zh/docs/opentelemetry/)。
+可选的 `[otel]` 配置节（或 `OTEL_TRACES_EXPORTER=otlp`、`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 或 `OTEL_EXPORTER_OTLP_ENDPOINT`）通过 OTLP（`http/protobuf`、`http/json` 或 `grpc`）导出分布式追踪。Rapira 会为 HTTP 和 gRPC 请求创建宿主服务端 span、替换传入的 `traceparent` 请求头，并允许 PHP 通过 `Rapira\OpenTelemetry\export_span()` 提交子 span。请参阅 [OpenTelemetry](/zh/docs/opentelemetry/)。

@@ -118,7 +118,7 @@ For symlinked release directories, switch the symlink and reload immediately. Wo
 >
 > A reload recycles PHP apps without restarting the server process. Restart Rapira after changing any of these:
 >
-> - The `rapira` binary, an embedded `/app` VFS bundle, `rapira.toml`, `php.ini`, or `OTEL_*` environment variables.
+> - The `rapira` binary, an embedded `/app` VFS bundle, `rapira.toml`, `php.ini`, or `OTEL_*` environment variables. Run `sudo systemctl daemon-reload` before `sudo systemctl restart rapira` after editing unit `Environment=` lines.
 > - `grpc.descriptor_set` (file or URL), `[grpc.auth]` tokens file, or `opcache.preload` scripts.
 > - PHP code when `opcache.validate_timestamps = 0` and you set `opcache.restrict_api`.
 > - PHP code when `opcache.validate_timestamps = 0` and you enable `opcache.file_cache`. Clear the file cache directory before reloading or restarting, or deploy each release to a new directory.
@@ -167,14 +167,16 @@ protocol = "http/protobuf"
 service_name = "orders-api"
 ```
 
-Pass provider API keys, ratio sampling, and compression through `OTEL_*` environment variables in your systemd unit or container runtime:
+Pass ratio sampling and compression in the systemd unit. Load provider API keys from a `0600` environment file (`EnvironmentFile=`) so local users cannot read secrets via `systemctl show`:
 
 ```ini
-Environment=OTEL_EXPORTER_OTLP_HEADERS=api-key=...
+EnvironmentFile=/etc/rapira/otel.env
 Environment=OTEL_TRACES_SAMPLER=parentbased_traceidratio
 Environment=OTEL_TRACES_SAMPLER_ARG=0.1
 Environment=OTEL_EXPORTER_OTLP_COMPRESSION=gzip
 ```
+
+Put `OTEL_EXPORTER_OTLP_HEADERS=api-key=...` inside `/etc/rapira/otel.env` with mode `0600`. Run `sudo systemctl daemon-reload` before `sudo systemctl restart rapira` after editing the unit file.
 
 See [OpenTelemetry](/docs/opentelemetry/) for provider endpoints, W3C trace propagation, and the PHP span export API.
 

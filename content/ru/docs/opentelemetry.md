@@ -48,7 +48,7 @@ Rapira включает или отключает OpenTelemetry при запу�
 
 Когда `otel.endpoint` не задан, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` использует свой полный URL без изменений, а `OTEL_EXPORTER_OTLP_ENDPOINT` добавляет `/v1/traces` для протоколов HTTP. Когда эндпоинт не настроен, SDK по умолчанию использует `http://localhost:4318/v1/traces` для HTTP и `http://localhost:4317` для gRPC.
 
-Экспортёры HTTP используют TLS для эндпоинтов `https://` и обычный TCP для эндпоинтов `http://`, опираясь на системное хранилище сертификатов. Для `grpc` Rapira включает TLS с системным хранилищем сертификатов на эндпоинтах `https://` и на эндпоинтах из переменных окружения без схемы, если только не задано `OTEL_EXPORTER_OTLP_TRACES_INSECURE=true` или `OTEL_EXPORTER_OTLP_INSECURE=true`. Обычные `http://` эндпоинты gRPC и адрес по умолчанию `http://localhost:4317` не используют TLS. Rapira не читает `OTEL_EXPORTER_OTLP_CERTIFICATE`, `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` и `OTEL_EXPORTER_OTLP_CLIENT_KEY`; добавляйте частные корневые сертификаты ЦС в хранилище доверенных сертификатов операционной системы.
+Экспортёры HTTP используют TLS для эндпоинтов `https://` и обычный TCP для эндпоинтов `http://`, опираясь на системное хранилище сертификатов. Для `grpc` Rapira всегда включает TLS с системным хранилищем сертификатов на эндпоинтах `https://`. На эндпоинтах из переменных окружения без схемы Rapira включает TLS, если только не задано `OTEL_EXPORTER_OTLP_TRACES_INSECURE=true` или `OTEL_EXPORTER_OTLP_INSECURE=true`. Обычные `http://` эндпоинты gRPC и адрес по умолчанию `http://localhost:4317` не используют TLS. Rapira не читает `OTEL_EXPORTER_OTLP_CERTIFICATE`, `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` и `OTEL_EXPORTER_OTLP_CLIENT_KEY`; добавляйте частные корневые сертификаты ЦС в хранилище доверенных сертификатов операционной системы.
 
 Специфичные для сигнала переменные `OTEL_EXPORTER_OTLP_TRACES_*` переопределяют общие переменные `OTEL_EXPORTER_OTLP_*`:
 
@@ -195,7 +195,7 @@ rapira serve rapira.toml
 {{< /code-tab >}}
 {{< /code-group >}}
 
-Используйте базовый URL для вашего сайта Datadog: `https://otlp.datadoghq.com` (US1), `https://otlp.us3.datadoghq.com` (US3), `https://otlp.us5.datadoghq.com` (US5), `https://otlp.datadoghq.eu` (EU1) или `https://otlp.ap1.datadoghq.com` (AP1). Добавьте `,compute_stats=true` в `OTEL_EXPORTER_OTLP_TRACES_HEADERS`, если хотите, чтобы прямой приём Datadog вычислял метрики трейсов.
+Используйте базовый URL для вашего сайта Datadog: `https://otlp.datadoghq.com` (US1), `https://otlp.us3.datadoghq.com` (US3), `https://otlp.us5.datadoghq.com` (US5), `https://otlp.datadoghq.eu` (EU1) или `https://otlp.ap1.datadoghq.com` (AP1). Добавьте `,compute_stats=true` в `OTEL_EXPORTER_OTLP_HEADERS` (например `OTEL_EXPORTER_OTLP_HEADERS="dd-api-key=<DATADOG_API_KEY>,compute_stats=true"`), если хотите, чтобы прямой приём Datadog вычислял метрики трейсов.
 
 ### Honeycomb {#provider-honeycomb}
 
@@ -279,14 +279,14 @@ service_name = "my-php-app"
 | Протокол / режим | `traceparent` | `tracestate` / `baggage` |
 | --- | --- | --- |
 | HTTP Classic и Worker | `$_SERVER['HTTP_TRACEPARENT']` | `$_SERVER['HTTP_TRACESTATE']`, `$_SERVER['HTTP_BAGGAGE']` |
-| HTTP Dispatcher | `$exchange->getRequest()->headers['traceparent'][0]` | `$request->headers['tracestate']`, `$request->headers['baggage']` |
-| gRPC / gRPC-Web / Connect | `$call->getContext()->metadata->values('traceparent')[0]` | `$metadata->values('tracestate')`, `$metadata->values('baggage')` |
+| HTTP Dispatcher | `$exchange->getRequest()->headers['traceparent'][0]` | `$exchange->getRequest()->headers['tracestate']`, `$exchange->getRequest()->headers['baggage']` |
+| gRPC / gRPC-Web / Connect | `$call->getContext()->metadata->values('traceparent')[0]` | `$call->getContext()->metadata->values('tracestate')`, `$call->getContext()->metadata->values('baggage')` |
 
 ### Серверные спаны HTTP {#http-spans}
 
 Rapira создаёт серверный спан для каждого разобранного HTTP-запроса, включая ответы `[http.static]` и отказы уровня хоста `400`, `408`, `413`, `500`, `502` и `503`. Rapira не трассирует некорректные сетевые байты, отклонённые до разбора HTTP, и запросы к `[observability]` (`/metrics`, `/livez`, `/readyz`).
 
-Имя спана - канонический HTTP-метод (`GET`, `HEAD`, `POST`, `PUT`, `DELETE`, `CONNECT`, `OPTIONS`, `TRACE`, `PATCH` или `QUERY`) либо `"HTTP"` для любого другого метода. Записываемые атрибуты включают `http.request.method`, `http.request.method_original` (для неканонических методов), `http.response.status_code`, `url.scheme`, `url.path`, `url.query` и `network.protocol.version`. Rapira также записывает `server.address`, `server.port`, `client.address`, `client.port` (опускается на Unix-сокетах) и `user_agent.original`.
+Имя спана - канонический HTTP-метод (`GET`, `HEAD`, `POST`, `PUT`, `DELETE`, `CONNECT`, `OPTIONS`, `TRACE`, `PATCH` или `QUERY`) либо `"HTTP"` для любого другого метода. Записываемые атрибуты включают `http.request.method`, `http.request.method_original` (для неканонических методов), `http.response.status_code`, `url.scheme`, `url.path`, `url.query` и `network.protocol.version`. Rapira также записывает `server.address`, `server.port`, `client.address`, `client.port` (опускается на Unix-сокетах) и `user_agent.original`. Rapira экспортирует `url.query` как есть, без маскирования и без параметра отключения, поэтому не передавайте секреты в строках запроса или очищайте их в OpenTelemetry Collector.
 
 Ответы со статусом от `500` до `599` задают `error.type` равным строке статуса и отмечают спан как `Error`. Ответы со статусом от `100` до `499` оставляют статус спана `Unset`. Ошибки соединения, потока и записи завершают спан со статусом `Error`, задавая `error.type` равным `stream_aborted`, `write_timeout`, `response_write_error`, `connection_replaced`, `connection_closed` или `client_disconnected`.
 
@@ -306,7 +306,7 @@ Rapira создаёт серверный спан для каждого унар
 composer require rapira/opentelemetry
 ```
 
-Для автоматической инструментации включите автозагрузчик SDK в `[http.pool.env]` или `[grpc.pool.env]` в `rapira.toml`:
+Чтобы автоматически настраивать OpenTelemetry PHP SDK через переменные окружения, включите автозагрузку SDK в `[http.pool.env]` или `[grpc.pool.env]` в `rapira.toml`:
 
 ```toml
 [http.pool.env]
@@ -317,12 +317,14 @@ OTEL_METRICS_EXPORTER = "none"
 OTEL_LOGS_EXPORTER = "none"
 ```
 
-Переменные `[*.pool.env]` применяются только внутри PHP-воркеров и не перезаписывают `OTEL_TRACES_EXPORTER` в основном Rust-процессе хоста.
+Переменные `[*.pool.env]` применяются только внутри PHP-воркеров и не перезаписывают `OTEL_TRACES_EXPORTER` в основном Rust-процессе хоста. Автозагрузка SDK инициализирует только сам OpenTelemetry SDK. Для автоматических спанов фреймворков или баз данных установите ZTS-расширение `opentelemetry` (см. [Расширения PHP](/ru/docs/php-extensions/)) и соответствующие пакеты `open-telemetry/opentelemetry-auto-*`.
 
 При ручной инструментации используйте `SimpleSpanProcessor` с `RapiraSpanExporter` и `ParentBased`. Извлекайте входящий контекст с помощью `HeadersGetter::instance()`, который поддерживает `$_SERVER` (Classic и Worker), `$exchange->getRequest()->headers` (HTTP Dispatcher), массивы заголовков PSR-7 и `$call->getContext()->metadata` (gRPC):
 
 ```php
 <?php
+
+require __DIR__ . '/vendor/autoload.php';
 
 use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
 use OpenTelemetry\API\Trace\SpanKind;
@@ -339,23 +341,24 @@ $tracerProvider = TracerProvider::builder()
     ->build();
 
 $tracer = $tracerProvider->getTracer('app.tracing', '1.0.0');
+
+// Передайте $_SERVER (Classic/Worker), $exchange->getRequest()->headers (HTTP Dispatcher)
+// или $call->getContext()->metadata (gRPC / gRPC-Web / Connect).
 $parent = TraceContextPropagator::getInstance()->extract($_SERVER, HeadersGetter::instance());
 
-$scope = $parent->activate();
+$span = $tracer->spanBuilder('app.checkout')
+    ->setParent($parent)
+    ->setSpanKind(SpanKind::KIND_INTERNAL)
+    ->setAttribute('order.id', 'ord-42')
+    ->setAttribute('tags', ['fast', 'eu'])
+    ->startSpan();
+$scope = $span->activate();
 try {
-    $span = $tracer->spanBuilder('app.checkout')
-        ->setSpanKind(SpanKind::KIND_INTERNAL)
-        ->setAttribute('order.id', 'ord-42')
-        ->setAttribute('tags', ['fast', 'eu'])
-        ->startSpan();
-    try {
-        // Выполните здесь работу приложения.
-        $span->addEvent('payment.authorized', ['provider' => 'stripe']);
-    } finally {
-        $span->end();
-    }
+    // Выполните здесь работу приложения.
+    $span->addEvent('payment.authorized', ['provider' => 'stripe']);
 } finally {
     $scope->detach();
+    $span->end();
 }
 ```
 
@@ -390,10 +393,10 @@ try {
 
 - **Метрика отброшенных спанов:** когда включены и `[observability.metrics]`, и OpenTelemetry, `/metrics` отдаёт счётчик `rapira_otel_spans_dropped_total` (без меток). Он подсчитывает спаны PHP, отклонённые из-за некорректных ID, а также семплированные спаны хоста или PHP, отброшенные при переполнении ограниченной очереди `BatchSpanProcessor`. См. [Метрики и проверки состояния](/ru/docs/observability/).
 - **Цель логирования:** предупреждения OpenTelemetry (некорректные ID спанов PHP и таймауты сброса при остановке) записываются в цель `otel` на уровне `warn`. См. [Логирование](/ru/docs/logging/#per-target-overrides).
-- **Сброс при остановке:** после завершения работы слушателей и остановки PHP-воркеров Rapira сбрасывает буферизованные спаны в пределах оставшегося бюджета `[server].stop_timeout_secs` (или 5 секунд, если параметр не задан). Если завершение соединений достигает `stop_timeout_secs` раньше, Rapira завершается немедленно, не дожидаясь сброса экспорта.
+- **Сброс при остановке:** после завершения работы слушателей и остановки PHP-воркеров Rapira сбрасывает буферизованные спаны в пределах оставшегося бюджета `[server].stop_timeout_secs` (по умолчанию `30` секунд). Если завершение соединений достигает `stop_timeout_secs` раньше, Rapira завершается немедленно, не дожидаясь сброса экспорта.
 
 > [!TIP]
-> Задавайте `OTEL_TRACES_SAMPLER=parentbased_traceidratio` и `OTEL_TRACES_SAMPLER_ARG=0.1` в высоконагруженных сервисах в продакшене. Семплирование снижает накладные расходы на экспорт и предотвращает потерю спанов при переполнении очереди.
+> Задавайте `OTEL_TRACES_SAMPLER=parentbased_traceidratio` и `OTEL_TRACES_SAMPLER_ARG=0.1` в высоконагруженных сервисах в продакшене. Семплирование снижает риск потери спанов при переполнении очереди; отслеживайте `rapira_otel_spans_dropped_total` на `/metrics`.
 
 <section class="faq-section">
 <details class="faq-item">

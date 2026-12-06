@@ -30,4 +30,4 @@ HTTP и gRPC могут работать вместе в одном сервер
 
 ## OpenTelemetry
 
-Необязательная секция `[otel]` (или переменные окружения `OTEL_*`) экспортирует распределённые трейсы по OTLP (`http/protobuf`, `http/json` или `grpc`). Rapira создаёт серверные спаны хоста для запросов HTTP и gRPC, заменяет входящие заголовки `traceparent` и позволяет PHP отправлять дочерние спаны через `Rapira\OpenTelemetry\export_span()`. Подробнее см. на странице [OpenTelemetry](/ru/docs/opentelemetry/).
+Необязательная секция `[otel]` (либо `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` или `OTEL_EXPORTER_OTLP_ENDPOINT`) экспортирует распределённые трейсы по OTLP (`http/protobuf`, `http/json` или `grpc`). Rapira создаёт серверные спаны хоста для запросов HTTP и gRPC, заменяет входящие заголовки `traceparent` и позволяет PHP отправлять дочерние спаны через `Rapira\OpenTelemetry\export_span()`. Подробнее см. на странице [OpenTelemetry](/ru/docs/opentelemetry/).

@@ -48,7 +48,7 @@ Los valores en `rapira.toml` interactúan con las variables de entorno de esta m
 
 Cuando `otel.endpoint` está sin definir, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` usa su URL completa sin cambios, y `OTEL_EXPORTER_OTLP_ENDPOINT` añade `/v1/traces` para protocolos HTTP. Cuando no hay ningún endpoint configurado, el SDK usa por defecto `http://localhost:4318/v1/traces` para HTTP y `http://localhost:4317` para gRPC.
 
-Los exportadores HTTP usan TLS para endpoints `https://` y TCP plano para endpoints `http://` usando el almacén de certificados del sistema. Para `grpc`, Rapira activa TLS con el almacén de certificados del sistema en endpoints `https://` y endpoints de entorno sin esquema, salvo que `OTEL_EXPORTER_OTLP_TRACES_INSECURE=true` o `OTEL_EXPORTER_OTLP_INSECURE=true`. Los endpoints gRPC `http://` planos y el valor predeterminado `http://localhost:4317` no usan TLS. Rapira no lee `OTEL_EXPORTER_OTLP_CERTIFICATE`, `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` ni `OTEL_EXPORTER_OTLP_CLIENT_KEY`; añade las CAs raíz privadas al almacén de confianza del sistema operativo.
+Los exportadores HTTP usan TLS para endpoints `https://` y TCP plano para endpoints `http://` usando el almacén de certificados del sistema. Para `grpc`, Rapira siempre activa TLS con el almacén de certificados del sistema en endpoints `https://`. En endpoints de entorno sin esquema, Rapira activa TLS salvo que `OTEL_EXPORTER_OTLP_TRACES_INSECURE=true` o `OTEL_EXPORTER_OTLP_INSECURE=true`. Los endpoints gRPC `http://` planos y el valor predeterminado `http://localhost:4317` no usan TLS. Rapira no lee `OTEL_EXPORTER_OTLP_CERTIFICATE`, `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` ni `OTEL_EXPORTER_OTLP_CLIENT_KEY`; añade las CAs raíz privadas al almacén de confianza del sistema operativo.
 
 Las variables específicas de señal `OTEL_EXPORTER_OTLP_TRACES_*` anulan las variables genéricas `OTEL_EXPORTER_OTLP_*`:
 
@@ -195,7 +195,7 @@ rapira serve rapira.toml
 {{< /code-tab >}}
 {{< /code-group >}}
 
-Usa la URL base de tu sitio de Datadog: `https://otlp.datadoghq.com` (US1), `https://otlp.us3.datadoghq.com` (US3), `https://otlp.us5.datadoghq.com` (US5), `https://otlp.datadoghq.eu` (EU1) o `https://otlp.ap1.datadoghq.com` (AP1). Añade `,compute_stats=true` a `OTEL_EXPORTER_OTLP_TRACES_HEADERS` si quieres que la ingesta directa de Datadog calcule métricas de trazas.
+Usa la URL base de tu sitio de Datadog: `https://otlp.datadoghq.com` (US1), `https://otlp.us3.datadoghq.com` (US3), `https://otlp.us5.datadoghq.com` (US5), `https://otlp.datadoghq.eu` (EU1) o `https://otlp.ap1.datadoghq.com` (AP1). Añade `,compute_stats=true` a `OTEL_EXPORTER_OTLP_HEADERS` (por ejemplo `OTEL_EXPORTER_OTLP_HEADERS="dd-api-key=<DATADOG_API_KEY>,compute_stats=true"`) si quieres que la ingesta directa de Datadog calcule métricas de trazas.
 
 ### Honeycomb {#provider-honeycomb}
 
@@ -279,14 +279,14 @@ Lee las cabeceras propagadas en PHP según el modo de pool:
 | Protocolo / Modo | `traceparent` | `tracestate` / `baggage` |
 | --- | --- | --- |
 | HTTP Classic y Worker | `$_SERVER['HTTP_TRACEPARENT']` | `$_SERVER['HTTP_TRACESTATE']`, `$_SERVER['HTTP_BAGGAGE']` |
-| HTTP Dispatcher | `$exchange->getRequest()->headers['traceparent'][0]` | `$request->headers['tracestate']`, `$request->headers['baggage']` |
-| gRPC / gRPC-Web / Connect | `$call->getContext()->metadata->values('traceparent')[0]` | `$metadata->values('tracestate')`, `$metadata->values('baggage')` |
+| HTTP Dispatcher | `$exchange->getRequest()->headers['traceparent'][0]` | `$exchange->getRequest()->headers['tracestate']`, `$exchange->getRequest()->headers['baggage']` |
+| gRPC / gRPC-Web / Connect | `$call->getContext()->metadata->values('traceparent')[0]` | `$call->getContext()->metadata->values('tracestate')`, `$call->getContext()->metadata->values('baggage')` |
 
 ### Spans de servidor HTTP {#http-spans}
 
 Rapira crea un span de servidor por cada petición HTTP analizada, incluidas las respuestas de `[http.static]` y los rechazos a nivel de host `400`, `408`, `413`, `500`, `502` y `503`. Rapira no traza bytes de red no analizables rechazados antes del análisis HTTP ni peticiones de `[observability]` (`/metrics`, `/livez`, `/readyz`).
 
-El nombre del span es el método HTTP canónico (`GET`, `HEAD`, `POST`, `PUT`, `DELETE`, `CONNECT`, `OPTIONS`, `TRACE`, `PATCH` o `QUERY`), o `"HTTP"` para cualquier otro método. Los atributos registrados incluyen `http.request.method`, `http.request.method_original` (para métodos no canónicos), `http.response.status_code`, `url.scheme`, `url.path`, `url.query` y `network.protocol.version`. Rapira también registra `server.address`, `server.port`, `client.address`, `client.port` (omitido en sockets Unix) y `user_agent.original`.
+El nombre del span es el método HTTP canónico (`GET`, `HEAD`, `POST`, `PUT`, `DELETE`, `CONNECT`, `OPTIONS`, `TRACE`, `PATCH` o `QUERY`), o `"HTTP"` para cualquier otro método. Los atributos registrados incluyen `http.request.method`, `http.request.method_original` (para métodos no canónicos), `http.response.status_code`, `url.scheme`, `url.path`, `url.query` y `network.protocol.version`. Rapira también registra `server.address`, `server.port`, `client.address`, `client.port` (omitido en sockets Unix) y `user_agent.original`. Rapira exporta `url.query` literalmente sin ocultación ni opción para desactivarlo, así que mantén los secretos fuera de las cadenas de consulta o límpialos en un OpenTelemetry Collector.
 
 Las respuestas con estado de `500` a `599` definen `error.type` con la cadena de estado y marcan el span como `Error`. Las respuestas de `100` a `499` dejan el estado del span en `Unset`. Los fallos de conexión, stream y escritura finalizan el span como `Error` con `error.type` establecido en `stream_aborted`, `write_timeout`, `response_write_error`, `connection_replaced`, `connection_closed` o `client_disconnected`.
 
@@ -306,7 +306,7 @@ Instala [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php) para cone
 composer require rapira/opentelemetry
 ```
 
-Para instrumentación sin código manual, activa el autocargador del SDK dentro de `[http.pool.env]` o `[grpc.pool.env]` en `rapira.toml`:
+Para configurar el SDK de OpenTelemetry para PHP automáticamente mediante variables de entorno, activa el autocargador del SDK dentro de `[http.pool.env]` o `[grpc.pool.env]` en `rapira.toml`:
 
 ```toml
 [http.pool.env]
@@ -317,12 +317,14 @@ OTEL_METRICS_EXPORTER = "none"
 OTEL_LOGS_EXPORTER = "none"
 ```
 
-Las variables `[*.pool.env]` del grupo de workers se aplican solo dentro de los workers PHP y no sobrescriben `OTEL_TRACES_EXPORTER` en el proceso Rust principal.
+Las variables `[*.pool.env]` del grupo de workers se aplican solo dentro de los workers PHP y no sobrescriben `OTEL_TRACES_EXPORTER` en el proceso Rust principal. El autocargador del SDK inicializa únicamente el SDK de OpenTelemetry. Para obtener spans automáticos de frameworks o bases de datos, instala la extensión ZTS `opentelemetry` (consulta [Extensiones de PHP](/es/docs/php-extensions/)) y los paquetes `open-telemetry/opentelemetry-auto-*` correspondientes.
 
 Cuando instrumentes código de aplicación directamente, usa `SimpleSpanProcessor` con `RapiraSpanExporter` y `ParentBased`. Extrae el contexto entrante con `HeadersGetter::instance()`, compatible con `$_SERVER` (Classic y Worker), `$exchange->getRequest()->headers` (HTTP Dispatcher), arrays de cabeceras PSR-7 y `$call->getContext()->metadata` (gRPC):
 
 ```php
 <?php
+
+require __DIR__ . '/vendor/autoload.php';
 
 use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
 use OpenTelemetry\API\Trace\SpanKind;
@@ -339,23 +341,24 @@ $tracerProvider = TracerProvider::builder()
     ->build();
 
 $tracer = $tracerProvider->getTracer('app.tracing', '1.0.0');
+
+// Pasa $_SERVER (Classic/Worker), $exchange->getRequest()->headers (HTTP Dispatcher)
+// o $call->getContext()->metadata (gRPC / gRPC-Web / Connect).
 $parent = TraceContextPropagator::getInstance()->extract($_SERVER, HeadersGetter::instance());
 
-$scope = $parent->activate();
+$span = $tracer->spanBuilder('app.checkout')
+    ->setParent($parent)
+    ->setSpanKind(SpanKind::KIND_INTERNAL)
+    ->setAttribute('order.id', 'ord-42')
+    ->setAttribute('tags', ['fast', 'eu'])
+    ->startSpan();
+$scope = $span->activate();
 try {
-    $span = $tracer->spanBuilder('app.checkout')
-        ->setSpanKind(SpanKind::KIND_INTERNAL)
-        ->setAttribute('order.id', 'ord-42')
-        ->setAttribute('tags', ['fast', 'eu'])
-        ->startSpan();
-    try {
-        // Ejecuta aquí el trabajo de la aplicación.
-        $span->addEvent('payment.authorized', ['provider' => 'stripe']);
-    } finally {
-        $span->end();
-    }
+    // Ejecuta aquí el trabajo de la aplicación.
+    $span->addEvent('payment.authorized', ['provider' => 'stripe']);
 } finally {
     $scope->detach();
+    $span->end();
 }
 ```
 
@@ -390,10 +393,10 @@ Añade [`rapira_otel.stub.php`](https://github.com/rapira-rs/rapira/blob/main/cr
 
 - **Métrica de spans descartados:** Cuando tanto `[observability.metrics]` como OpenTelemetry están activados, `/metrics` expone el contador `rapira_otel_spans_dropped_total` (sin etiquetas). Cuenta los spans de PHP rechazados por IDs no válidos y los spans muestreados del host o de PHP descartados cuando la cola acotada de `BatchSpanProcessor` está llena. Consulta [Métricas y comprobaciones de estado](/es/docs/observability/).
 - **Target de registro:** Las advertencias de OpenTelemetry (IDs de span de PHP no válidos y timeouts de vaciado en el apagado) se registran bajo el target `otel` con nivel `warn`. Consulta [Registros](/es/docs/logging/#per-target-overrides).
-- **Vaciado en el apagado:** Después de que las escuchas drenen y los workers de PHP se detengan, Rapira vacía los spans en búfer dentro del presupuesto restante de `[server].stop_timeout_secs` (o 5 segundos si no está definido). Si el drenaje alcanza antes `stop_timeout_secs`, Rapira sale inmediatamente sin esperar al vaciado de exportación.
+- **Vaciado en el apagado:** Después de que las escuchas drenen y los workers de PHP se detengan, Rapira vacía los spans en búfer dentro del presupuesto restante de `[server].stop_timeout_secs` (por defecto `30` segundos). Si el drenaje alcanza antes `stop_timeout_secs`, Rapira sale inmediatamente sin esperar al vaciado de exportación.
 
 > [!TIP]
-> Define `OTEL_TRACES_SAMPLER=parentbased_traceidratio` y `OTEL_TRACES_SAMPLER_ARG=0.1` en servicios de producción con alto tráfico. El muestreo reduce la sobrecarga de exportación y evita descartes por cola llena.
+> Define `OTEL_TRACES_SAMPLER=parentbased_traceidratio` y `OTEL_TRACES_SAMPLER_ARG=0.1` en servicios de producción con alto tráfico. El muestreo reduce el riesgo de descartes por cola llena; monitoriza `rapira_otel_spans_dropped_total` en `/metrics`.
 
 <section class="faq-section">
 <details class="faq-item">

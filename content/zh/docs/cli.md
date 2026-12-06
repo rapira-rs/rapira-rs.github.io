@@ -16,7 +16,18 @@ rapira pack <APP_DIR> -o <PATH>
 
 不带参数运行未打包的 `rapira` 二进制文件可打印用法帮助。运行 `rapira serve --help` 或 `rapira pack --help` 可查看子命令帮助，运行 `rapira --version` 可查看已安装版本。
 
-`rapira serve` 不接受配置标志；请在 `rapira.toml` 中设置执行模式、worker 数量和监听地址。仅 `RUST_LOG` 和 `NO_COLOR` 会覆盖 stderr 日志设置，而 `PHPRC` 会覆盖 `php.ini` 查找路径。请参阅[配置](/zh/docs/configuration)。
+`rapira serve` 不接受配置标志；请在 `rapira.toml` 中设置执行模式、worker 数量和监听地址。仅 `RUST_LOG` 和 `NO_COLOR` 会覆盖 stderr 日志设置，而 `PHPRC` 和 `PHP_INI_SCAN_DIR` 控制 `php.ini` 查找。请参阅[配置](/zh/docs/configuration)。
+
+## 运行 PHP CLI 命令 {#php-cli}
+
+使用 Rapira 提供 HTTP 和 gRPC 服务无需在主机上安装 `php` 二进制文件。Rapira 在静态二进制文件中嵌入 `libphp`，或在软件包、归档文件和 Docker 镜像中随附它。
+
+目前 `rapira` 仅提供 `rapira serve` 和 `rapira pack`，尚未提供 PHP CLI 运行子命令（在 [rapira#374](https://github.com/rapira-rs/rapira/issues/374) 中跟踪）。软件包（`.deb`、`.rpm`）、归档文件（`.tar.gz`、`.zip`）、静态 Linux 二进制文件以及 `-distroless` Docker 镜像都不包含 `php` CLI 二进制文件。
+
+可通过以下方式之一运行 Symfony `bin/console`、Laravel `artisan`、Composer、数据库迁移或单个 PHP 脚本：
+
+- **标准 Docker 镜像：**`ghcr.io/rapira-rs/rapira` 包含与服务器相同 PHP 版本和随附扩展的 `/usr/local/bin/php`，但不包含 Composer。需要时请将 Composer 复制到镜像中（`COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`）。在 Distroless 部署中，请在 builder 阶段运行构建命令（`composer install`、`cache:warmup`、`config:cache`）。请在基于标准镜像并包含相同扩展和应用文件构建的容器中运行迁移等运行时任务。
+- **主机 PHP CLI：**在主机上单独安装 `php` CLI 二进制文件。Rapira 不会读取主机安装的 `php`，也不会与其冲突。
 
 ## 相对路径
 

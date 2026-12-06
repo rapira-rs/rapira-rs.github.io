@@ -3,7 +3,7 @@ title: 安装
 description: 在 Linux、macOS、Windows 或 Docker 上安装 Rapira，验证校验和并配置 php.ini。
 ---
 
-每个 Rapira 软件包或归档文件都随附 `rapira` 可执行文件和嵌入式的线程安全（ZTS）PHP 运行时。Rapira 将 PHP 直接加载到其进程中，无需系统安装 PHP。软件包和归档文件不包含 `php` CLI 命令或 `php-fpm`。
+每个 Rapira 软件包或归档文件都随附 `rapira` 可执行文件和嵌入式的线程安全（ZTS）PHP 运行时。提供 HTTP 和 gRPC 服务无需在主机上单独安装 `php` 二进制文件。软件包、归档文件和 Distroless 镜像不包含 `php` CLI 命令或 `php-fpm`。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
 
 <section class="faq-section">
 <details class="faq-item">
@@ -28,7 +28,7 @@ PHP 可以构建多种服务器应用程序编程接口（SAPI）。`cli` 生成
 - 将所有线程池的 worker 总数设为 `1`。
 - 在 `php.ini` 中设置 `opcache.enable = 0`。
 
-Rapira 不会使用或修改系统已安装的 PHP、`php-fpm` 或 Homebrew PHP。Composer、`bin/console` 和 `artisan` 继续使用系统的 PHP CLI。
+Rapira 不会使用或修改系统已安装的 PHP、`php-fpm` 或 Homebrew PHP。Composer、`bin/console` 和 `artisan` 需要主机 `php` 二进制文件或标准 Docker 镜像。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
 
 <section class="faq-section">
 <details class="faq-item">
@@ -134,7 +134,7 @@ sudo install -m 0755 rapira-v0.10.0-php8.6-linux-x86_64-static/bin/rapira /usr/l
 rapira --version
 ```
 
-静态二进制文件要求 glibc 2.34 或更高版本，并且不要求主机 OpenSSL 版本匹配。它会导出 PHP 符号，以便外部 `dlopen()` 扩展仍可加载。如果未设置 `SSL_CERT_FILE` 或 `SSL_CERT_DIR`，Rapira 会在启动时探测标准的系统 CA 证书包路径。将静态二进制文件与 [`rapira pack`](/zh/docs/packing) 结合使用，即可为你的 PHP 应用构建单个自包含的可执行文件。
+静态二进制文件要求 glibc 2.34 或更高版本，并且不要求主机 OpenSSL 版本匹配。它会导出 PHP 符号，以便外部 `dlopen()` 扩展仍可加载。请参阅[独立静态与动态二进制文件](/zh/docs/php-extensions/#standalone)。如果未设置 `SSL_CERT_FILE` 或 `SSL_CERT_DIR`，Rapira 会在启动时探测标准的系统 CA 证书包路径。将静态二进制文件与 [`rapira pack`](/zh/docs/packing) 结合使用，即可为你的 PHP 应用构建单个自包含的可执行文件。
 
 ### 无 root 或管理员权限安装
 
@@ -259,7 +259,7 @@ entrypoint = "/app/public/index.php"
 mode = "classic"
 ```
 
-镜像包含 `/usr/local/bin/rapira`、位于 `/usr/local` 下的 PHP 以及 `/usr/local/lib/libphp.so`。`PHP_VERSION` 保存准确的 PHP 补丁版本。在 PHP 8.4 上，OPcache 作为 `opcache.so` 分发并附带启用它的 INI 文件；在 PHP 8.5 和 PHP 8.6 上，OPcache 直接内置于 `libphp.so` 中。
+镜像包含 `/usr/local/bin/rapira`、位于 `/usr/local` 下的 PHP 以及 `/usr/local/lib/libphp.so`。`PHP_VERSION` 保存准确的 PHP 补丁版本。在 PHP 8.4 上，OPcache 作为 `opcache.so` 分发并附带启用它的 INI 文件；在 PHP 8.5 和 PHP 8.6 上，OPcache 直接内置于 `libphp.so` 中。标准镜像保留了 `/usr/local/bin/php`，用于运行 `bin/console` 和 `artisan` 等 CLI 命令，但不包含 Composer。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
 
 所有镜像都包含 `bcmath`、`intl`、`mbstring`、`pdo_pgsql`、`pgsql` 和 `sodium`。PHP 8.4 和 PHP 8.5 镜像还包含 `igbinary`。Rapira 不随附 `redis` 扩展。
 
@@ -271,7 +271,7 @@ RUN docker-php-ext-install pdo_mysql
 COPY . /app
 ```
 
-PHP 8.6 镜像不含 `pecl` 和 `pear`，与官方 PHP 8.6 镜像保持一致。
+PHP 8.6 镜像不含 `pecl` 和 `pear`，与官方 PHP 8.6 镜像保持一致。如需安装 `mongodb` 和 `amqp` 等扩展，请在 PHP 8.6 上使用 [PIE](https://github.com/php/pie)，或在 PHP 8.4 和 8.5 上使用 `pecl`。请参阅[标准 Docker 镜像](/zh/docs/php-extensions/#standard-docker)。
 
 每个标签都标明其 PHP 次版本，并支持 `amd64` 和 `arm64`：
 
@@ -307,6 +307,8 @@ COPY . /app
 FROM ghcr.io/rapira-rs/rapira:php8.6-distroless
 COPY --from=builder /app /app
 ```
+
+如需向 Distroless 容器添加 `mongodb` 或 `amqp` 等 PHP 扩展，请在 builder 阶段编译它们，并将 `.so`、`.ini` 以及其他运行时共享库复制到 Distroless 中。请参阅 [Distroless Docker 镜像](/zh/docs/php-extensions/#distroless-docker)和[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
 
 使用只读根文件系统和可写 `/tmp` 挂载运行容器：
 
@@ -348,7 +350,7 @@ Dispatcher 模式默认将 multipart 上传暂存到 `/tmp` 下，因此除非 `
 - **外部函数接口：**`ffi`。
 - **核心 PHP 组件：**`Core`、`standard`、`SPL`、`date`、`json`、`hash`、`random`、`Reflection`。
 
-如需 `pdo_mysql`、APCu 或 Imagick 等其他扩展，请使用这些扩展构建 PHP 并针对其编译 Rapira。请参阅[从源码构建](/zh/docs/intro/build-from-source)。
+如需添加此集合以外的扩展（例如 `pdo_mysql`、`mongodb` 或 `amqp`），无需重新构建 Rapira 即可安装或加载 ZTS 扩展。请参阅 [PHP 扩展](/zh/docs/php-extensions/)。仅当需要将额外扩展静态链接到 `libphp` 中时，才需从源码编译。请参阅[从源码构建](/zh/docs/intro/build-from-source)。
 
 可在 `PHP_VERSION.txt` 中、通过 `PHP_VERSION` 或 `phpinfo()`，或在启用 `[observability.metrics]` 时通过 `rapira_build_info` 的 `php_version` 标签查看准确的 PHP 补丁版本。`rapira --version` 仅打印 Rapira 版本。
 
@@ -380,6 +382,8 @@ rapira serve C:\app\rapira.toml
 ```
 {{< /code-tab >}}
 {{< /code-group >}}
+
+设置 `PHP_INI_SCAN_DIR` 可从指定目录加载额外的 `.ini` 文件。如需通过 `php.ini` 加载外部 ZTS `.so` 扩展，请参阅[独立静态与动态二进制文件](/zh/docs/php-extensions/#standalone)。
 
 在 Linux 和 macOS 上使用 PHP 8.4 时，OPcache 是独立的 `opcache.so` 文件，PHP 不会自动加载。请在 `php.ini` 中添加其绝对路径：
 

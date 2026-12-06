@@ -16,7 +16,18 @@ rapira pack <APP_DIR> -o <PATH>
 
 Ejecuta un binario `rapira` sin empaquetar sin argumentos para imprimir la ayuda de uso. Ejecuta `rapira serve --help` o `rapira pack --help` para ver la ayuda del subcomando, y `rapira --version` para ver la versión instalada.
 
-`rapira serve` no acepta opciones de configuración; define modos, números de workers y direcciones de escucha en `rapira.toml`. Solo `RUST_LOG` y `NO_COLOR` anulan el registro en stderr, y `PHPRC` anula el descubrimiento de `php.ini`. Consulta [Configuración](/es/docs/configuration).
+`rapira serve` no acepta opciones de configuración; define modos, números de workers y direcciones de escucha en `rapira.toml`. Solo `RUST_LOG` y `NO_COLOR` anulan el registro en stderr, mientras que `PHPRC` y `PHP_INI_SCAN_DIR` controlan el descubrimiento de `php.ini`. Consulta [Configuración](/es/docs/configuration).
+
+## Ejecutar comandos CLI de PHP {#php-cli}
+
+Atender HTTP y gRPC con Rapira no requiere un binario `php` en el host. Rapira incrusta `libphp` en los binarios estáticos o lo incluye en paquetes, archivos comprimidos e imágenes Docker.
+
+Actualmente, `rapira` solo ofrece `rapira serve` y `rapira pack`. Todavía no tiene ningún subcomando para ejecutar PHP CLI ([rapira#374](https://github.com/rapira-rs/rapira/issues/374)). Los paquetes (`.deb`, `.rpm`), archivos comprimidos (`.tar.gz`, `.zip`), binarios estáticos para Linux e imágenes Docker `-distroless` no incluyen ningún binario `php` CLI.
+
+Ejecuta `bin/console` de Symfony, `artisan` de Laravel, Composer, migraciones o scripts PHP individuales con una de estas opciones:
+
+- **Imagen Docker estándar:** `ghcr.io/rapira-rs/rapira` incluye `/usr/local/bin/php` con la misma versión de PHP y las extensiones incluidas, pero omite Composer. Copia Composer en la imagen cuando lo necesites (`COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`). En despliegues Distroless, ejecuta comandos de compilación (`composer install`, `cache:warmup`, `config:cache`) en la etapa de compilación. Ejecuta tareas en tiempo de ejecución como migraciones en un contenedor con la imagen estándar construido con las mismas extensiones y archivos de la aplicación.
+- **PHP CLI del host:** Instala un binario `php` CLI independiente en la máquina host. Rapira no lee ni entra en conflicto con la instalación de `php` del host.
 
 ## Rutas relativas
 

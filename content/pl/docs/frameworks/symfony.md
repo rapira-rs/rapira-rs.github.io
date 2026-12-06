@@ -13,9 +13,9 @@ Dla każdego żądania handler buduje `Request` ze zmiennych superglobalnych, wy
 
 ## Wymagania wstępne
 
-Zainstaluj [Rapirę](/pl/docs/intro/installation) i umieść `worker.php` obok `composer.json`. Composer oraz `bin/console` wymagają systemowego PHP CLI, ponieważ pakiety Rapiry dołączają `libphp` bez polecenia `php`.
+Zainstaluj [Rapirę](/pl/docs/intro/installation) i umieść `worker.php` obok `composer.json`. Obsługa HTTP nie wymaga pliku binarnego `php` na hoście. Rapira nie ma obecnie podpolecenia PHP CLI. Uruchamiaj Composera i `bin/console` za pomocą standardowego obrazu Docker lub pliku binarnego `php` na hoście. Zobacz [Uruchamianie poleceń PHP CLI](/pl/docs/cli/#php-cli).
 
-Symfony wymaga natywnych rozszerzeń `ctype` i `iconv` (dołączonych we wszystkich wydaniach Rapiry); włącz oba w systemowym PHP CLI oraz podczas [budowania ze źródeł](/pl/docs/intro/build-from-source).
+Symfony wymaga natywnych rozszerzeń `ctype` i `iconv` (dołączonych we wszystkich wydaniach Rapiry). Włącz oba w PHP CLI na hoście oraz podczas [budowania ze źródeł](/pl/docs/intro/build-from-source).
 
 Worker używa `symfony/dotenv` do odczytu `.env` bez `symfony/runtime`. Zachowaj `symfony/runtime` dla `bin/console` i `public/index.php`, albo usuń wywołanie Dotenv, jeśli środowisko wdrożeniowe dostarcza wszystkie zmienne.
 

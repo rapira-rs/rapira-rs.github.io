@@ -9,7 +9,7 @@ Compila Rapira desde el código fuente en Linux, macOS o Windows cuando los paqu
 
 - **Plataforma no admitida:** Tu arquitectura de CPU o sistema operativo no tiene un artefacto precompilado.
 - **Bibliotecas del host más antiguas:** Tu distribución de Linux no cumple los requisitos mínimos de glibc u OpenSSL indicados en [Instalación](/es/docs/intro/installation).
-- **Extensiones de PHP adicionales:** Tu aplicación necesita extensiones fuera del [conjunto incluido](/es/docs/intro/installation#the-bundled-php-runtime), como `pdo_mysql` o `gd`.
+- **Extensiones de PHP enlazadas estáticamente:** Quieres extensiones adicionales fuera del [conjunto incluido](/es/docs/intro/installation#the-bundled-php-runtime) compiladas directamente dentro de `libphp`. Consulta [Extensiones de PHP](/es/docs/php-extensions/) para instalar o cargar extensiones ZTS dinámicas sin recompilar Rapira.
 - **Parches locales:** Modificas Rapira o necesitas un cambio aún no publicado.
 
 ## La cadena de herramientas

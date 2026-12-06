@@ -9,7 +9,7 @@ description: 在 Linux、macOS 和 Windows 上编译 Rapira 的环境要求与�
 
 - **不受支持的平台：**你的 CPU 架构或操作系统没有预编译产物。
 - **较旧的主机库：**你的 Linux 发行版不满足[安装](/zh/docs/intro/installation)中列出的 glibc 或 OpenSSL 最低要求。
-- **额外的 PHP 扩展：**你的应用需要[随附扩展集](/zh/docs/intro/installation#the-bundled-php-runtime)以外的扩展，例如 `pdo_mysql` 或 `gd`。
+- **静态链接的 PHP 扩展：**你需要将[随附扩展集](/zh/docs/intro/installation#the-bundled-php-runtime)以外的额外扩展直接编译进 `libphp`。如需在不重新构建 Rapira 的情况下安装或加载动态 ZTS 扩展，请参阅 [PHP 扩展](/zh/docs/php-extensions/)。
 - **本地补丁：**你修改了 Rapira 或需要使用尚未发布的变更。
 
 ## 工具链

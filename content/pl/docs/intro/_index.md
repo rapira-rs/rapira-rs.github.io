@@ -6,6 +6,8 @@ aliases: ["/pl/docs/"]
 
 Opiekunowie RoadRunnera projektują i rozwijają Rapirę, serwer aplikacji PHP napisany w języku Rust. Jeden proces serwera uruchamia pule HTTP i [gRPC](/pl/docs/grpc) osadzonych wątków roboczych PHP bezpiecznych wątkowo (ZTS). Każdy protokół ma własny nasłuch, kolejkę i pulę workerów.
 
+Obsługa HTTP i gRPC nie wymaga osobnego pliku binarnego `php` na hoście, ponieważ Rapira osadza lub dołącza `libphp`. Aby dodać rozszerzenia takie jak `mongodb` lub `amqp`, zainstaluj lub załaduj rozszerzenia ZTS w Dockerze albo przez `php.ini`. Zobacz [Rozszerzenia PHP](/pl/docs/php-extensions/). Ponieważ `rapira` nie ma jeszcze podpolecenia PHP CLI, uruchamiaj `bin/console`, `artisan` lub Composera za pomocą Dockera albo pliku binarnego `php` na hoście. Zobacz [Uruchamianie poleceń PHP CLI](/pl/docs/cli/#php-cli).
+
 ## HTTP
 
 Rapira zawiera serwer HTTP oparty na [hyper](https://hyper.rs) z dedykowanymi jednowątkowymi shardami I/O. Przyjmuje nieszyfrowane połączenia HTTP/1.1 i HTTP/1.0 i nie kończy TLS. Umieść przed Rapirą [proxy kończące TLS](/pl/docs/deployment), aby obsługiwać HTTPS.

@@ -323,7 +323,7 @@ $call->fail(new Rapira\Grpc\Status(
 
 `StatusCode` contiene los 16 códigos de error gRPC y no tiene caso `Ok`. Un `respond()` correcto envía `OK`, y `fail()` envía estados de error.
 
-Un tercer argumento opcional en `Status` acepta una lista de objetos `Rapira\Grpc\ErrorDetail` (URL de tipo protobuf más bytes del mensaje serializado). gRPC y gRPC-Web envían los detalles en `grpc-status-details-bin`; Connect los incluye en el cuerpo JSON del error.
+Un tercer argumento opcional en `Status` acepta una lista de objetos `Rapira\Grpc\ErrorDetail` (URL de tipo protobuf más bytes del mensaje serializado). gRPC y gRPC-Web envían los detalles en `grpc-status-details-bin`; Connect los incluye en el cuerpo JSON del error. Crea `ErrorDetail` con su constructor; `ReflectionClass::newInstanceWithoutConstructor()` lanza `ReflectionException`.
 
 Rapira no captura `Rapira\Grpc\Exception\GrpcException` automáticamente. Captúrala y pasa `$e->status` a `fail()`.
 
@@ -514,7 +514,7 @@ curl -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:50051/grpc.hea
 - Los mensajes admiten compresión gzip; otras codificaciones devuelven `UNIMPLEMENTED`.
 - Las peticiones a servicios PHP tienen límites fijos de 4 MiB para el cuerpo y 4 MiB para el mensaje descomprimido (`RESOURCE_EXHAUSTED` por encima del límite).
 - Una respuesta PHP que falla al codificarse como Connect JSON devuelve `INTERNAL` y registra una advertencia (el protobuf binario omite la conversión JSON).
-- La decodificación JSON de Connect no limita la memoria de los elementos decodificados. Una petición JSON de 4 MiB con muchas entradas repeated o map puede consumir cientos de MiB (o más de 1 GiB para `Struct`/`ListValue`). Para clientes no confiables, coloca un proxy delante de Rapira para limitar el tamaño de la petición descomprimida.
+- La decodificación JSON de Connect limita la memoria de los elementos decodificados a 32 MiB y la profundidad de anidamiento de protobuf a 100. Las peticiones que superan cualquiera de estos límites devuelven `INVALID_ARGUMENT` antes de ejecutar PHP. Para clientes no confiables, coloca un proxy delante de Rapira para limitar el tamaño de la petición descomprimida.
 - `$call->getContext()->tls` es siempre `null`. Termina TLS en un proxy (usando HTTP/2 hacia Rapira para gRPC nativo).
 - Keepalive de HTTP/2 envía un PING tras `grpc.keepalive_interval_secs` de inactividad (por defecto `10` s) y cierra la conexión tras `grpc.keepalive_timeout_secs` (por defecto `10` s) sin respuesta. Estas claves no se aplican a clientes HTTP/1.1.
 

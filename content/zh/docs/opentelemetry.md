@@ -285,48 +285,70 @@ span 名称为去掉前导斜杠的 `rpc.method`（例如 `example.v1.Echo/Echo`
 
 ## 导出 PHP span {#php-api}
 
-PHP 代码通过 `Rapira\OpenTelemetry\export_span()` 将已完成且已采样的子 span 提交给宿主 `BatchSpanProcessor`。可从 `$_SERVER['HTTP_TRACEPARENT']`（Classic 和 Worker 模式）、`$exchange->getRequest()->headers['traceparent'][0]`（HTTP Dispatcher）或 `$call->getContext()->metadata->values('traceparent')[0]`（gRPC）解析 `traceparent`：
+安装 [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php)，将官方 OpenTelemetry PHP SDK（`open-telemetry/sdk`）接入宿主 `BatchSpanProcessor`：
+
+```bash
+composer require rapira/opentelemetry
+```
+
+若需零代码自动埋点，请在 `rapira.toml` 的 `[http.pool.env]` 或 `[grpc.pool.env]` 中启用 SDK 自动加载：
+
+```toml
+[http.pool.env]
+OTEL_PHP_AUTOLOAD_ENABLED = "true"
+OTEL_TRACES_EXPORTER = "rapira"
+OTEL_PHP_TRACES_PROCESSOR = "simple"
+OTEL_METRICS_EXPORTER = "none"
+OTEL_LOGS_EXPORTER = "none"
+```
+
+Worker 进程池中的 `[*.pool.env]` 变量仅作用于 PHP worker，不会覆盖 Rust 宿主进程上的 `OTEL_TRACES_EXPORTER`。
+
+手动埋点应用代码时，请将 `SimpleSpanProcessor` 与 `RapiraSpanExporter` 和 `ParentBased` 配合使用。通过 `HeadersGetter::instance()` 提取传入上下文，它支持 `$_SERVER`（Classic 和 Worker 模式）、`$exchange->getRequest()->headers`（HTTP Dispatcher）、PSR-7 请求头数组以及 `$call->getContext()->metadata`（gRPC）：
 
 ```php
 <?php
 
-use Rapira\OpenTelemetry\Scope;
-use Rapira\OpenTelemetry\Trace\Event;
-use Rapira\OpenTelemetry\Trace\Span;
-use Rapira\OpenTelemetry\Trace\SpanKind;
-use Rapira\OpenTelemetry\Trace\Status;
-use Rapira\OpenTelemetry\Trace\StatusCode;
-use function Rapira\OpenTelemetry\export_span;
+use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
+use OpenTelemetry\API\Trace\SpanKind;
+use OpenTelemetry\SDK\Trace\Sampler\AlwaysOnSampler;
+use OpenTelemetry\SDK\Trace\Sampler\ParentBased;
+use OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor;
+use OpenTelemetry\SDK\Trace\TracerProvider;
+use Rapira\Sdk\OpenTelemetry\Propagation\HeadersGetter;
+use Rapira\Sdk\OpenTelemetry\RapiraSpanExporter;
 
-$traceparent = $_SERVER['HTTP_TRACEPARENT'] ?? '';
-$parts = explode('-', $traceparent);
+$tracerProvider = TracerProvider::builder()
+    ->addSpanProcessor(new SimpleSpanProcessor(new RapiraSpanExporter()))
+    ->setSampler(new ParentBased(new AlwaysOnSampler()))
+    ->build();
 
-// 仅当宿主采样了此链路追踪（-01）时才发出子 span。
-if (count($parts) === 4 && $parts[3] === '01') {
-    $startNs = (int) round(microtime(true) * 1_000_000_000);
-    $startMono = hrtime(true);
+$tracer = $tracerProvider->getTracer('app.tracing', '1.0.0');
+$parent = TraceContextPropagator::getInstance()->extract($_SERVER, HeadersGetter::instance());
 
-    // 在此处执行应用逻辑。
-    $eventNs = $startNs + (hrtime(true) - $startMono);
-    $endNs = $startNs + (hrtime(true) - $startMono);
-
-    export_span(new Span(
-        traceId: $parts[1],
-        spanId: bin2hex(random_bytes(8)),
-        parentSpanId: $parts[2],
-        name: 'app.checkout',
-        kind: SpanKind::Internal,
-        startTime: $startNs,
-        endTime: $endNs,
-        scope: new Scope('app.tracing', '1.0.0'),
-        status: new Status(StatusCode::Ok),
-        attributes: ['order.id' => 'ord-42', 'tags' => ['fast', 'eu']],
-        events: [new Event('payment.authorized', $eventNs, ['provider' => 'stripe'])],
-    ));
+$scope = $parent->activate();
+try {
+    $span = $tracer->spanBuilder('app.checkout')
+        ->setSpanKind(SpanKind::KIND_INTERNAL)
+        ->setAttribute('order.id', 'ord-42')
+        ->setAttribute('tags', ['fast', 'eu'])
+        ->startSpan();
+    try {
+        // 在此处执行应用逻辑。
+        $span->addEvent('payment.authorized', ['provider' => 'stripe']);
+    } finally {
+        $span->end();
+    }
+} finally {
+    $scope->detach();
 }
 ```
 
-内置的 `Rapira\OpenTelemetry` API 提供了一个函数以及七个只读值类型和枚举：
+在 PHP 侧，`parentbased_always_on`、`parentbased_always_off` 和 `parentbased_traceidratio` 都会遵循 `traceparent` 中的宿主 `-01` 或 `-00` 决策。请始终使用 `SimpleSpanProcessor`（`OTEL_PHP_TRACES_PROCESSOR=simple`），因为 Rapira 宿主已经在所有 worker 线程之间统一批处理 span。
+
+### 底层运行时 API {#php-low-level-api}
+
+在 `RapiraSpanExporter` 之下，内置的 `Rapira\OpenTelemetry` 扩展 API 提供了一个函数以及七个只读值类型和枚举：
 
 | 符号 | 签名 / 枚举成员 |
 | --- | --- |
@@ -343,7 +365,7 @@ if (count($parts) === 4 && $parts[3] === '01') {
 
 - **时间戳：**`$startTime`、`$endTime` 和 `Event::$time` 使用自 Unix 纪元起的整数纳秒。负值会被钳位为 `0`。
 - **ID 校验：**`$traceId` 需要 32 位小写十六进制数字，`$spanId` 需要 16 位小写十六进制数字，且均不能全为零。无效或全零的 ID 会导致丢弃该 span、在 `otel` 目标上记录警告并递增 `rapira_otel_spans_dropped_total`。无效或全零的 `$parentSpanId` 会记录警告，并将该 span 转为根 span。无效的 `Link` ID 仅会丢弃该链接（允许全零的链接 ID）。
-- **采样与限制：**`export_span()` 直接以已采样标志（`0x01`）提交 span，绕过宿主采样器和 `OTEL_SPAN_*_COUNT_LIMIT`。请在调用 `export_span()` 前检查 `traceparent` 中的 `-01` 标志。Rapira 仅在 `$code === StatusCode::Error` 时导出 `Status::$description`。
+- **采样与限制：**`export_span()` 直接以已采样标志（`0x01`）提交 span，绕过宿主采样器和 `OTEL_SPAN_*_COUNT_LIMIT`。`RapiraSpanExporter` 和 `ParentBased` 会在调用 `export_span()` 前自动过滤未采样的追踪。Rapira 仅在 `$code === StatusCode::Error` 时导出 `Status::$description`。
 - **非阻塞且不抛异常：**PHP 构造函数或 `export_span()` 中的类型不匹配会抛出 `\TypeError`。对于任何 `Span` 对象，`export_span()` 从不阻塞且从不抛出异常。禁用 OpenTelemetry 时，它作为空操作返回。批处理队列已满时，它会丢弃该 span 并递增 `rapira_otel_spans_dropped_total`。
 - **属性：**由 `bool`、`int`、`float`（包括混合的 `int` 和 `float`）或 `string` 组成的同构从 0 开始索引的列表会导出为原生 OTLP 数组。关联数组、稀疏数组、嵌套数组或混合类型数组会编码为 JSON 字符串（`NAN`、`INF` 和 `-INF` 会变为字符串）。将属性值设为 `null` 会移除先前具有相同规范化名称的键，且不会递增 `droppedAttributesCount`。对象、资源、循环数组、嵌套深度超过 63 的数组以及节点数超过 65,536 的图会丢弃该属性并递增 `droppedAttributesCount`。无效 UTF-8 字节会转换为 `U+FFFD`。
 

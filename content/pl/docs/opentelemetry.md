@@ -285,48 +285,70 @@ Kody błędów `Unknown`, `DeadlineExceeded`, `Unimplemented`, `Internal`, `Unav
 
 ## Eksportowanie spanów PHP {#php-api}
 
-Kod PHP przesyła zakończone, próbkowane spany podrzędne do procesora `BatchSpanProcessor` po stronie hosta przez funkcję `Rapira\OpenTelemetry\export_span()`. Pobierz i sparsuj `traceparent` z `$_SERVER['HTTP_TRACEPARENT']` (tryby Classic i Worker), `$exchange->getRequest()->headers['traceparent'][0]` (HTTP Dispatcher) lub `$call->getContext()->metadata->values('traceparent')[0]` (gRPC):
+Zainstaluj [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php), aby połączyć oficjalne SDK OpenTelemetry dla PHP (`open-telemetry/sdk`) z procesorem `BatchSpanProcessor` po stronie hosta:
+
+```bash
+composer require rapira/opentelemetry
+```
+
+Aby włączyć automatyczną instrumentację bez zmian w kodzie, ustaw automatyczne ładowanie SDK w sekcji `[http.pool.env]` lub `[grpc.pool.env]` w `rapira.toml`:
+
+```toml
+[http.pool.env]
+OTEL_PHP_AUTOLOAD_ENABLED = "true"
+OTEL_TRACES_EXPORTER = "rapira"
+OTEL_PHP_TRACES_PROCESSOR = "simple"
+OTEL_METRICS_EXPORTER = "none"
+OTEL_LOGS_EXPORTER = "none"
+```
+
+Zmienne `[*.pool.env]` działają wyłącznie wewnątrz workerów PHP i nie nadpisują `OTEL_TRACES_EXPORTER` w procesie hosta Rusta.
+
+Gdy instrumentujesz aplikację bezpośrednio, użyj `SimpleSpanProcessor` z `RapiraSpanExporter` oraz `ParentBased`. Pobieraj kontekst przychodzący przez `HeadersGetter::instance()`, który obsługuje `$_SERVER` (Classic i Worker), `$exchange->getRequest()->headers` (HTTP Dispatcher), tablice nagłówków PSR-7 oraz `$call->getContext()->metadata` (gRPC):
 
 ```php
 <?php
 
-use Rapira\OpenTelemetry\Scope;
-use Rapira\OpenTelemetry\Trace\Event;
-use Rapira\OpenTelemetry\Trace\Span;
-use Rapira\OpenTelemetry\Trace\SpanKind;
-use Rapira\OpenTelemetry\Trace\Status;
-use Rapira\OpenTelemetry\Trace\StatusCode;
-use function Rapira\OpenTelemetry\export_span;
+use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
+use OpenTelemetry\API\Trace\SpanKind;
+use OpenTelemetry\SDK\Trace\Sampler\AlwaysOnSampler;
+use OpenTelemetry\SDK\Trace\Sampler\ParentBased;
+use OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor;
+use OpenTelemetry\SDK\Trace\TracerProvider;
+use Rapira\Sdk\OpenTelemetry\Propagation\HeadersGetter;
+use Rapira\Sdk\OpenTelemetry\RapiraSpanExporter;
 
-$traceparent = $_SERVER['HTTP_TRACEPARENT'] ?? '';
-$parts = explode('-', $traceparent);
+$tracerProvider = TracerProvider::builder()
+    ->addSpanProcessor(new SimpleSpanProcessor(new RapiraSpanExporter()))
+    ->setSampler(new ParentBased(new AlwaysOnSampler()))
+    ->build();
 
-// Emituj spany podrzędne tylko wtedy, gdy host objął ten ślad próbkowaniem (-01).
-if (count($parts) === 4 && $parts[3] === '01') {
-    $startNs = (int) round(microtime(true) * 1_000_000_000);
-    $startMono = hrtime(true);
+$tracer = $tracerProvider->getTracer('app.tracing', '1.0.0');
+$parent = TraceContextPropagator::getInstance()->extract($_SERVER, HeadersGetter::instance());
 
-    // Wykonaj tutaj logikę aplikacji.
-    $eventNs = $startNs + (hrtime(true) - $startMono);
-    $endNs = $startNs + (hrtime(true) - $startMono);
-
-    export_span(new Span(
-        traceId: $parts[1],
-        spanId: bin2hex(random_bytes(8)),
-        parentSpanId: $parts[2],
-        name: 'app.checkout',
-        kind: SpanKind::Internal,
-        startTime: $startNs,
-        endTime: $endNs,
-        scope: new Scope('app.tracing', '1.0.0'),
-        status: new Status(StatusCode::Ok),
-        attributes: ['order.id' => 'ord-42', 'tags' => ['fast', 'eu']],
-        events: [new Event('payment.authorized', $eventNs, ['provider' => 'stripe'])],
-    ));
+$scope = $parent->activate();
+try {
+    $span = $tracer->spanBuilder('app.checkout')
+        ->setSpanKind(SpanKind::KIND_INTERNAL)
+        ->setAttribute('order.id', 'ord-42')
+        ->setAttribute('tags', ['fast', 'eu'])
+        ->startSpan();
+    try {
+        // Wykonaj tutaj logikę aplikacji.
+        $span->addEvent('payment.authorized', ['provider' => 'stripe']);
+    } finally {
+        $span->end();
+    }
+} finally {
+    $scope->detach();
 }
 ```
 
-Wbudowane API `Rapira\OpenTelemetry` udostępnia jedną funkcję oraz siedem typów wartości `readonly` i typów wyliczeniowych:
+Po stronie PHP samplery `parentbased_always_on`, `parentbased_always_off` i `parentbased_traceidratio` podążają za flagą `-01` lub `-00` w nagłówku `traceparent`. Zawsze używaj `SimpleSpanProcessor` (`OTEL_PHP_TRACES_PROCESSOR=simple`), ponieważ host Rapira grupuje już spany ze wszystkich wątków workerów.
+
+### Niskopoziomowe API środowiska uruchomieniowego {#php-low-level-api}
+
+Pod warstwą `RapiraSpanExporter` wbudowane API `Rapira\OpenTelemetry` udostępnia jedną funkcję oraz siedem typów wartości `readonly` i typów wyliczeniowych:
 
 | Symbol | Sygnatura / Przypadki |
 | --- | --- |
@@ -343,7 +365,7 @@ Host egzekwuje następujące reguły podczas normalizacji i kolejkowania spanów
 
 - **Znaczniki czasu:** `$startTime`, `$endTime` i `Event::$time` używają całkowitych nanosekund od epoki Uniksa. Wartości ujemne są obcinane do `0`.
 - **Walidacja identyfikatorów:** `$traceId` wymaga 32 małych cyfr szesnastkowych, a `$spanId` wymaga 16 małych cyfr szesnastkowych, w obu przypadkach niezerowych. Nieprawidłowe lub złożone z samych zer identyfikatory odrzucają span, zapisują ostrzeżenie w celu `otel` i zwiększają licznik `rapira_otel_spans_dropped_total`. Nieprawidłowy lub złożony z samych zer `$parentSpanId` zapisuje ostrzeżenie i zamienia span w span główny. Nieprawidłowe identyfikatory `Link` odrzucają wyłącznie to powiązanie (identyfikatory złożone z samych zer są dozwolone).
-- **Próbkowanie i limity:** `export_span()` wysyła spany bezpośrednio z flagą próbkowania (`0x01`), z pominięciem samplerów hosta oraz `OTEL_SPAN_*_COUNT_LIMIT`. Przed wywołaniem `export_span()` sprawdź flagę `-01` w `traceparent`. Rapira eksportuje `Status::$description` tylko wtedy, gdy `$code === StatusCode::Error`.
+- **Próbkowanie i limity:** `export_span()` wysyła spany bezpośrednio z flagą próbkowania (`0x01`), z pominięciem samplerów hosta oraz `OTEL_SPAN_*_COUNT_LIMIT`. `RapiraSpanExporter` i `ParentBased` automatycznie odfiltrowują niepróbkowane ślady przed wywołaniem `export_span()`. Rapira eksportuje `Status::$description` tylko wtedy, gdy `$code === StatusCode::Error`.
 - **Brak blokowania i brak wyjątków:** niezgodność typów w konstruktorach PHP lub w `export_span()` rzuca `\TypeError`. Dla dowolnego obiektu `Span` funkcja `export_span()` nigdy nie blokuje i nigdy nie rzuca wyjątków. Gdy OpenTelemetry jest wyłączone, wraca bez wykonania żadnej operacji. Gdy kolejka partii jest pełna, odrzuca span i zwiększa `rapira_otel_spans_dropped_total`.
 - **Atrybuty:** jednorodne listy indeksowane od `0` zawierające `bool`, `int`, `float` (w tym mieszane `int` i `float`) albo `string` są eksportowane jako natywne tablice OTLP. Tablice asocjacyjne, rzadkie, zagnieżdżone lub mieszane są kodowane jako ciągi JSON (`NAN`, `INF` oraz `-INF` stają się ciągami znaków). Ustawienie wartości atrybutu na `null` usuwa każdy wcześniejszy klucz o tej samej znormalizowanej nazwie bez zwiększania `droppedAttributesCount`. Obiekty, zasoby (resources), tablice cykliczne, tablice zagnieżdżone powyżej głębokości 63 oraz grafy przekraczające 65 536 węzłów powodują odrzucenie tego atrybutu i zwiększenie `droppedAttributesCount`. Nieprawidłowe bajty UTF-8 są zamieniane na `U+FFFD`.
 

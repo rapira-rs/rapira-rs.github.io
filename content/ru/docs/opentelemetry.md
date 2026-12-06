@@ -285,48 +285,70 @@ Rapira создаёт серверный спан для каждого унар
 
 ## Экспорт спанов из PHP {#php-api}
 
-Код PHP отправляет завершённые, семплированные дочерние спаны в `BatchSpanProcessor` хоста через `Rapira\OpenTelemetry\export_span()`. Разбирайте `traceparent` из `$_SERVER['HTTP_TRACEPARENT']` (режимы Classic и Worker), `$exchange->getRequest()->headers['traceparent'][0]` (HTTP Dispatcher) или `$call->getContext()->metadata->values('traceparent')[0]` (gRPC):
+Установите [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php), чтобы подключить официальный OpenTelemetry PHP SDK (`open-telemetry/sdk`) к `BatchSpanProcessor` хоста:
+
+```bash
+composer require rapira/opentelemetry
+```
+
+Для автоматической инструментации включите автозагрузчик SDK в `[http.pool.env]` или `[grpc.pool.env]` в `rapira.toml`:
+
+```toml
+[http.pool.env]
+OTEL_PHP_AUTOLOAD_ENABLED = "true"
+OTEL_TRACES_EXPORTER = "rapira"
+OTEL_PHP_TRACES_PROCESSOR = "simple"
+OTEL_METRICS_EXPORTER = "none"
+OTEL_LOGS_EXPORTER = "none"
+```
+
+Переменные `[*.pool.env]` применяются только внутри PHP-воркеров и не перезаписывают `OTEL_TRACES_EXPORTER` в основном Rust-процессе хоста.
+
+При ручной инструментации используйте `SimpleSpanProcessor` с `RapiraSpanExporter` и `ParentBased`. Извлекайте входящий контекст с помощью `HeadersGetter::instance()`, который поддерживает `$_SERVER` (Classic и Worker), `$exchange->getRequest()->headers` (HTTP Dispatcher), массивы заголовков PSR-7 и `$call->getContext()->metadata` (gRPC):
 
 ```php
 <?php
 
-use Rapira\OpenTelemetry\Scope;
-use Rapira\OpenTelemetry\Trace\Event;
-use Rapira\OpenTelemetry\Trace\Span;
-use Rapira\OpenTelemetry\Trace\SpanKind;
-use Rapira\OpenTelemetry\Trace\Status;
-use Rapira\OpenTelemetry\Trace\StatusCode;
-use function Rapira\OpenTelemetry\export_span;
+use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
+use OpenTelemetry\API\Trace\SpanKind;
+use OpenTelemetry\SDK\Trace\Sampler\AlwaysOnSampler;
+use OpenTelemetry\SDK\Trace\Sampler\ParentBased;
+use OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor;
+use OpenTelemetry\SDK\Trace\TracerProvider;
+use Rapira\Sdk\OpenTelemetry\Propagation\HeadersGetter;
+use Rapira\Sdk\OpenTelemetry\RapiraSpanExporter;
 
-$traceparent = $_SERVER['HTTP_TRACEPARENT'] ?? '';
-$parts = explode('-', $traceparent);
+$tracerProvider = TracerProvider::builder()
+    ->addSpanProcessor(new SimpleSpanProcessor(new RapiraSpanExporter()))
+    ->setSampler(new ParentBased(new AlwaysOnSampler()))
+    ->build();
 
-// Отправляйте дочерние спаны, только если хост семплировал этот трейс (-01).
-if (count($parts) === 4 && $parts[3] === '01') {
-    $startNs = (int) round(microtime(true) * 1_000_000_000);
-    $startMono = hrtime(true);
+$tracer = $tracerProvider->getTracer('app.tracing', '1.0.0');
+$parent = TraceContextPropagator::getInstance()->extract($_SERVER, HeadersGetter::instance());
 
-    // Выполните здесь работу приложения.
-    $eventNs = $startNs + (hrtime(true) - $startMono);
-    $endNs = $startNs + (hrtime(true) - $startMono);
-
-    export_span(new Span(
-        traceId: $parts[1],
-        spanId: bin2hex(random_bytes(8)),
-        parentSpanId: $parts[2],
-        name: 'app.checkout',
-        kind: SpanKind::Internal,
-        startTime: $startNs,
-        endTime: $endNs,
-        scope: new Scope('app.tracing', '1.0.0'),
-        status: new Status(StatusCode::Ok),
-        attributes: ['order.id' => 'ord-42', 'tags' => ['fast', 'eu']],
-        events: [new Event('payment.authorized', $eventNs, ['provider' => 'stripe'])],
-    ));
+$scope = $parent->activate();
+try {
+    $span = $tracer->spanBuilder('app.checkout')
+        ->setSpanKind(SpanKind::KIND_INTERNAL)
+        ->setAttribute('order.id', 'ord-42')
+        ->setAttribute('tags', ['fast', 'eu'])
+        ->startSpan();
+    try {
+        // Выполните здесь работу приложения.
+        $span->addEvent('payment.authorized', ['provider' => 'stripe']);
+    } finally {
+        $span->end();
+    }
+} finally {
+    $scope->detach();
 }
 ```
 
-Встроенное API `Rapira\OpenTelemetry` предоставляет одну функцию и семь readonly-типов значений и перечислений:
+На стороне PHP семплеры `parentbased_always_on`, `parentbased_always_off` и `parentbased_traceidratio` следуют решению `-01` или `-00` в `traceparent`. Всегда используйте `SimpleSpanProcessor` (`OTEL_PHP_TRACES_PROCESSOR=simple`), так как хост Rapira уже объединяет в батчи спаны всех потоков воркеров.
+
+### Низкоуровневый API среды выполнения {#php-low-level-api}
+
+Под слоем `RapiraSpanExporter` встроенное API `Rapira\OpenTelemetry` предоставляет одну функцию и семь readonly-типов значений и перечислений:
 
 | Символ | Сигнатура / варианты |
 | --- | --- |
@@ -343,7 +365,7 @@ if (count($parts) === 4 && $parts[3] === '01') {
 
 - **Временные метки:** `$startTime`, `$endTime` и `Event::$time` используют целые наносекунды с начала эпохи Unix. Отрицательные значения ограничиваются до `0`.
 - **Проверка ID:** `$traceId` требует 32 шестнадцатеричные цифры в нижнем регистре, а `$spanId` - 16 шестнадцатеричных цифр в нижнем регистре; оба должны быть ненулевыми. Некорректные или полностью нулевые ID отбрасывают спан, записывают предупреждение в цель `otel` и увеличивают счётчик `rapira_otel_spans_dropped_total`. Некорректный или полностью нулевой `$parentSpanId` записывает предупреждение и превращает спан в корневой. Некорректные ID в `Link` отбрасывают только эту ссылку (полностью нулевые ID ссылок разрешены).
-- **Семплирование и лимиты:** `export_span()` отправляет спаны напрямую с флагом семплирования (`0x01`), минуя семплеры хоста и `OTEL_SPAN_*_COUNT_LIMIT`. Проверьте флаг `-01` в `traceparent` перед вызовом `export_span()`. Rapira экспортирует `Status::$description` только когда `$code === StatusCode::Error`.
+- **Семплирование и лимиты:** `export_span()` отправляет спаны напрямую с флагом семплирования (`0x01`), минуя семплеры хоста и `OTEL_SPAN_*_COUNT_LIMIT`. `RapiraSpanExporter` и `ParentBased` автоматически отфильтровывают несемплированные трейсы перед вызовом `export_span()`. Rapira экспортирует `Status::$description` только когда `$code === StatusCode::Error`.
 - **Без блокировок и исключений:** несоответствие типов в конструкторах PHP или `export_span()` выбрасывает `\TypeError`. Для любого объекта `Span` вызов `export_span()` никогда не блокируется и никогда не выбрасывает исключений. Когда OpenTelemetry отключён, он возвращается как пустая операция (no-op). Когда очередь батчей заполнена, он отбрасывает спан и увеличивает `rapira_otel_spans_dropped_total`.
 - **Атрибуты:** однородные списки с индексацией от 0, содержащие `bool`, `int`, `float` (включая смешанные `int` и `float`) или `string`, экспортируются как нативные массивы OTLP. Ассоциативные, разреженные, вложенные или смешанные массивы кодируются как строки JSON (`NAN`, `INF` и `-INF` становятся строками). Присвоение значения `null` атрибуту удаляет любой более ранний ключ с тем же нормализованным именем без увеличения `droppedAttributesCount`. Объекты, ресурсы, циклические массивы, массивы с глубиной вложения больше 63 и графы более чем из 65 536 узлов приводят к отбрасыванию этого атрибута и увеличению `droppedAttributesCount`. Некорректные байты UTF-8 преобразуются в `U+FFFD`.
 

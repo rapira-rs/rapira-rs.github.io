@@ -101,46 +101,64 @@ rapira serve rapira.toml
 
 ## Отправка дочерних спанов из PHP
 
-Воркеры PHP получают обновлённый заголовок `traceparent` в `$_SERVER['HTTP_TRACEPARENT']` (режимы Classic и Worker), `$exchange->getRequest()->headers['traceparent'][0]` (HTTP Dispatcher) или `$call->getContext()->metadata->values('traceparent')[0]` (gRPC). Проверьте флаг семплирования `-01` и отправляйте дочерние спаны через `Rapira\OpenTelemetry\export_span()`:
+Установите [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php), чтобы подключить официальный OpenTelemetry PHP SDK к хосту Rapira:
+
+```bash
+composer require rapira/opentelemetry
+```
+
+Для автоматической инструментации включите автозагрузчик SDK в `[http.pool.env]` (или `[grpc.pool.env]`):
+
+```toml
+[http.pool.env]
+OTEL_PHP_AUTOLOAD_ENABLED = "true"
+OTEL_TRACES_EXPORTER = "rapira"
+OTEL_PHP_TRACES_PROCESSOR = "simple"
+OTEL_METRICS_EXPORTER = "none"
+OTEL_LOGS_EXPORTER = "none"
+```
+
+Переменные окружения пула воркеров действуют только внутри PHP и не перезаписывают `OTEL_TRACES_EXPORTER` для самого Rust-хоста.
+
+При ручном создании спанов настройте `SimpleSpanProcessor` с `RapiraSpanExporter` и семплером `ParentBased`. Извлекайте входящий W3C-контекст с помощью `HeadersGetter::instance()`, который поддерживает `$_SERVER` (Classic и Worker), `$exchange->getRequest()->headers` (HTTP Dispatcher) и `$call->getContext()->metadata` (gRPC):
 
 ```php
 <?php
 
-use Rapira\OpenTelemetry\Scope;
-use Rapira\OpenTelemetry\Trace\Event;
-use Rapira\OpenTelemetry\Trace\Span;
-use Rapira\OpenTelemetry\Trace\SpanKind;
-use Rapira\OpenTelemetry\Trace\Status;
-use Rapira\OpenTelemetry\Trace\StatusCode;
-use function Rapira\OpenTelemetry\export_span;
+use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
+use OpenTelemetry\API\Trace\SpanKind;
+use OpenTelemetry\SDK\Trace\Sampler\AlwaysOnSampler;
+use OpenTelemetry\SDK\Trace\Sampler\ParentBased;
+use OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor;
+use OpenTelemetry\SDK\Trace\TracerProvider;
+use Rapira\Sdk\OpenTelemetry\Propagation\HeadersGetter;
+use Rapira\Sdk\OpenTelemetry\RapiraSpanExporter;
 
-$parts = explode('-', $_SERVER['HTTP_TRACEPARENT'] ?? '');
+$tracerProvider = TracerProvider::builder()
+    ->addSpanProcessor(new SimpleSpanProcessor(new RapiraSpanExporter()))
+    ->setSampler(new ParentBased(new AlwaysOnSampler()))
+    ->build();
 
-// Отправляйте дочерние спаны только если хост семплировал трейс (-01).
-if (count($parts) === 4 && $parts[3] === '01') {
-    $startNs = (int) round(microtime(true) * 1_000_000_000);
-    $startMono = hrtime(true);
+$tracer = $tracerProvider->getTracer('orders.db', '1.0.0');
+$parent = TraceContextPropagator::getInstance()->extract($_SERVER, HeadersGetter::instance());
 
-    // Выполните здесь запросы к базе данных или вызовы внешних API.
-    $eventNs = $startNs + (hrtime(true) - $startMono);
-    $endNs = $startNs + (hrtime(true) - $startMono);
-
-    export_span(new Span(
-        traceId: $parts[1],
-        spanId: bin2hex(random_bytes(8)),
-        parentSpanId: $parts[2],
-        name: 'db.select.orders',
-        kind: SpanKind::Client,
-        startTime: $startNs,
-        endTime: $endNs,
-        scope: new Scope('orders.db', '1.0.0'),
-        status: new Status(StatusCode::Ok),
-        attributes: ['db.system.name' => 'postgresql', 'order.id' => 42],
-        events: [new Event('query.completed', $eventNs)],
-    ));
+$scope = $parent->activate();
+try {
+    $span = $tracer->spanBuilder('db.select.orders')
+        ->setSpanKind(SpanKind::KIND_CLIENT)
+        ->setAttribute('db.system.name', 'postgresql')
+        ->setAttribute('order.id', 42)
+        ->startSpan();
+    try {
+        // Выполните здесь запросы к базе данных или вызовы внешних API.
+    } finally {
+        $span->end();
+    }
+} finally {
+    $scope->detach();
 }
 ```
 
-Функция `export_span()` никогда не блокирует выполнение и не выбрасывает исключений для корректных объектов `Span`, а при отключённом OpenTelemetry не выполняет никаких действий. Если вы передадите некорректный ID или ограниченная очередь `BatchSpanProcessor` переполнится, Rapira безопасно отбросит спан. Каждый такой сброс увеличивает счётчик `rapira_otel_spans_dropped_total` в `[observability.metrics]`.
+`ParentBased` автоматически следует решению хоста из `traceparent` без ручного разбора строки заголовка. `SimpleSpanProcessor` передаёт завершённые семплированные спаны через `RapiraSpanExporter` в `Rapira\OpenTelemetry\export_span()`, которая никогда не блокируется и не выбрасывает исключений (и ничего не делает при отключённом OpenTelemetry). Если очередь хоста переполнена или передан некорректный ID, Rapira отбрасывает спан и увеличивает `rapira_otel_spans_dropped_total` в `[observability.metrics]`.
 
 Прочитайте разделы [Конфигурация](/ru/docs/configuration/), [Метрики и проверки состояния](/ru/docs/observability/) и [Логирование](/ru/docs/logging/), чтобы узнать о смежных настройках сервера, или следите за подробностями реализации в [`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53).

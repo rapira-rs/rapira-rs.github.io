@@ -101,46 +101,64 @@ rapira serve rapira.toml
 
 ## 从 PHP 发出子 span
 
-PHP worker 可通过 `$_SERVER['HTTP_TRACEPARENT']`（Classic 和 Worker 模式）、`$exchange->getRequest()->headers['traceparent'][0]`（HTTP Dispatcher 模式）或 `$call->getContext()->metadata->values('traceparent')[0]`（gRPC 模式）获取更新后的 `traceparent` 请求头。检查 `-01` 采样标志后，即可通过 `Rapira\OpenTelemetry\export_span()` 提交子 span：
+安装 [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php)，将官方 OpenTelemetry PHP SDK 接入 Rapira 宿主：
+
+```bash
+composer require rapira/opentelemetry
+```
+
+若需零代码自动埋点，请在 `[http.pool.env]`（或 `[grpc.pool.env]`）中启用 SDK 自动加载：
+
+```toml
+[http.pool.env]
+OTEL_PHP_AUTOLOAD_ENABLED = "true"
+OTEL_TRACES_EXPORTER = "rapira"
+OTEL_PHP_TRACES_PROCESSOR = "simple"
+OTEL_METRICS_EXPORTER = "none"
+OTEL_LOGS_EXPORTER = "none"
+```
+
+Worker 进程池环境变量仅作用于 PHP worker，不会覆盖 Rust 宿主进程上的 `OTEL_TRACES_EXPORTER`。
+
+手动创建 span 时，请将 `SimpleSpanProcessor` 与 `RapiraSpanExporter` 和 `ParentBased` 配合使用。使用 `HeadersGetter::instance()` 提取传入的 W3C 上下文，它同时支持 `$_SERVER`（Classic 和 Worker 模式）、`$exchange->getRequest()->headers`（HTTP Dispatcher 模式）和 `$call->getContext()->metadata`（gRPC 模式）：
 
 ```php
 <?php
 
-use Rapira\OpenTelemetry\Scope;
-use Rapira\OpenTelemetry\Trace\Event;
-use Rapira\OpenTelemetry\Trace\Span;
-use Rapira\OpenTelemetry\Trace\SpanKind;
-use Rapira\OpenTelemetry\Trace\Status;
-use Rapira\OpenTelemetry\Trace\StatusCode;
-use function Rapira\OpenTelemetry\export_span;
+use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
+use OpenTelemetry\API\Trace\SpanKind;
+use OpenTelemetry\SDK\Trace\Sampler\AlwaysOnSampler;
+use OpenTelemetry\SDK\Trace\Sampler\ParentBased;
+use OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor;
+use OpenTelemetry\SDK\Trace\TracerProvider;
+use Rapira\Sdk\OpenTelemetry\Propagation\HeadersGetter;
+use Rapira\Sdk\OpenTelemetry\RapiraSpanExporter;
 
-$parts = explode('-', $_SERVER['HTTP_TRACEPARENT'] ?? '');
+$tracerProvider = TracerProvider::builder()
+    ->addSpanProcessor(new SimpleSpanProcessor(new RapiraSpanExporter()))
+    ->setSampler(new ParentBased(new AlwaysOnSampler()))
+    ->build();
 
-// 仅在宿主对该追踪采样（-01）时发出子 span。
-if (count($parts) === 4 && $parts[3] === '01') {
-    $startNs = (int) round(microtime(true) * 1_000_000_000);
-    $startMono = hrtime(true);
+$tracer = $tracerProvider->getTracer('orders.db', '1.0.0');
+$parent = TraceContextPropagator::getInstance()->extract($_SERVER, HeadersGetter::instance());
 
-    // 在此处执行数据库查询或外部 API 调用。
-    $eventNs = $startNs + (hrtime(true) - $startMono);
-    $endNs = $startNs + (hrtime(true) - $startMono);
-
-    export_span(new Span(
-        traceId: $parts[1],
-        spanId: bin2hex(random_bytes(8)),
-        parentSpanId: $parts[2],
-        name: 'db.select.orders',
-        kind: SpanKind::Client,
-        startTime: $startNs,
-        endTime: $endNs,
-        scope: new Scope('orders.db', '1.0.0'),
-        status: new Status(StatusCode::Ok),
-        attributes: ['db.system.name' => 'postgresql', 'order.id' => 42],
-        events: [new Event('query.completed', $eventNs)],
-    ));
+$scope = $parent->activate();
+try {
+    $span = $tracer->spanBuilder('db.select.orders')
+        ->setSpanKind(SpanKind::KIND_CLIENT)
+        ->setAttribute('db.system.name', 'postgresql')
+        ->setAttribute('order.id', 42)
+        ->startSpan();
+    try {
+        // 在此处执行数据库查询或外部 API 调用。
+    } finally {
+        $span->end();
+    }
+} finally {
+    $scope->detach();
 }
 ```
 
-对于有效的 `Span` 对象，`export_span()` 既不会阻塞也不会抛出异常，并且在禁用 OpenTelemetry 时变为空操作。如果传入了无效 ID 或有界 `BatchSpanProcessor` 队列已满，Rapira 会安全丢弃该 span。每次丢弃都会使 `[observability.metrics]` 上的 `rapira_otel_spans_dropped_total` 计数加 1。
+`ParentBased` 会自动遵循 `traceparent` 中的宿主采样决策，无需手动解析请求头。`SimpleSpanProcessor` 将已结束且被采样的 span 通过 `RapiraSpanExporter` 交给 `Rapira\OpenTelemetry\export_span()`，该函数永不阻塞也不抛异常（禁用 OpenTelemetry 时为空操作）。如果宿主队列已满或 ID 无效，Rapira 会丢弃该 span 并在 `[observability.metrics]` 上递增 `rapira_otel_spans_dropped_total`。
 
 有关服务器的相关设置，请参阅[配置](/zh/docs/configuration/)、[指标和健康检查](/zh/docs/observability/)和[日志](/zh/docs/logging/)，或关注 [`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53) 了解实现细节。

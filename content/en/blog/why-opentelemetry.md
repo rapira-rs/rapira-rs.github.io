@@ -21,7 +21,7 @@ You do not need separate Datadog (`ddtrace.so`) or New Relic (`newrelic.so`) PHP
 - **Zero PHP ABI coupling and lower RAM use:** One shared Rust `BatchSpanProcessor` serves every HTTP and gRPC worker thread without loading or recompiling per-worker ZTS `.so` extensions across PHP updates.
 - **No blocking socket I/O in PHP workers:** PHP threads stay focused on handling requests while the Rust I/O runtime batches and exports spans asynchronously.
 - **No vendor lock-in:** Switch observability backends by updating `endpoint` and one header without touching PHP code or container builds.
-- **Measured low overhead:** In pinned 4-worker HTTP dispatcher benchmarks (`582,876 req/s` disabled), host spans add `2.42%` throughput overhead with `OTEL_TRACES_SAMPLER=always_off` and `4.20%` at `100%` sampling (`always_on`).
+- **Measured low overhead:** In pinned 4-worker HTTP dispatcher benchmarks (`582,876 req/s` disabled), host spans add `2.42%` throughput overhead with `OTEL_TRACES_SAMPLER=always_off` (`0%` recorded). Worst-case `100%` sampling (`always_on`) adds `4.20%`, and ratio sampling stays between those bounds.
 
 ## Configure `[otel]` in `rapira.toml`
 
@@ -88,6 +88,15 @@ For a local OpenTelemetry Collector or Jaeger v2, set `endpoint = "http://127.0.
 
 - **Honeycomb:** Use `endpoint = "https://api.honeycomb.io"` (or `https://api.eu1.honeycomb.io` for EU) with `OTEL_EXPORTER_OTLP_HEADERS="x-honeycomb-team=<HONEYCOMB_API_KEY>"`.
 - **Grafana Cloud:** Use `http/protobuf` with `endpoint = "https://otlp-gateway-prod-<region>.grafana.net/otlp/v1/traces"` and `OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic%20<base64(instance_id:api_token)>"`. Include `/v1/traces` because Rapira appends it automatically only for empty or `/` TOML paths.
+
+## Control trace sampling
+
+Set `OTEL_TRACES_SAMPLER` in the server environment to control how many requests Rapira records and exports. When unset, OpenTelemetry Rust SDK `0.33.1` defaults to `parentbased_always_on`:
+
+- **`parentbased_always_on` (default):** Follows an incoming `traceparent` sampling flag when present, and samples `100%` of root requests without `traceparent`.
+- **`always_on`:** Records and exports `100%` of spans, writes `-01` in outbound `traceparent`, and ignores incoming unsampled (`-00`) headers. This mode produces the highest CPU and OTLP export load.
+- **`always_off`:** Records `0%` of spans and skips span attributes and OTLP export. Rapira still generates trace and span IDs and writes `-00` in outbound `traceparent`.
+- **`parentbased_traceidratio`:** Follows an incoming `traceparent` flag, and samples a fixed fraction of root requests set by `OTEL_TRACES_SAMPLER_ARG` (`0.0` to `1.0`). For example, `0.1` records `10%` of root traces and keeps overhead between `always_off` and `always_on`.
 
 In high-traffic production services, add ratio sampling and gzip compression before starting Rapira:
 

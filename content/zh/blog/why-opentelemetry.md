@@ -21,7 +21,7 @@ Rapira 基于官方 OpenTelemetry Rust SDK（`0.33.1`）将 OpenTelemetry 追踪
 - **零 PHP ABI 耦合与更低内存占用**：一个共享的 Rust `BatchSpanProcessor` 服务所有 HTTP 和 gRPC worker 线程，PHP 升级时无需为每个 worker 加载或重新编译 ZTS `.so` 扩展。
 - **PHP worker 中无阻塞式 socket I/O**：PHP 线程专注于处理请求，而 Rust I/O 运行时负责异步批处理并导出 span。
 - **无厂商锁定**：只需更新 `endpoint` 和一个请求头即可切换可观测性后端，无需改动 PHP 代码或容器构建。
-- **实测低开销**：在绑定核心的 4 worker HTTP dispatcher 基准测试中（关闭追踪时为 `582,876 req/s`），使用 `OTEL_TRACES_SAMPLER=always_off` 时宿主 span 带来 `2.42%` 的吞吐量开销，而在 `100%` 采样（`always_on`）时为 `4.20%`。
+- **实测低开销**：在绑定核心的 4 worker HTTP dispatcher 基准测试中（关闭追踪时为 `582,876 req/s`），使用 `OTEL_TRACES_SAMPLER=always_off`（记录 `0%`）时宿主 span 带来 `2.42%` 的吞吐量开销。最坏情况下的 `100%` 采样（`always_on`）增加 `4.20%`，而比例采样位于这两者之间。
 
 ## 在 `rapira.toml` 中配置 `[otel]`
 
@@ -88,6 +88,15 @@ rapira serve rapira.toml
 
 - **Honeycomb**：使用 `endpoint = "https://api.honeycomb.io"`（欧洲区域使用 `https://api.eu1.honeycomb.io`），并设置 `OTEL_EXPORTER_OTLP_HEADERS="x-honeycomb-team=<HONEYCOMB_API_KEY>"`。
 - **Grafana Cloud**：使用 `http/protobuf`，设置 `endpoint = "https://otlp-gateway-prod-<region>.grafana.net/otlp/v1/traces"` 和 `OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic%20<base64(instance_id:api_token)>"`。请保留 `/v1/traces`，因为 Rapira 仅在 TOML 路径为空或 `/` 时才会自动追加该后缀。
+
+## 控制追踪采样
+
+在服务器环境中设置 `OTEL_TRACES_SAMPLER`，以控制 Rapira 记录和导出的请求比例。未设置时，OpenTelemetry Rust SDK `0.33.1` 默认使用 `parentbased_always_on`：
+
+- **`parentbased_always_on`（默认）**：存在传入 `traceparent` 时遵循其采样标志，对不带 `traceparent` 的根请求进行 `100%` 采样。
+- **`always_on`**：记录并导出 `100%` 的 span，在传出的 `traceparent` 中写入 `-01`，并忽略传入的未采样（`-00`）请求头。此模式会产生最高的 CPU 和 OTLP 导出负载。
+- **`always_off`**：记录 `0%` 的 span，跳过 span 属性记录和 OTLP 导出。Rapira 仍会生成 trace ID 和 span ID，并在传出的 `traceparent` 中写入 `-00`。
+- **`parentbased_traceidratio`**：遵循传入的 `traceparent` 标志，并按 `OTEL_TRACES_SAMPLER_ARG`（`0.0` 到 `1.0`）指定的固定比例采样根请求。例如，`0.1` 会记录 `10%` 的根追踪，使开销保持在 `always_off` 与 `always_on` 之间。
 
 在高流量的生产服务中，启动 Rapira 前请添加比例采样和 gzip 压缩：
 

@@ -21,7 +21,7 @@ Nie potrzebujesz osobnych rozszerzeń PHP dla Datadog (`ddtrace.so`) ani New Rel
 - **Brak powiązania z ABI PHP i mniejsze zużycie RAM:** Jeden współdzielony `BatchSpanProcessor` w Ruście obsługuje każdy wątek workera HTTP i gRPC bez ładowania ani ponownej kompilacji rozszerzeń ZTS `.so` dla każdego workera przy aktualizacjach PHP.
 - **Brak blokującego I/O gniazd w workerach PHP:** Wątki PHP skupiają się na obsłudze żądań, podczas gdy środowisko I/O w Ruście grupuje w pakiety i eksportuje spany asynchronicznie.
 - **Brak uzależnienia od dostawcy:** Zmieniaj backendy obserwowalności, aktualizując jedynie `endpoint` i jeden nagłówek bez dotykania kodu PHP ani budowania kontenerów.
-- **Zmierzony niski narzut:** W przypiętych do rdzeni benchmarkach 4-workerowego trybu HTTP Dispatcher (`582,876 req/s` przy wyłączonym śledzeniu) spany hosta dodają `2.42%` narzutu na przepustowość z `OTEL_TRACES_SAMPLER=always_off` oraz `4.20%` przy próbkowaniu `100%` (`always_on`).
+- **Zmierzony niski narzut:** W przypiętych do rdzeni benchmarkach 4-workerowego trybu HTTP Dispatcher (`582,876 req/s` przy wyłączonym śledzeniu) spany hosta dodają `2.42%` narzutu na przepustowość z `OTEL_TRACES_SAMPLER=always_off` (`0%` rejestrowania). Najgorszy przypadek próbkowania `100%` (`always_on`) dodaje `4.20%`, a próbkowanie proporcjonalne pozostaje między tymi granicami.
 
 ## Skonfiguruj `[otel]` w `rapira.toml`
 
@@ -88,6 +88,15 @@ Dla lokalnego OpenTelemetry Collectora lub Jaegera v2 ustaw `endpoint = "http://
 
 - **Honeycomb:** Użyj `endpoint = "https://api.honeycomb.io"` (albo `https://api.eu1.honeycomb.io` dla EU) z `OTEL_EXPORTER_OTLP_HEADERS="x-honeycomb-team=<HONEYCOMB_API_KEY>"`.
 - **Grafana Cloud:** Użyj `http/protobuf` z `endpoint = "https://otlp-gateway-prod-<region>.grafana.net/otlp/v1/traces"` oraz `OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic%20<base64(instance_id:api_token)>"`. Dołącz `/v1/traces`, ponieważ Rapira dopisuje tę ścieżkę automatycznie tylko dla pustych ścieżek TOML lub ścieżki `/`.
+
+## Kontrola próbkowania śladów
+
+Ustaw `OTEL_TRACES_SAMPLER` w środowisku serwera, aby kontrolować, jaką część żądań Rapira rejestruje i eksportuje. Gdy zmienna nie jest ustawiona, OpenTelemetry Rust SDK `0.33.1` używa domyślnie `parentbased_always_on`:
+
+- **`parentbased_always_on` (domyślny):** Podąża za flagą próbkowania z przychodzącego nagłówka `traceparent`, gdy jest obecny, i próbkuje `100%` żądań głównych bez `traceparent`.
+- **`always_on`:** Rejestruje i eksportuje `100%` spanów, zapisuje `-01` w wychodzącym nagłówku `traceparent` i ignoruje przychodzące niepróbkowane nagłówki (`-00`). Ten tryb generuje największe obciążenie CPU i eksportu OTLP.
+- **`always_off`:** Rejestruje `0%` spanów i pomija atrybuty spana oraz eksport OTLP. Rapira nadal generuje identyfikatory śladu i spana oraz zapisuje `-00` w wychodzącym `traceparent`.
+- **`parentbased_traceidratio`:** Podąża za przychodzącą flagą `traceparent` i próbkuje stały ułamek żądań głównych określony przez `OTEL_TRACES_SAMPLER_ARG` (`0.0` do `1.0`). Na przykład `0.1` rejestruje `10%` śladów głównych i utrzymuje narzut między `always_off` a `always_on`.
 
 W usługach produkcyjnych o dużym ruchu dodaj próbkowanie proporcjonalne i kompresję gzip przed uruchomieniem Rapiry:
 

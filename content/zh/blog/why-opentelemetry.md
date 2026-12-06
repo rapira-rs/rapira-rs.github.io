@@ -21,7 +21,7 @@ Rapira 基于官方 OpenTelemetry Rust SDK（`0.33.1`）将 OpenTelemetry 追踪
 - **零 PHP ABI 耦合与更低内存占用**：一个共享的 Rust `BatchSpanProcessor` 服务所有 HTTP 和 gRPC worker 线程，PHP 升级时无需为每个 worker 加载或重新编译 ZTS `.so` 扩展。
 - **PHP worker 中无阻塞式 socket I/O**：PHP 线程专注于处理请求，而 Rust I/O 运行时负责异步批处理并导出 span。
 - **无厂商锁定**：只需更新 `endpoint` 和一个请求头即可切换可观测性后端，无需改动 PHP 代码或容器构建。
-- **实测低开销**：在绑定核心的 4 worker HTTP dispatcher 基准测试中（关闭追踪时为 `575,416 req/s`），使用 `OTEL_TRACES_SAMPLER=always_off` 时宿主 span 带来 `2.63%` 的吞吐量开销，而在 `100%` 采样（`always_on`）时为 `10.18%`。
+- **实测低开销**：在绑定核心的 4 worker HTTP dispatcher 基准测试中（关闭追踪时为 `582,876 req/s`），使用 `OTEL_TRACES_SAMPLER=always_off` 时宿主 span 带来 `2.42%` 的吞吐量开销，而在 `100%` 采样（`always_on`）时为 `4.20%`。
 
 ## 在 `rapira.toml` 中配置 `[otel]`
 

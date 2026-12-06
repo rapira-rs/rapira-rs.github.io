@@ -21,7 +21,7 @@ You do not need separate Datadog (`ddtrace.so`) or New Relic (`newrelic.so`) PHP
 - **Zero PHP ABI coupling and lower RAM use:** One shared Rust `BatchSpanProcessor` serves every HTTP and gRPC worker thread without loading or recompiling per-worker ZTS `.so` extensions across PHP updates.
 - **No blocking socket I/O in PHP workers:** PHP threads stay focused on handling requests while the Rust I/O runtime batches and exports spans asynchronously.
 - **No vendor lock-in:** Switch observability backends by updating `endpoint` and one header without touching PHP code or container builds.
-- **Measured low overhead:** In pinned 4-worker HTTP dispatcher benchmarks (`575,416 req/s` disabled), host spans add `2.63%` throughput overhead with `OTEL_TRACES_SAMPLER=always_off` and `10.18%` at `100%` sampling (`always_on`).
+- **Measured low overhead:** In pinned 4-worker HTTP dispatcher benchmarks (`582,876 req/s` disabled), host spans add `2.42%` throughput overhead with `OTEL_TRACES_SAMPLER=always_off` and `4.20%` at `100%` sampling (`always_on`).
 
 ## Configure `[otel]` in `rapira.toml`
 

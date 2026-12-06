@@ -21,7 +21,7 @@ No necesitas extensiones de PHP independientes de Datadog (`ddtrace.so`) o New R
 - **Cero acoplamiento con la ABI de PHP y menor uso de RAM:** Un único `BatchSpanProcessor` compartido en Rust atiende a todos los hilos worker HTTP y gRPC sin cargar ni recompilar extensiones ZTS `.so` por worker entre actualizaciones de PHP.
 - **Sin E/S de sockets bloqueante en los workers de PHP:** Los hilos de PHP permanecen centrados en atender peticiones mientras el runtime de E/S en Rust agrupa en lotes y exporta los spans de forma asíncrona.
 - **Sin dependencia de un proveedor:** Cambia de backend de observabilidad actualizando `endpoint` y una cabecera sin tocar el código PHP ni las compilaciones de contenedores.
-- **Baja sobrecarga medida:** En benchmarks del dispatcher HTTP con 4 workers fijados (`575,416 req/s` desactivado), los spans del host añaden un `2.63%` de sobrecarga de rendimiento con `OTEL_TRACES_SAMPLER=always_off` y un `10.18%` con un muestreo del `100%` (`always_on`).
+- **Baja sobrecarga medida:** En benchmarks del dispatcher HTTP con 4 workers fijados (`582,876 req/s` desactivado), los spans del host añaden un `2.42%` de sobrecarga de rendimiento con `OTEL_TRACES_SAMPLER=always_off` y un `4.20%` con un muestreo del `100%` (`always_on`).
 
 ## Configura `[otel]` en `rapira.toml`
 

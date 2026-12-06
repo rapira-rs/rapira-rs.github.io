@@ -21,7 +21,7 @@ Nie potrzebujesz osobnych rozszerzeń PHP dla Datadog (`ddtrace.so`) ani New Rel
 - **Brak powiązania z ABI PHP i mniejsze zużycie RAM:** Jeden współdzielony `BatchSpanProcessor` w Ruście obsługuje każdy wątek workera HTTP i gRPC bez ładowania ani ponownej kompilacji rozszerzeń ZTS `.so` dla każdego workera przy aktualizacjach PHP.
 - **Brak blokującego I/O gniazd w workerach PHP:** Wątki PHP skupiają się na obsłudze żądań, podczas gdy środowisko I/O w Ruście grupuje w pakiety i eksportuje spany asynchronicznie.
 - **Brak uzależnienia od dostawcy:** Zmieniaj backendy obserwowalności, aktualizując jedynie `endpoint` i jeden nagłówek bez dotykania kodu PHP ani budowania kontenerów.
-- **Zmierzony niski narzut:** W przypiętych do rdzeni benchmarkach 4-workerowego trybu HTTP Dispatcher (`575,416 req/s` przy wyłączonym śledzeniu) spany hosta dodają `2.63%` narzutu na przepustowość z `OTEL_TRACES_SAMPLER=always_off` oraz `10.18%` przy próbkowaniu `100%` (`always_on`).
+- **Zmierzony niski narzut:** W przypiętych do rdzeni benchmarkach 4-workerowego trybu HTTP Dispatcher (`582,876 req/s` przy wyłączonym śledzeniu) spany hosta dodają `2.42%` narzutu na przepustowość z `OTEL_TRACES_SAMPLER=always_off` oraz `4.20%` przy próbkowaniu `100%` (`always_on`).
 
 ## Skonfiguruj `[otel]` w `rapira.toml`
 

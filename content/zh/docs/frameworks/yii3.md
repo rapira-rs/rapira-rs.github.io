@@ -12,7 +12,7 @@ Yii3 通过两项公开 API 支持常驻 worker（与官方 [`yiisoft/yii-runner
 
 ## 前置条件
 
-安装 [Rapira](/zh/docs/intro/installation)。以下示例使用 [`yiisoft/app`](https://github.com/yiisoft/app) 模板，并将 `worker.php` 放在项目根目录 `composer.json` 旁。Composer 需要系统 PHP CLI，因为 Rapira 软件包仅随附 `libphp`，不包含 `php` 命令。
+安装 [Rapira](/zh/docs/intro/installation)。以下示例使用 [`yiisoft/app`](https://github.com/yiisoft/app) 模板，并将 `worker.php` 放在项目根目录 `composer.json` 旁。提供 HTTP 服务无需主机 `php` 二进制文件。Rapira 目前没有 PHP CLI 子命令。请使用标准 Docker 镜像或主机 `php` 二进制文件运行 Composer。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
 
 ## 常驻 worker
 

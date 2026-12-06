@@ -16,7 +16,18 @@ rapira pack <APP_DIR> -o <PATH>
 
 Uruchom niespakowany plik binarny `rapira` bez argumentów, aby wypisać pomoc użycia. Uruchom `rapira serve --help` lub `rapira pack --help`, aby uzyskać pomoc podpolecenia, oraz `rapira --version`, aby wyświetlić zainstalowaną wersję.
 
-`rapira serve` nie przyjmuje flag konfiguracyjnych; ustawiaj tryby, liczbę workerów i adresy nasłuchu w `rapira.toml`. Tylko `RUST_LOG` i `NO_COLOR` nadpisują logowanie na stderr, a `PHPRC` nadpisuje wyszukiwanie `php.ini`. Zobacz [Konfiguracja](/pl/docs/configuration).
+`rapira serve` nie przyjmuje flag konfiguracyjnych; ustawiaj tryby, liczbę workerów i adresy nasłuchu w `rapira.toml`. Tylko `RUST_LOG` i `NO_COLOR` nadpisują logowanie na stderr, natomiast `PHPRC` i `PHP_INI_SCAN_DIR` kontrolują wyszukiwanie `php.ini`. Zobacz [Konfiguracja](/pl/docs/configuration).
+
+## Uruchamianie poleceń PHP CLI {#php-cli}
+
+Obsługa HTTP i gRPC za pomocą Rapiry nie wymaga pliku binarnego `php` na hoście. Rapira osadza `libphp` w statycznych binarkach lub dołącza ją w pakietach, archiwach i obrazach Docker.
+
+Obecnie `rapira` udostępnia wyłącznie `rapira serve` i `rapira pack`. Nie ma jeszcze podpolecenia do uruchamiania PHP CLI ([rapira#374](https://github.com/rapira-rs/rapira/issues/374)). Pakiety (`.deb`, `.rpm`), archiwa (`.tar.gz`, `.zip`), statyczne binarki dla Linuksa oraz obrazy Docker `-distroless` nie zawierają pliku binarnego `php` CLI.
+
+Uruchamiaj `bin/console` Symfony, `artisan` Laravela, Composera, migracje lub pojedyncze skrypty PHP na jeden z poniższych sposobów:
+
+- **Standardowy obraz Docker:** `ghcr.io/rapira-rs/rapira` zawiera `/usr/local/bin/php` z tą samą wersją PHP i rozszerzeniami co serwer. We wdrożeniach Distroless uruchamiaj polecenia budowania (`composer install`, `cache:warmup`, `config:cache`) w etapie budującym. Zadania czasu działania, takie jak migracje, uruchamiaj w kontenerze korzystającym ze standardowego obrazu.
+- **PHP CLI na hoście:** zainstaluj osobny plik binarny `php` CLI na maszynie hosta. Rapira nie odczytuje instalacji `php` na hoście ani z nią nie koliduje.
 
 ## Ścieżki względne
 

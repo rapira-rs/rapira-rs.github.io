@@ -3,7 +3,7 @@ title: Instalación
 description: Instala Rapira en Linux, macOS, Windows o Docker. Comprueba las sumas de verificación y configura php.ini.
 ---
 
-Cada paquete o archivo de Rapira incluye el ejecutable `rapira` y un runtime de PHP thread-safe (ZTS) integrado. Rapira carga PHP directamente en su proceso y no requiere una instalación de PHP en el sistema. Los paquetes y archivos no incluyen el comando CLI `php` ni `php-fpm`.
+Cada paquete o archivo de Rapira incluye el ejecutable `rapira` y un runtime de PHP thread-safe (ZTS) integrado. Atender HTTP y gRPC no requiere un binario `php` independiente en el host. Los paquetes, los archivos comprimidos y las imágenes Distroless no incluyen el comando CLI `php` ni `php-fpm`. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
 
 <section class="faq-section">
 <details class="faq-item">
@@ -28,7 +28,7 @@ Ejecutar múltiples workers con OPcache activado requiere la [corrección de blo
 - Establece el total de workers entre todos los pools en `1`.
 - Define `opcache.enable = 0` en `php.ini`.
 
-Rapira no usa ni modifica ninguna instalación existente de PHP en el sistema, `php-fpm` ni PHP de Homebrew. Composer, `bin/console` y `artisan` siguen usando el PHP CLI del sistema.
+Rapira no usa ni modifica ninguna instalación existente de PHP en el sistema, `php-fpm` ni PHP de Homebrew. Composer, `bin/console` y `artisan` requieren un binario `php` del host o la imagen Docker estándar. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
 
 <section class="faq-section">
 <details class="faq-item">
@@ -134,7 +134,7 @@ sudo install -m 0755 rapira-v0.10.0-php8.6-linux-x86_64-static/bin/rapira /usr/l
 rapira --version
 ```
 
-El binario estático requiere glibc 2.34 o posterior y no exige coincidencia con la versión de OpenSSL del host. Exporta los símbolos de PHP para que las extensiones externas cargadas con `dlopen()` sigan pudiendo cargarse. Si no defines `SSL_CERT_FILE` ni `SSL_CERT_DIR`, Rapira busca al arrancar en las rutas estándar de paquetes de CA del sistema. Combina un binario estático con [`rapira pack`](/es/docs/packing) para crear un único ejecutable autocontenido para tu aplicación PHP.
+El binario estático requiere glibc 2.34 o posterior y no exige coincidencia con la versión de OpenSSL del host. Exporta los símbolos de PHP para que las extensiones externas cargadas con `dlopen()` sigan pudiendo cargarse. Consulta [Binarios independientes estáticos y dinámicos](/es/docs/php-extensions/#standalone). Si no defines `SSL_CERT_FILE` ni `SSL_CERT_DIR`, Rapira busca al arrancar en las rutas estándar de paquetes de CA del sistema. Combina un binario estático con [`rapira pack`](/es/docs/packing) para crear un único ejecutable autocontenido para tu aplicación PHP.
 
 ### Instalación sin privilegios de root o administrador
 
@@ -259,7 +259,7 @@ entrypoint = "/app/public/index.php"
 mode = "classic"
 ```
 
-La imagen contiene `/usr/local/bin/rapira`, PHP en `/usr/local` y `/usr/local/lib/libphp.so`. `PHP_VERSION` contiene la versión de parche exacta de PHP. En PHP 8.4, OPcache se distribuye como `opcache.so` con un archivo INI que lo activa; en PHP 8.5 y PHP 8.6, OPcache está compilado dentro de `libphp.so`.
+La imagen contiene `/usr/local/bin/rapira`, PHP en `/usr/local` y `/usr/local/lib/libphp.so`. `PHP_VERSION` contiene la versión de parche exacta de PHP. En PHP 8.4, OPcache se distribuye como `opcache.so` con un archivo INI que lo activa; en PHP 8.5 y PHP 8.6, OPcache está compilado dentro de `libphp.so`. La imagen estándar conserva `/usr/local/bin/php` para comandos CLI como `bin/console`, `artisan` y Composer. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
 
 Todas las imágenes incluyen `bcmath`, `intl`, `mbstring`, `pdo_pgsql`, `pgsql` y `sodium`. Las imágenes de PHP 8.4 y PHP 8.5 también incluyen `igbinary`. Rapira no incluye la extensión `redis`.
 
@@ -271,7 +271,7 @@ RUN docker-php-ext-install pdo_mysql
 COPY . /app
 ```
 
-Las imágenes de PHP 8.6 omiten `pecl` y `pear`, igual que la imagen oficial de PHP 8.6.
+Las imágenes de PHP 8.6 omiten `pecl` y `pear`, igual que la imagen oficial de PHP 8.6. Usa [PIE](https://github.com/php/pie) en PHP 8.6, o `pecl` en PHP 8.4 y 8.5, para extensiones como `mongodb` y `amqp`. Consulta [Imagen Docker estándar](/es/docs/php-extensions/#standard-docker).
 
 Cada etiqueta identifica su versión menor de PHP y admite `amd64` y `arm64`:
 
@@ -307,6 +307,8 @@ COPY . /app
 FROM ghcr.io/rapira-rs/rapira:php8.6-distroless
 COPY --from=builder /app /app
 ```
+
+Para añadir extensiones de PHP como `mongodb` o `amqp` a un contenedor Distroless, compílalas en la etapa de compilación. Copia los archivos `.so`, `.ini` y cualquier biblioteca compartida de runtime adicional en Distroless. Consulta [Imagen Docker Distroless](/es/docs/php-extensions/#distroless-docker) y [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
 
 Ejecuta el contenedor con un sistema de archivos raíz de solo lectura y un montaje `/tmp` con permisos de escritura:
 
@@ -348,7 +350,7 @@ Los paquetes y archivos de versión compilan PHP con `--disable-all` y este conj
 - **Interfaz de funciones externas:** `ffi`.
 - **Componentes principales de PHP:** `Core`, `standard`, `SPL`, `date`, `json`, `hash`, `random`, `Reflection`.
 
-Para otras extensiones como `pdo_mysql`, APCu o Imagick, compila PHP con esas extensiones y compila Rapira contra esa biblioteca. Consulta [Compilar desde el código](/es/docs/intro/build-from-source).
+Para añadir extensiones fuera de este conjunto, como `pdo_mysql`, `mongodb` o `amqp`, instala o carga extensiones ZTS sin recompilar Rapira. Consulta [Extensiones de PHP](/es/docs/php-extensions/). Compila desde el código fuente solo si quieres enlazar extensiones adicionales de forma estática en `libphp`. Consulta [Compilar desde el código](/es/docs/intro/build-from-source).
 
 Consulta la versión exacta de parche de PHP en `PHP_VERSION.txt`, mediante `PHP_VERSION` o `phpinfo()`, o a través de la etiqueta `php_version` de `rapira_build_info` al activar `[observability.metrics]`. `rapira --version` muestra solo la versión de Rapira.
 
@@ -380,6 +382,8 @@ rapira serve C:\app\rapira.toml
 ```
 {{< /code-tab >}}
 {{< /code-group >}}
+
+Define `PHP_INI_SCAN_DIR` para cargar archivos `.ini` adicionales desde un directorio. Consulta [Binarios independientes estáticos y dinámicos](/es/docs/php-extensions/#standalone) para cargar extensiones ZTS `.so` externas mediante `php.ini`.
 
 En Linux y macOS con PHP 8.4, OPcache es un archivo `opcache.so` separado que PHP no carga automáticamente. Añade su ruta absoluta a `php.ini`:
 

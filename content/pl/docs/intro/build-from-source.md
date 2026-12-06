@@ -9,7 +9,7 @@ Kompiluj Rapirę ze źródeł na Linuksie, macOS lub Windowsie, gdy gotowe pakie
 
 - **Nieobsługiwana platforma:** Twoja architektura procesora lub system operacyjny nie ma gotowego artefaktu.
 - **Starsze biblioteki hosta:** Twoja dystrybucja Linuksa nie spełnia minimalnych wymagań glibc lub OpenSSL podanych na stronie [Instalacja](/pl/docs/intro/installation).
-- **Dodatkowe rozszerzenia PHP:** Twoja aplikacja wymaga rozszerzeń spoza [dołączonego zestawu](/pl/docs/intro/installation#the-bundled-php-runtime), takich jak `pdo_mysql` lub `gd`.
+- **Statycznie linkowane rozszerzenia PHP:** chcesz wkompilować dodatkowe rozszerzenia spoza [dołączonego zestawu](/pl/docs/intro/installation#the-bundled-php-runtime) bezpośrednio w `libphp`. Zobacz [Rozszerzenia PHP](/pl/docs/php-extensions/), aby zainstalować lub załadować dynamiczne rozszerzenia ZTS bez ponownego budowania Rapiry.
 - **Lokalne poprawki:** modyfikujesz Rapirę lub potrzebujesz jeszcze niewydanej zmiany.
 
 ## Zestaw narzędzi

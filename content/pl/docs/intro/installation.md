@@ -3,7 +3,7 @@ title: Instalacja
 description: Instalacja Rapiry na Linuksie, macOS, Windowsie i w Dockerze. Weryfikacja sum kontrolnych i konfiguracja php.ini.
 ---
 
-Każdy pakiet lub archiwum Rapiry zawiera plik wykonywalny `rapira` oraz osadzone środowisko uruchomieniowe PHP bezpieczne wątkowo (ZTS). Rapira ładuje PHP bezpośrednio do swojego procesu i nie wymaga systemowej instalacji PHP. Pakiety i archiwa nie zawierają polecenia CLI `php` ani `php-fpm`.
+Każdy pakiet lub archiwum Rapiry zawiera plik wykonywalny `rapira` oraz osadzone środowisko uruchomieniowe PHP bezpieczne wątkowo (ZTS). Obsługa HTTP i gRPC nie wymaga osobnego pliku binarnego `php` na hoście. Pakiety, archiwa oraz obrazy Distroless nie zawierają polecenia CLI `php` ani `php-fpm`. Zobacz [Uruchamianie poleceń PHP CLI](/pl/docs/cli/#php-cli).
 
 <section class="faq-section">
 <details class="faq-item">
@@ -28,7 +28,7 @@ Uruchamianie wielu workerów z włączonym OPcache wymaga [poprawki blokowania w
 - Ustaw łączną liczbę workerów we wszystkich pulach na `1`.
 - Ustaw `opcache.enable = 0` w `php.ini`.
 
-Rapira nie używa ani nie modyfikuje zainstalowanego systemowego PHP, `php-fpm` ani PHP z Homebrew. Composer, `bin/console` i `artisan` nadal używają systemowego PHP CLI.
+Rapira nie używa ani nie modyfikuje zainstalowanego systemowego PHP, `php-fpm` ani PHP z Homebrew. Composer, `bin/console` i `artisan` wymagają pliku binarnego `php` na hoście lub standardowego obrazu Docker. Zobacz [Uruchamianie poleceń PHP CLI](/pl/docs/cli/#php-cli).
 
 <section class="faq-section">
 <details class="faq-item">
@@ -134,7 +134,7 @@ sudo install -m 0755 rapira-v0.10.0-php8.6-linux-x86_64-static/bin/rapira /usr/l
 rapira --version
 ```
 
-Statyczna binarka wymaga glibc 2.34 lub nowszego i nie wymaga dopasowania wersji OpenSSL na hoście. Eksportuje symbole PHP, dzięki czemu zewnętrzne rozszerzenia ładowane przez `dlopen()` nadal działają. Jeśli nie ustawisz `SSL_CERT_FILE` ani `SSL_CERT_DIR`, Rapira przy starcie sprawdza standardowe systemowe ścieżki pakietu CA. Połącz statyczną binarkę z [`rapira pack`](/pl/docs/packing), aby zbudować jeden samowystarczalny plik wykonywalny dla swojej aplikacji PHP.
+Statyczna binarka wymaga glibc 2.34 lub nowszego i nie wymaga dopasowania wersji OpenSSL na hoście. Eksportuje symbole PHP, dzięki czemu zewnętrzne rozszerzenia ładowane przez `dlopen()` nadal działają. Zobacz [Samodzielne binarki statyczne i dynamiczne](/pl/docs/php-extensions/#standalone). Jeśli nie ustawisz `SSL_CERT_FILE` ani `SSL_CERT_DIR`, Rapira przy starcie sprawdza standardowe systemowe ścieżki pakietu CA. Połącz statyczną binarkę z [`rapira pack`](/pl/docs/packing), aby zbudować jeden samowystarczalny plik wykonywalny dla swojej aplikacji PHP.
 
 ### Instalacja bez uprawnień roota lub administratora
 
@@ -259,7 +259,7 @@ entrypoint = "/app/public/index.php"
 mode = "classic"
 ```
 
-Obraz zawiera `/usr/local/bin/rapira`, PHP w `/usr/local` oraz `/usr/local/lib/libphp.so`. `PHP_VERSION` przechowuje dokładną wersję poprawkową PHP. W PHP 8.4 OPcache jest osobnym plikiem `opcache.so` z plikiem INI, który go włącza; w PHP 8.5 i PHP 8.6 OPcache jest wbudowany w `libphp.so`.
+Obraz zawiera `/usr/local/bin/rapira`, PHP w `/usr/local` oraz `/usr/local/lib/libphp.so`. `PHP_VERSION` przechowuje dokładną wersję poprawkową PHP. W PHP 8.4 OPcache jest osobnym plikiem `opcache.so` z plikiem INI, który go włącza; w PHP 8.5 i PHP 8.6 OPcache jest wbudowany w `libphp.so`. Standardowy obraz zachowuje `/usr/local/bin/php` dla poleceń CLI, takich jak `bin/console`, `artisan` i Composer. Zobacz [Uruchamianie poleceń PHP CLI](/pl/docs/cli/#php-cli).
 
 Wszystkie obrazy zawierają `bcmath`, `intl`, `mbstring`, `pdo_pgsql`, `pgsql` i `sodium`. Obrazy PHP 8.4 i PHP 8.5 zawierają również `igbinary`. Rapira nie dołącza rozszerzenia `redis`.
 
@@ -271,7 +271,7 @@ RUN docker-php-ext-install pdo_mysql
 COPY . /app
 ```
 
-Obrazy PHP 8.6 nie zawierają `pecl` ani `pear`, zgodnie z oficjalnym obrazem PHP 8.6.
+Obrazy PHP 8.6 nie zawierają `pecl` ani `pear`, zgodnie z oficjalnym obrazem PHP 8.6. Użyj [PIE](https://github.com/php/pie) w PHP 8.6 albo `pecl` w PHP 8.4 i 8.5 dla rozszerzeń takich jak `mongodb` i `amqp`. Zobacz [Standardowy obraz Docker](/pl/docs/php-extensions/#standard-docker).
 
 Każdy tag określa wersję pomocniczą PHP i obsługuje architektury `amd64` oraz `arm64`:
 
@@ -307,6 +307,8 @@ COPY . /app
 FROM ghcr.io/rapira-rs/rapira:php8.6-distroless
 COPY --from=builder /app /app
 ```
+
+Aby dodać rozszerzenia PHP, takie jak `mongodb` lub `amqp`, do kontenera Distroless, skompiluj je w etapie budującym. Skopiuj pliki `.so`, `.ini` oraz wszystkie dodatkowe biblioteki współdzielone czasu wykonania do obrazu Distroless. Zobacz [Obraz Docker Distroless](/pl/docs/php-extensions/#distroless-docker) i [Uruchamianie poleceń PHP CLI](/pl/docs/cli/#php-cli).
 
 Uruchom kontener z głównym systemem plików tylko do odczytu i zapisywalnym punktem montowania `/tmp`:
 
@@ -348,7 +350,7 @@ Pakiety i archiwa wydań budują PHP z `--disable-all` i następującym zestawem
 - **Interfejs funkcji zewnętrznych:** `ffi`.
 - **Podstawowe komponenty PHP:** `Core`, `standard`, `SPL`, `date`, `json`, `hash`, `random`, `Reflection`.
 
-Dla innych rozszerzeń, takich jak `pdo_mysql`, APCu lub Imagick, zbuduj PHP z tymi rozszerzeniami i skompiluj z nim Rapirę. Zobacz [Budowanie ze źródeł](/pl/docs/intro/build-from-source).
+Aby dodać rozszerzenia spoza tego zestawu, takie jak `pdo_mysql`, `mongodb` lub `amqp`, zainstaluj lub załaduj rozszerzenia ZTS bez ponownego budowania Rapiry. Zobacz [Rozszerzenia PHP](/pl/docs/php-extensions/). Kompiluj ze źródeł tylko wtedy, gdy chcesz mieć dodatkowe rozszerzenia statycznie wlinkowane w `libphp`. Zobacz [Budowanie ze źródeł](/pl/docs/intro/build-from-source).
 
 Dokładną wersję poprawkową PHP sprawdzisz w `PHP_VERSION.txt`, przez `PHP_VERSION` lub `phpinfo()`, albo przez etykietę `php_version` metryki `rapira_build_info`, gdy włączysz `[observability.metrics]`. Polecenie `rapira --version` wypisuje tylko wersję Rapiry.
 
@@ -380,6 +382,8 @@ rapira serve C:\app\rapira.toml
 ```
 {{< /code-tab >}}
 {{< /code-group >}}
+
+Ustaw `PHP_INI_SCAN_DIR`, aby wczytywać dodatkowe pliki `.ini` z katalogu. Zobacz [Samodzielne binarki statyczne i dynamiczne](/pl/docs/php-extensions/#standalone), aby ładować zewnętrzne rozszerzenia ZTS `.so` przez `php.ini`.
 
 Na Linuksie i macOS z PHP 8.4 OPcache jest osobnym plikiem `opcache.so`, którego PHP nie ładuje automatycznie. Dodaj jego ścieżkę bezwzględną do `php.ini`:
 

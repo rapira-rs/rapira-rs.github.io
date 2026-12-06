@@ -12,7 +12,7 @@ Services holding request state register a `'reset' => function (): void { ... }`
 
 ## Prerequisites
 
-Install [Rapira](/docs/intro/installation). These examples use the [`yiisoft/app`](https://github.com/yiisoft/app) template with `worker.php` in the project root next to `composer.json`. Composer requires a system PHP CLI because Rapira packages bundle `libphp` without a `php` command.
+Install [Rapira](/docs/intro/installation). These examples use the [`yiisoft/app`](https://github.com/yiisoft/app) template with `worker.php` in the project root next to `composer.json`. Serving HTTP requires no host `php` binary. Rapira currently has no PHP CLI subcommand. Run Composer with the standard Docker image or a host `php` binary. See [Running PHP CLI commands](/docs/cli/#php-cli).
 
 ## Resident worker
 

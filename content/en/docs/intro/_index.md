@@ -6,6 +6,8 @@ aliases: ["/docs/"]
 
 The RoadRunner maintainers design and implement Rapira, a PHP application server written in Rust. One server process runs HTTP and [gRPC](/docs/grpc) pools of embedded thread-safe (ZTS) PHP worker threads. Each protocol has its own listener, queue, and worker pool.
 
+Serving HTTP and gRPC requires no separate `php` binary on the host because Rapira embeds or bundles `libphp`. To add extensions such as `mongodb` or `amqp`, install or load ZTS extensions in Docker or via `php.ini`. See [PHP extensions](/docs/php-extensions/). Because `rapira` has no PHP CLI subcommand yet, run `bin/console`, `artisan`, or Composer with Docker or a host `php` binary. See [Running PHP CLI commands](/docs/cli/#php-cli).
+
 ## HTTP
 
 Rapira includes an HTTP server built on [hyper](https://hyper.rs) using dedicated single-threaded I/O shards. It accepts plain HTTP/1.1 and HTTP/1.0 connections and does not terminate TLS. Put a [TLS termination proxy](/docs/deployment) in front of Rapira to handle HTTPS.

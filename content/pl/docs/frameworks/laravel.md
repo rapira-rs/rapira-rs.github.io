@@ -13,7 +13,7 @@ W trybach Worker i Dispatcher aplikacja uruchamia się raz i pozostaje w pamięc
 - Laravel 11, 12 lub 13.
 - Rapira 0.9 lub nowsza. Zobacz [Instalacja](/pl/docs/intro/installation).
 
-Composer oraz `artisan` wymagają systemowego PHP CLI, ponieważ pakiety Rapiry dołączają `libphp` bez polecenia `php`.
+Obsługa HTTP nie wymaga pliku binarnego `php` na hoście. Rapira nie ma obecnie podpolecenia PHP CLI. Uruchamiaj Composera i `artisan` za pomocą standardowego obrazu Docker lub pliku binarnego `php` na hoście. Zobacz [Uruchamianie poleceń PHP CLI](/pl/docs/cli/#php-cli).
 
 Świeża aplikacja `laravel/laravel` wymaga `pdo_sqlite` (dołączonego we wszystkich wydaniach Rapiry). Jeśli [budujesz ze źródeł](/pl/docs/intro/build-from-source), włącz rozszerzenia wymagane przez swoje sterowniki.
 

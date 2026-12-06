@@ -12,7 +12,7 @@ Los servicios que mantienen estado de petición registran un callback `'reset' =
 
 ## Requisitos previos
 
-Instala [Rapira](/es/docs/intro/installation). Estos ejemplos usan la plantilla [`yiisoft/app`](https://github.com/yiisoft/app) con `worker.php` en la raíz del proyecto junto a `composer.json`. Composer requiere un PHP CLI del sistema porque los paquetes de Rapira incluyen `libphp` sin comando `php`.
+Instala [Rapira](/es/docs/intro/installation). Estos ejemplos usan la plantilla [`yiisoft/app`](https://github.com/yiisoft/app) con `worker.php` en la raíz del proyecto junto a `composer.json`. Atender HTTP no requiere un binario `php` en el host. Rapira actualmente no tiene un subcomando PHP CLI. Ejecuta Composer con la imagen Docker estándar o con un binario `php` del host. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
 
 ## Worker residente
 

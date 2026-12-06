@@ -14,6 +14,10 @@ key = "sidebar_group_intro"
   key = "sidebar_quickstart"
 
   [[groups.items]]
+  page = "/docs/php-extensions"
+  key = "sidebar_php_extensions"
+
+  [[groups.items]]
   page = "/docs/intro/build-from-source"
   key = "sidebar_build_from_source"
 

@@ -12,7 +12,7 @@ Usługi przechowujące stan żądania rejestrują callback `'reset' => function 
 
 ## Wymagania wstępne
 
-Zainstaluj [Rapirę](/pl/docs/intro/installation). Poniższe przykłady używają szablonu [`yiisoft/app`](https://github.com/yiisoft/app) z `worker.php` w katalogu głównym projektu obok `composer.json`. Composer wymaga systemowego PHP CLI, ponieważ pakiety Rapiry dołączają `libphp` bez polecenia `php`.
+Zainstaluj [Rapirę](/pl/docs/intro/installation). Poniższe przykłady używają szablonu [`yiisoft/app`](https://github.com/yiisoft/app) z `worker.php` w katalogu głównym projektu obok `composer.json`. Obsługa HTTP nie wymaga pliku binarnego `php` na hoście. Rapira nie ma obecnie podpolecenia PHP CLI. Uruchamiaj Composera za pomocą standardowego obrazu Docker lub pliku binarnego `php` na hoście. Zobacz [Uruchamianie poleceń PHP CLI](/pl/docs/cli/#php-cli).
 
 ## Rezydentny worker
 

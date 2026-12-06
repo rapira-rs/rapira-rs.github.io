@@ -9,7 +9,7 @@ Compile Rapira from source on Linux, macOS, or Windows when prebuilt packages do
 
 - **Unsupported platform:** Your CPU architecture or OS has no prebuilt artifact.
 - **Older host libraries:** Your Linux distribution does not meet the glibc or OpenSSL minimums in [Installation](/docs/intro/installation).
-- **Extra PHP extensions:** Your application needs extensions outside the [bundled set](/docs/intro/installation#the-bundled-php-runtime), such as `pdo_mysql` or `gd`.
+- **Statically linked PHP extensions:** You want extra extensions outside the [bundled set](/docs/intro/installation#the-bundled-php-runtime) compiled directly into `libphp`. See [PHP extensions](/docs/php-extensions/) to install or load dynamic ZTS extensions without rebuilding Rapira.
 - **Local patches:** You modify Rapira or need an unreleased change.
 
 ## The toolchain

@@ -16,7 +16,18 @@ rapira pack <APP_DIR> -o <PATH>
 
 Run an unpacked `rapira` binary with no arguments to print usage help. Run `rapira serve --help` or `rapira pack --help` for subcommand help, and `rapira --version` for the installed version.
 
-`rapira serve` accepts no configuration flags; set modes, worker counts, and listen addresses in `rapira.toml`. Only `RUST_LOG` and `NO_COLOR` override stderr logging, and `PHPRC` overrides `php.ini` discovery. See [Configuration](/docs/configuration).
+`rapira serve` accepts no configuration flags; set modes, worker counts, and listen addresses in `rapira.toml`. Only `RUST_LOG` and `NO_COLOR` override stderr logging, while `PHPRC` and `PHP_INI_SCAN_DIR` control `php.ini` discovery. See [Configuration](/docs/configuration).
+
+## Running PHP CLI commands {#php-cli}
+
+Serving HTTP and gRPC with Rapira does not require a `php` binary on the host. Rapira embeds `libphp` in static binaries or bundles it with packages, archives, and Docker images.
+
+Currently, `rapira` provides only `rapira serve` and `rapira pack`. It has no PHP CLI runner subcommand yet ([rapira#374](https://github.com/rapira-rs/rapira/issues/374)). Packages (`.deb`, `.rpm`), archives (`.tar.gz`, `.zip`), static Linux binaries, and `-distroless` Docker images include no `php` CLI binary.
+
+Run Symfony `bin/console`, Laravel `artisan`, Composer, migrations, or single PHP scripts with one of these options:
+
+- **Standard Docker image:** `ghcr.io/rapira-rs/rapira` includes `/usr/local/bin/php` with the same PHP version and extensions as the server. In Distroless deployments, run build commands (`composer install`, `cache:warmup`, `config:cache`) in the builder stage. Run runtime tasks such as migrations in a container using the standard image.
+- **Host PHP CLI:** Install a separate `php` CLI binary on the host machine. Rapira does not read or conflict with the host `php` installation.
 
 ## Relative paths
 

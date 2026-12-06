@@ -13,7 +13,7 @@ For each request, the handler builds a `Request` from superglobals, calls `handl
 
 ## Prerequisites
 
-Install [Rapira](/docs/intro/installation) and place `worker.php` next to `composer.json`. Composer and `bin/console` require a system PHP CLI because Rapira packages bundle `libphp` without a `php` command.
+Install [Rapira](/docs/intro/installation) and place `worker.php` next to `composer.json`. Serving HTTP requires no host `php` binary. Rapira currently has no PHP CLI subcommand. Run Composer and `bin/console` with the standard Docker image or a host `php` binary. See [Running PHP CLI commands](/docs/cli/#php-cli).
 
 Symfony requires native `ctype` and `iconv` extensions (included in all Rapira releases); enable both on your system PHP CLI and when [building from source](/docs/intro/build-from-source).
 

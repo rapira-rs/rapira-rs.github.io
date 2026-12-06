@@ -1,0 +1,146 @@
+---
+title: "为什么你的 PHP 应用需要 OpenTelemetry"
+date: 2026-12-06
+description: "分布式追踪在 PHP 中的重要性、Rapira 如何在无需厂商 APM .so 扩展的情况下导出原生 OTLP 追踪，以及开箱即用的配置和 PHP 示例。"
+author: Rapira Team
+image: /blog/why-opentelemetry/preview.jpg
+imageDark: /blog/why-opentelemetry/preview-dark.jpg
+---
+
+日志记录单次故障，指标呈现聚合后的延迟峰值。两者都无法追踪单个请求跨越代理、PHP worker、数据库查询和下游 API 的全过程。OpenTelemetry 分布式追踪通过同一个 W3C `traceparent` 上下文将每一跳连接起来，让你清晰看到耗时分布。
+
+Rapira 基于官方 OpenTelemetry Rust SDK（`0.33.1`）将 OpenTelemetry 追踪直接内置于 Rust 服务器中。追踪默认处于关闭状态且具有零运行时开销，直到你启用 `[otel]` 或设置 `OTEL_*` 环境变量为止。
+
+> [!NOTE]
+> 原生 OpenTelemetry 追踪在 Rapira `v0.11.0` 中提供（[`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53)）。
+
+## 无需厂商 APM `.so` 扩展
+
+在 Rapira 上追踪应用无需单独安装 Datadog（`ddtrace.so`）或 New Relic（`newrelic.so`）PHP 扩展。在 `rapira.toml` 中启用 `[otel]`，即可发送标准 OTLP 追踪数据（`http/protobuf`、`http/json` 或 `grpc`）。数据可直接导出至 Datadog、New Relic、Honeycomb、Grafana Cloud、Jaeger 或 OpenTelemetry Collector。
+
+- **零 PHP ABI 耦合与更低内存占用**：一个共享的 Rust `BatchSpanProcessor` 服务所有 HTTP 和 gRPC worker 线程，PHP 升级时无需为每个 worker 加载或重新编译 ZTS `.so` 扩展。
+- **PHP worker 中无阻塞式 socket I/O**：PHP 线程专注于处理请求，而 Rust I/O 运行时负责异步批处理并导出 span。
+- **无厂商锁定**：只需更新 `endpoint` 和一个请求头即可切换可观测性后端，无需改动 PHP 代码或容器构建。
+- **实测低开销**：在绑定核心的 4 worker HTTP dispatcher 基准测试中（关闭追踪时为 `575,416 req/s`），使用 `OTEL_TRACES_SAMPLER=always_off` 时宿主 span 带来 `2.63%` 的吞吐量开销，而在 `100%` 采样（`always_on`）时为 `10.18%`。
+
+## 在 `rapira.toml` 中配置 `[otel]`
+
+在 `rapira.toml` 的 `[http]` 或 `[grpc]` 旁添加 `[otel]`：
+
+```toml
+[http]
+listen = "127.0.0.1:8000"
+
+[http.pool]
+entrypoint = "index.php"
+
+[otel]
+endpoint = "http://127.0.0.1:4318"
+protocol = "http/protobuf"
+service_name = "orders-api"
+```
+
+`[otel]` 配置节仅接受四个键：`endpoint`、`protocol`（`"http/protobuf"`、`"http/json"` 或 `"grpc"`）、`service_name` 和 `[otel.headers]`。标准的 `OTEL_*` 环境变量用于配置采样（`OTEL_TRACES_SAMPLER`、`OTEL_TRACES_SAMPLER_ARG`）、批处理（`OTEL_BSP_*`）、压缩（`OTEL_EXPORTER_OTLP_COMPRESSION`）以及请求头（`OTEL_EXPORTER_OTLP_HEADERS`，它会与 `[otel.headers]` 合并并覆盖其中匹配的键）。
+
+启用 OpenTelemetry 后，Rapira 会自动为 HTTP、gRPC、gRPC-Web 和 Connect 请求创建 `SpanKind::Server` span。宿主会使用自身的 span 上下文替换传入的 `traceparent`（采样时为 `-01`，未采样时为 `-00`），同时保留 `tracestate` 和 `baggage`。
+
+## 将追踪数据发送到 Datadog、New Relic 和 OTLP 收集器
+
+将 `[otel]` 指向你的收集器或厂商 OTLP 端点。从密钥管理器向 `OTEL_EXPORTER_OTLP_HEADERS` 传入凭据。
+
+### Datadog
+
+Datadog 直接 OTLP 摄取仅支持 `http/protobuf` 和 `http/json`（如需使用 `grpc`，请指向本地 `http://127.0.0.1:4317` 上的 Datadog Agent）。设置站点基础 URL 并传入 `dd-api-key`：
+
+```toml
+[otel]
+endpoint = "https://otlp.datadoghq.com"   # EU1 使用 otlp.datadoghq.eu，或使用 otlp.us3/us5/ap1.datadoghq.com。
+protocol = "http/protobuf"
+service_name = "orders-api"
+```
+
+```bash
+OTEL_EXPORTER_OTLP_HEADERS="dd-api-key=<DATADOG_API_KEY>" \
+rapira serve rapira.toml
+```
+
+如果希望 Datadog 直接摄取生成追踪指标，请在 `OTEL_EXPORTER_OTLP_TRACES_HEADERS` 中添加 `,compute_stats=true`。
+
+### New Relic
+
+New Relic 在 `https://otlp.nr-data.net`（美国）或 `https://otlp.eu01.nr-data.net`（欧洲）上接受 `http/protobuf`（建议在公网环境下使用）和 `grpc`，并附带 `api-key` 请求头：
+
+```toml
+[otel]
+endpoint = "https://otlp.nr-data.net"
+protocol = "http/protobuf"
+service_name = "orders-api"
+```
+
+```bash
+OTEL_EXPORTER_OTLP_HEADERS="api-key=<NEW_RELIC_LICENSE_KEY>" \
+rapira serve rapira.toml
+```
+
+### OpenTelemetry Collector、Jaeger、Honeycomb 与 Grafana Cloud
+
+对于本地 OpenTelemetry Collector 或 Jaeger v2，请设置 `endpoint = "http://127.0.0.1:4318"` 和 `protocol = "http/protobuf"`。使用 `protocol = "grpc"` 导出时，请改用 `http://127.0.0.1:4317`。
+
+- **Honeycomb**：使用 `endpoint = "https://api.honeycomb.io"`（欧洲区域使用 `https://api.eu1.honeycomb.io`），并设置 `OTEL_EXPORTER_OTLP_HEADERS="x-honeycomb-team=<HONEYCOMB_API_KEY>"`。
+- **Grafana Cloud**：使用 `http/protobuf`，设置 `endpoint = "https://otlp-gateway-prod-<region>.grafana.net/otlp/v1/traces"` 和 `OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic%20<base64(instance_id:api_token)>"`。请保留 `/v1/traces`，因为 Rapira 仅在 TOML 路径为空或 `/` 时才会自动追加该后缀。
+
+在高流量的生产服务中，启动 Rapira 前请添加比例采样和 gzip 压缩：
+
+```bash
+OTEL_TRACES_SAMPLER=parentbased_traceidratio \
+OTEL_TRACES_SAMPLER_ARG=0.1 \
+OTEL_EXPORTER_OTLP_COMPRESSION=gzip \
+OTEL_EXPORTER_OTLP_HEADERS="api-key=<KEY>" \
+rapira serve rapira.toml
+```
+
+## 从 PHP 发出子 span
+
+PHP worker 可通过 `$_SERVER['HTTP_TRACEPARENT']`（Classic 和 Worker 模式）、`$exchange->getRequest()->headers['traceparent'][0]`（HTTP Dispatcher 模式）或 `$call->getContext()->metadata->values('traceparent')[0]`（gRPC 模式）获取更新后的 `traceparent` 请求头。检查 `-01` 采样标志后，即可通过 `Rapira\OpenTelemetry\export_span()` 提交子 span：
+
+```php
+<?php
+
+use Rapira\OpenTelemetry\Scope;
+use Rapira\OpenTelemetry\Trace\Event;
+use Rapira\OpenTelemetry\Trace\Span;
+use Rapira\OpenTelemetry\Trace\SpanKind;
+use Rapira\OpenTelemetry\Trace\Status;
+use Rapira\OpenTelemetry\Trace\StatusCode;
+use function Rapira\OpenTelemetry\export_span;
+
+$parts = explode('-', $_SERVER['HTTP_TRACEPARENT'] ?? '');
+
+// 仅在宿主对该追踪采样（-01）时发出子 span。
+if (count($parts) === 4 && $parts[3] === '01') {
+    $startNs = (int) round(microtime(true) * 1_000_000_000);
+    $startMono = hrtime(true);
+
+    // 在此处执行数据库查询或外部 API 调用。
+    $eventNs = $startNs + (hrtime(true) - $startMono);
+    $endNs = $startNs + (hrtime(true) - $startMono);
+
+    export_span(new Span(
+        traceId: $parts[1],
+        spanId: bin2hex(random_bytes(8)),
+        parentSpanId: $parts[2],
+        name: 'db.select.orders',
+        kind: SpanKind::Client,
+        startTime: $startNs,
+        endTime: $endNs,
+        scope: new Scope('orders.db', '1.0.0'),
+        status: new Status(StatusCode::Ok),
+        attributes: ['db.system.name' => 'postgresql', 'order.id' => 42],
+        events: [new Event('query.completed', $eventNs)],
+    ));
+}
+```
+
+对于有效的 `Span` 对象，`export_span()` 既不会阻塞也不会抛出异常，并且在禁用 OpenTelemetry 时变为空操作。如果传入了无效 ID 或有界 `BatchSpanProcessor` 队列已满，Rapira 会安全丢弃该 span。每次丢弃都会使 `[observability.metrics]` 上的 `rapira_otel_spans_dropped_total` 计数加 1。
+
+有关服务器的相关设置，请参阅[配置](/zh/docs/configuration/)、[指标和健康检查](/zh/docs/observability/)和[日志](/zh/docs/logging/)，或关注 [`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53) 了解实现细节。

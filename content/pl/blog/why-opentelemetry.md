@@ -1,0 +1,146 @@
+---
+title: "Dlaczego Twoja aplikacja PHP potrzebuje OpenTelemetry"
+date: 2026-12-06
+description: "Dlaczego śledzenie rozproszone ma znaczenie w PHP, jak Rapira eksportuje natywne ślady OTLP bez rozszerzeń APM .so dostawców oraz gotowe przykłady konfiguracji i kodu PHP."
+author: Rapira Team
+image: /blog/why-opentelemetry/preview.jpg
+imageDark: /blog/why-opentelemetry/preview-dark.jpg
+---
+
+Logi rejestrują pojedyncze awarie, a metryki pokazują zagregowane skoki opóźnień. Żadne z nich nie śledzi pojedynczego żądania przez proxy, workera PHP, zapytanie do bazy danych i kolejne API. Śledzenie rozproszone OpenTelemetry łączy każdy etap pod jednym kontekstem W3C `traceparent`, dzięki czemu widzisz, gdzie upłynął czas.
+
+Rapira wbudowuje śledzenie OpenTelemetry bezpośrednio w serwer Rust na oficjalnym pakiecie OpenTelemetry Rust SDK (`0.33.1`). Śledzenie pozostaje domyślnie wyłączone z zerowym narzutem w czasie działania, dopóki nie włączysz sekcji `[otel]` lub nie ustawisz zmiennych środowiskowych `OTEL_*`.
+
+> [!NOTE]
+> Natywne śledzenie OpenTelemetry jest dostarczane w wersji Rapira `v0.11.0` ([`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53)).
+
+## Pomiń rozszerzenia APM `.so` dostawców
+
+Nie potrzebujesz osobnych rozszerzeń PHP dla Datadog (`ddtrace.so`) ani New Relic (`newrelic.so`), aby śledzić aplikacje w Rapirze. Włącz `[otel]` w pliku `rapira.toml`, aby wysyłać standardowe ślady OTLP (`http/protobuf`, `http/json` lub `grpc`). Eksportuj bezpośrednio do Datadog, New Relic, Honeycomb, Grafana Cloud, Jaegera lub OpenTelemetry Collectora.
+
+- **Brak powiązania z ABI PHP i mniejsze zużycie RAM:** Jeden współdzielony `BatchSpanProcessor` w Ruście obsługuje każdy wątek workera HTTP i gRPC bez ładowania ani ponownej kompilacji rozszerzeń ZTS `.so` dla każdego workera przy aktualizacjach PHP.
+- **Brak blokującego I/O gniazd w workerach PHP:** Wątki PHP skupiają się na obsłudze żądań, podczas gdy środowisko I/O w Ruście grupuje w pakiety i eksportuje spany asynchronicznie.
+- **Brak uzależnienia od dostawcy:** Zmieniaj backendy obserwowalności, aktualizując jedynie `endpoint` i jeden nagłówek bez dotykania kodu PHP ani budowania kontenerów.
+- **Zmierzony niski narzut:** W przypiętych do rdzeni benchmarkach 4-workerowego trybu HTTP Dispatcher (`575,416 req/s` przy wyłączonym śledzeniu) spany hosta dodają `2.63%` narzutu na przepustowość z `OTEL_TRACES_SAMPLER=always_off` oraz `10.18%` przy próbkowaniu `100%` (`always_on`).
+
+## Skonfiguruj `[otel]` w `rapira.toml`
+
+Dodaj `[otel]` obok `[http]` lub `[grpc]` w pliku `rapira.toml`:
+
+```toml
+[http]
+listen = "127.0.0.1:8000"
+
+[http.pool]
+entrypoint = "index.php"
+
+[otel]
+endpoint = "http://127.0.0.1:4318"
+protocol = "http/protobuf"
+service_name = "orders-api"
+```
+
+Sekcja `[otel]` przyjmuje tylko cztery klucze: `endpoint`, `protocol` (`"http/protobuf"`, `"http/json"` lub `"grpc"`), `service_name` oraz `[otel.headers]`. Standardowe zmienne środowiskowe `OTEL_*` konfigurują próbkowanie (`OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG`), grupowanie w pakiety (`OTEL_BSP_*`), kompresję (`OTEL_EXPORTER_OTLP_COMPRESSION`) i nagłówki (`OTEL_EXPORTER_OTLP_HEADERS`, które łączą się z pasującymi kluczami `[otel.headers]` i je nadpisują).
+
+Gdy OpenTelemetry jest aktywne, Rapira automatycznie tworzy spany `SpanKind::Server` dla żądań HTTP, gRPC, gRPC-Web oraz Connect. Host zastępuje przychodzący nagłówek `traceparent` własnym kontekstem spanu (`-01` przy próbkowaniu lub `-00` bez próbkowania), zachowując `tracestate` i `baggage`.
+
+## Wysyłaj ślady do Datadog, New Relic i kolektorów OTLP
+
+Skieruj `[otel]` na swój kolektor lub punkt końcowy OTLP dostawcy. Przekazuj dane uwierzytelniające w zmiennej `OTEL_EXPORTER_OTLP_HEADERS` z menedżera sekretów.
+
+### Datadog
+
+Bezpośrednie przyjmowanie OTLP w Datadog obsługuje wyłącznie `http/protobuf` i `http/json` (dla `grpc` użyj lokalnego agenta Datadog pod adresem `http://127.0.0.1:4317`). Ustaw bazowy URL swojej witryny i przekaż `dd-api-key`:
+
+```toml
+[otel]
+endpoint = "https://otlp.datadoghq.com"   # Użyj otlp.datadoghq.eu dla EU1 albo otlp.us3/us5/ap1.datadoghq.com.
+protocol = "http/protobuf"
+service_name = "orders-api"
+```
+
+```bash
+OTEL_EXPORTER_OTLP_HEADERS="dd-api-key=<DATADOG_API_KEY>" \
+rapira serve rapira.toml
+```
+
+Dodaj `,compute_stats=true` do `OTEL_EXPORTER_OTLP_TRACES_HEADERS`, jeśli chcesz, aby bezpośrednie przyjmowanie w Datadog generowało metryki ze śladów.
+
+### New Relic
+
+New Relic akceptuje `http/protobuf` (zalecane przez publiczny internet) oraz `grpc` pod adresem `https://otlp.nr-data.net` (US) lub `https://otlp.eu01.nr-data.net` (EU) z nagłówkiem `api-key`:
+
+```toml
+[otel]
+endpoint = "https://otlp.nr-data.net"
+protocol = "http/protobuf"
+service_name = "orders-api"
+```
+
+```bash
+OTEL_EXPORTER_OTLP_HEADERS="api-key=<NEW_RELIC_LICENSE_KEY>" \
+rapira serve rapira.toml
+```
+
+### OpenTelemetry Collector, Jaeger, Honeycomb i Grafana Cloud
+
+Dla lokalnego OpenTelemetry Collectora lub Jaegera v2 ustaw `endpoint = "http://127.0.0.1:4318"` z `protocol = "http/protobuf"`. Użyj `http://127.0.0.1:4317` przy eksporcie z `protocol = "grpc"`.
+
+- **Honeycomb:** Użyj `endpoint = "https://api.honeycomb.io"` (albo `https://api.eu1.honeycomb.io` dla EU) z `OTEL_EXPORTER_OTLP_HEADERS="x-honeycomb-team=<HONEYCOMB_API_KEY>"`.
+- **Grafana Cloud:** Użyj `http/protobuf` z `endpoint = "https://otlp-gateway-prod-<region>.grafana.net/otlp/v1/traces"` oraz `OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic%20<base64(instance_id:api_token)>"`. Dołącz `/v1/traces`, ponieważ Rapira dopisuje tę ścieżkę automatycznie tylko dla pustych ścieżek TOML lub ścieżki `/`.
+
+W usługach produkcyjnych o dużym ruchu dodaj próbkowanie proporcjonalne i kompresję gzip przed uruchomieniem Rapiry:
+
+```bash
+OTEL_TRACES_SAMPLER=parentbased_traceidratio \
+OTEL_TRACES_SAMPLER_ARG=0.1 \
+OTEL_EXPORTER_OTLP_COMPRESSION=gzip \
+OTEL_EXPORTER_OTLP_HEADERS="api-key=<KEY>" \
+rapira serve rapira.toml
+```
+
+## Emituj spany podrzędne z PHP
+
+Workery PHP otrzymują zaktualizowany nagłówek `traceparent` w `$_SERVER['HTTP_TRACEPARENT']` (Classic i Worker), `$exchange->getRequest()->headers['traceparent'][0]` (HTTP Dispatcher) lub `$call->getContext()->metadata->values('traceparent')[0]` (gRPC). Sprawdź flagę próbkowania `-01` i wyślij spany podrzędne przez funkcję `Rapira\OpenTelemetry\export_span()`:
+
+```php
+<?php
+
+use Rapira\OpenTelemetry\Scope;
+use Rapira\OpenTelemetry\Trace\Event;
+use Rapira\OpenTelemetry\Trace\Span;
+use Rapira\OpenTelemetry\Trace\SpanKind;
+use Rapira\OpenTelemetry\Trace\Status;
+use Rapira\OpenTelemetry\Trace\StatusCode;
+use function Rapira\OpenTelemetry\export_span;
+
+$parts = explode('-', $_SERVER['HTTP_TRACEPARENT'] ?? '');
+
+// Emituj spany podrzędne tylko wtedy, gdy host objął ślad próbkowaniem (-01).
+if (count($parts) === 4 && $parts[3] === '01') {
+    $startNs = (int) round(microtime(true) * 1_000_000_000);
+    $startMono = hrtime(true);
+
+    // Tutaj wykonaj zapytania do bazy danych lub wywołania zewnętrznych API.
+    $eventNs = $startNs + (hrtime(true) - $startMono);
+    $endNs = $startNs + (hrtime(true) - $startMono);
+
+    export_span(new Span(
+        traceId: $parts[1],
+        spanId: bin2hex(random_bytes(8)),
+        parentSpanId: $parts[2],
+        name: 'db.select.orders',
+        kind: SpanKind::Client,
+        startTime: $startNs,
+        endTime: $endNs,
+        scope: new Scope('orders.db', '1.0.0'),
+        status: new Status(StatusCode::Ok),
+        attributes: ['db.system.name' => 'postgresql', 'order.id' => 42],
+        events: [new Event('query.completed', $eventNs)],
+    ));
+}
+```
+
+Funkcja `export_span()` nigdy nie blokuje i nigdy nie rzuca wyjątków dla prawidłowych obiektów `Span`, a gdy OpenTelemetry jest wyłączone, nie wykonuje żadnej operacji. Jeśli przekażesz nieprawidłowe ID lub ograniczona kolejka `BatchSpanProcessor` się zapełni, Rapira bezpiecznie odrzuci span. Każde odrzucenie zwiększa licznik `rapira_otel_spans_dropped_total` w `[observability.metrics]`.
+
+Przeczytaj strony [Konfiguracja](/pl/docs/configuration/), [Metryki i kontrole stanu](/pl/docs/observability/) oraz [Logi](/pl/docs/logging/), aby poznać powiązane ustawienia serwera, lub obserwuj [`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53), aby poznać szczegóły implementacji.

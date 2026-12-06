@@ -12,7 +12,7 @@ Logi rejestrują pojedyncze awarie, a metryki pokazują zagregowane skoki opóź
 Rapira wbudowuje śledzenie OpenTelemetry bezpośrednio w serwer Rust na oficjalnym pakiecie OpenTelemetry Rust SDK (`0.33.1`). Śledzenie pozostaje domyślnie wyłączone z zerowym narzutem w czasie działania, dopóki nie włączysz sekcji `[otel]` lub nie ustawisz zmiennych środowiskowych `OTEL_*`.
 
 > [!NOTE]
-> Natywne śledzenie OpenTelemetry jest dostarczane w wersji Rapira `v0.11.0` ([`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53)).
+> Rapira planuje natywne śledzenie OpenTelemetry na wersję `v0.11.0` ([`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53)); wersja `v0.10.0` go nie zawiera.
 
 ## Pomiń rozszerzenia APM `.so` dostawców
 
@@ -64,7 +64,7 @@ OTEL_EXPORTER_OTLP_HEADERS="dd-api-key=<DATADOG_API_KEY>" \
 rapira serve rapira.toml
 ```
 
-Dodaj `,compute_stats=true` do `OTEL_EXPORTER_OTLP_TRACES_HEADERS`, jeśli chcesz, aby bezpośrednie przyjmowanie w Datadog generowało metryki ze śladów.
+Dodaj `,compute_stats=true` do `OTEL_EXPORTER_OTLP_HEADERS` (na przykład `OTEL_EXPORTER_OTLP_HEADERS="dd-api-key=<DATADOG_API_KEY>,compute_stats=true"`), jeśli chcesz, aby bezpośrednie przyjmowanie w Datadog generowało metryki ze śladów.
 
 ### New Relic
 
@@ -98,25 +98,25 @@ Ustaw `OTEL_TRACES_SAMPLER` w środowisku serwera, aby kontrolować, jaką czę�
 - **`always_off`:** Rejestruje `0%` spanów i pomija atrybuty spana oraz eksport OTLP. Rapira nadal generuje identyfikatory śladu i spana oraz zapisuje `-00` w wychodzącym `traceparent`.
 - **`parentbased_traceidratio`:** Podąża za przychodzącą flagą `traceparent` i próbkuje stały ułamek żądań głównych określony przez `OTEL_TRACES_SAMPLER_ARG` (`0.0` do `1.0`). Na przykład `0.1` rejestruje `10%` śladów głównych i utrzymuje narzut między `always_off` a `always_on`.
 
-W usługach produkcyjnych o dużym ruchu dodaj próbkowanie proporcjonalne i kompresję gzip przed uruchomieniem Rapiry:
+W usługach produkcyjnych o dużym ruchu dodaj próbkowanie proporcjonalne i kompresję gzip wraz z nagłówkiem swojego dostawcy przed uruchomieniem Rapiry:
 
 ```bash
 OTEL_TRACES_SAMPLER=parentbased_traceidratio \
 OTEL_TRACES_SAMPLER_ARG=0.1 \
 OTEL_EXPORTER_OTLP_COMPRESSION=gzip \
-OTEL_EXPORTER_OTLP_HEADERS="api-key=<KEY>" \
+OTEL_EXPORTER_OTLP_HEADERS="<HEADER_NAME>=<API_KEY>" \
 rapira serve rapira.toml
 ```
 
 ## Emituj spany podrzędne z PHP
 
-Zainstaluj [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php), aby połączyć oficjalne SDK OpenTelemetry dla PHP z hostem Rapira:
+Po wydaniu Rapiry `v0.11.0` zainstaluj [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php), aby połączyć oficjalne SDK OpenTelemetry dla PHP z hostem Rapira:
 
 ```bash
 composer require rapira/opentelemetry
 ```
 
-Aby włączyć automatyczną instrumentację bez zmian w kodzie, skonfiguruj zmienne w `[http.pool.env]` (lub `[grpc.pool.env]`):
+Aby automatycznie skonfigurować OpenTelemetry PHP SDK przez zmienne środowiskowe, włącz automatyczne ładowanie SDK w `[http.pool.env]` (lub `[grpc.pool.env]`):
 
 ```toml
 [http.pool.env]
@@ -127,12 +127,14 @@ OTEL_METRICS_EXPORTER = "none"
 OTEL_LOGS_EXPORTER = "none"
 ```
 
-Zmienne puli workerów dotyczą wyłącznie PHP i nie nadpisują `OTEL_TRACES_EXPORTER` w procesie Rusta.
+Zmienne puli workerów dotyczą wyłącznie PHP i nie nadpisują `OTEL_TRACES_EXPORTER` w procesie Rusta. Automatyczne ładowanie SDK inicjalizuje wyłącznie OpenTelemetry SDK. Aby uzyskać automatyczne spany frameworków lub baz danych, zainstaluj rozszerzenie ZTS `opentelemetry` (zobacz [Rozszerzenia PHP](/pl/docs/php-extensions/)) oraz odpowiednie pakiety `open-telemetry/opentelemetry-auto-*`.
 
 Gdy tworzysz spany ręcznie, połącz `SimpleSpanProcessor` z `RapiraSpanExporter` oraz próbkowaniem `ParentBased`. Odczytaj przychodzący kontekst W3C przez `HeadersGetter::instance()`, który obsługuje `$_SERVER` (Classic i Worker), `$exchange->getRequest()->headers` (HTTP Dispatcher) oraz `$call->getContext()->metadata` (gRPC):
 
 ```php
 <?php
+
+require __DIR__ . '/vendor/autoload.php';
 
 use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
 use OpenTelemetry\API\Trace\SpanKind;
@@ -149,22 +151,23 @@ $tracerProvider = TracerProvider::builder()
     ->build();
 
 $tracer = $tracerProvider->getTracer('orders.db', '1.0.0');
+
+// Przekaż $_SERVER (Classic/Worker), $exchange->getRequest()->headers (HTTP Dispatcher)
+// lub $call->getContext()->metadata (gRPC / gRPC-Web / Connect).
 $parent = TraceContextPropagator::getInstance()->extract($_SERVER, HeadersGetter::instance());
 
-$scope = $parent->activate();
+$span = $tracer->spanBuilder('db.select.orders')
+    ->setParent($parent)
+    ->setSpanKind(SpanKind::KIND_CLIENT)
+    ->setAttribute('db.system.name', 'postgresql')
+    ->setAttribute('order.id', 42)
+    ->startSpan();
+$scope = $span->activate();
 try {
-    $span = $tracer->spanBuilder('db.select.orders')
-        ->setSpanKind(SpanKind::KIND_CLIENT)
-        ->setAttribute('db.system.name', 'postgresql')
-        ->setAttribute('order.id', 42)
-        ->startSpan();
-    try {
-        // Tutaj wykonaj zapytania do bazy danych lub wywołania zewnętrznych API.
-    } finally {
-        $span->end();
-    }
+    // Tutaj wykonaj zapytania do bazy danych lub wywołania zewnętrznych API.
 } finally {
     $scope->detach();
+    $span->end();
 }
 ```
 

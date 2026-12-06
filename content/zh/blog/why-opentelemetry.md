@@ -12,7 +12,7 @@ imageDark: /blog/why-opentelemetry/preview-dark.jpg
 Rapira 基于官方 OpenTelemetry Rust SDK（`0.33.1`）将 OpenTelemetry 追踪直接内置于 Rust 服务器中。追踪默认处于关闭状态且具有零运行时开销，直到你启用 `[otel]` 或设置 `OTEL_*` 环境变量为止。
 
 > [!NOTE]
-> 原生 OpenTelemetry 追踪在 Rapira `v0.11.0` 中提供（[`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53)）。
+> Rapira 计划在 `v0.11.0` 中提供原生 OpenTelemetry 追踪（[`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53)）；`v0.10.0` 不包含该功能。
 
 ## 无需厂商 APM `.so` 扩展
 
@@ -64,7 +64,7 @@ OTEL_EXPORTER_OTLP_HEADERS="dd-api-key=<DATADOG_API_KEY>" \
 rapira serve rapira.toml
 ```
 
-如果希望 Datadog 直接摄取生成追踪指标，请在 `OTEL_EXPORTER_OTLP_TRACES_HEADERS` 中添加 `,compute_stats=true`。
+如果希望 Datadog 直接摄取生成追踪指标，请在 `OTEL_EXPORTER_OTLP_HEADERS` 中添加 `,compute_stats=true`（例如 `OTEL_EXPORTER_OTLP_HEADERS="dd-api-key=<DATADOG_API_KEY>,compute_stats=true"`）。
 
 ### New Relic
 
@@ -98,25 +98,25 @@ rapira serve rapira.toml
 - **`always_off`**：记录 `0%` 的 span，跳过 span 属性记录和 OTLP 导出。Rapira 仍会生成 trace ID 和 span ID，并在传出的 `traceparent` 中写入 `-00`。
 - **`parentbased_traceidratio`**：遵循传入的 `traceparent` 标志，并按 `OTEL_TRACES_SAMPLER_ARG`（`0.0` 到 `1.0`）指定的固定比例采样根请求。例如，`0.1` 会记录 `10%` 的根追踪，使开销保持在 `always_off` 与 `always_on` 之间。
 
-在高流量的生产服务中，启动 Rapira 前请添加比例采样和 gzip 压缩：
+在高流量的生产服务中，启动 Rapira 前请同时添加比例采样、gzip 压缩以及你的服务商请求头：
 
 ```bash
 OTEL_TRACES_SAMPLER=parentbased_traceidratio \
 OTEL_TRACES_SAMPLER_ARG=0.1 \
 OTEL_EXPORTER_OTLP_COMPRESSION=gzip \
-OTEL_EXPORTER_OTLP_HEADERS="api-key=<KEY>" \
+OTEL_EXPORTER_OTLP_HEADERS="<HEADER_NAME>=<API_KEY>" \
 rapira serve rapira.toml
 ```
 
 ## 从 PHP 发出子 span
 
-安装 [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php)，将官方 OpenTelemetry PHP SDK 接入 Rapira 宿主：
+Rapira `v0.11.0` 发布后，安装 [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php)，将官方 OpenTelemetry PHP SDK 接入 Rapira 宿主：
 
 ```bash
 composer require rapira/opentelemetry
 ```
 
-若需零代码自动埋点，请在 `[http.pool.env]`（或 `[grpc.pool.env]`）中启用 SDK 自动加载：
+若需通过环境变量自动配置 OpenTelemetry PHP SDK，请在 `[http.pool.env]`（或 `[grpc.pool.env]`）中启用 SDK 自动加载：
 
 ```toml
 [http.pool.env]
@@ -127,12 +127,14 @@ OTEL_METRICS_EXPORTER = "none"
 OTEL_LOGS_EXPORTER = "none"
 ```
 
-Worker 进程池环境变量仅作用于 PHP worker，不会覆盖 Rust 宿主进程上的 `OTEL_TRACES_EXPORTER`。
+Worker 进程池环境变量仅作用于 PHP worker，不会覆盖 Rust 宿主进程上的 `OTEL_TRACES_EXPORTER`。SDK 自动加载仅初始化 OpenTelemetry SDK。若需自动生成框架或数据库 span，请安装 `opentelemetry` ZTS 扩展（请参阅 [PHP 扩展](/zh/docs/php-extensions/)）及对应的 `open-telemetry/opentelemetry-auto-*` 软件包。
 
 手动创建 span 时，请将 `SimpleSpanProcessor` 与 `RapiraSpanExporter` 和 `ParentBased` 配合使用。使用 `HeadersGetter::instance()` 提取传入的 W3C 上下文，它同时支持 `$_SERVER`（Classic 和 Worker 模式）、`$exchange->getRequest()->headers`（HTTP Dispatcher 模式）和 `$call->getContext()->metadata`（gRPC 模式）：
 
 ```php
 <?php
+
+require __DIR__ . '/vendor/autoload.php';
 
 use OpenTelemetry\API\Trace\Propagation\TraceContextPropagator;
 use OpenTelemetry\API\Trace\SpanKind;
@@ -149,22 +151,23 @@ $tracerProvider = TracerProvider::builder()
     ->build();
 
 $tracer = $tracerProvider->getTracer('orders.db', '1.0.0');
+
+// 传入 $_SERVER（Classic/Worker）、$exchange->getRequest()->headers（HTTP Dispatcher），
+// 或 $call->getContext()->metadata（gRPC / gRPC-Web / Connect）。
 $parent = TraceContextPropagator::getInstance()->extract($_SERVER, HeadersGetter::instance());
 
-$scope = $parent->activate();
+$span = $tracer->spanBuilder('db.select.orders')
+    ->setParent($parent)
+    ->setSpanKind(SpanKind::KIND_CLIENT)
+    ->setAttribute('db.system.name', 'postgresql')
+    ->setAttribute('order.id', 42)
+    ->startSpan();
+$scope = $span->activate();
 try {
-    $span = $tracer->spanBuilder('db.select.orders')
-        ->setSpanKind(SpanKind::KIND_CLIENT)
-        ->setAttribute('db.system.name', 'postgresql')
-        ->setAttribute('order.id', 42)
-        ->startSpan();
-    try {
-        // 在此处执行数据库查询或外部 API 调用。
-    } finally {
-        $span->end();
-    }
+    // 在此处执行数据库查询或外部 API 调用。
 } finally {
     $scope->detach();
+    $span->end();
 }
 ```
 

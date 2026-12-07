@@ -5,7 +5,7 @@ description: "Obsługuj unarne oraz strumieniowe z serwera wywołania gRPC, gRPC
 
 Rapira obsługuje unarne oraz strumieniowe z serwera wywołania RPC w PHP. Jeden nasłuch przyjmuje wywołania gRPC, gRPC-Web i Connect przez HTTP/1.1 lub nieszyfrowany HTTP/2 na gniazdach TCP lub Unix. Wywołanie unarne przenosi jeden komunikat żądania i jeden komunikat odpowiedzi; wywołanie strumieniowe z serwera przenosi jeden komunikat żądania oraz zero lub więcej komunikatów odpowiedzi.
 
-Pula gRPC używa trybu Dispatcher i przekazuje do PHP binarne bajty protobuf. Każdy wątek workera obsługuje jedno wywołanie naraz. Rapira nie obsługuje metod strumieniowych od klienta ani dwukierunkowych metod strumieniowych i nie kończy TLS.
+Pula gRPC używa trybu Dispatcher i przekazuje do PHP binarne bajty protobuf. Każdy wątek workera może utrzymywać do 128 współbieżnych wywołań z PHP Fibers. Rapira nie obsługuje metod strumieniowych od klienta ani dwukierunkowych metod strumieniowych i nie kończy TLS.
 
 ## Uruchomienie usługi echo
 
@@ -284,7 +284,7 @@ Zasady wywołań strumieniowych z serwera:
 - Pierwsze `yield` zatwierdza nagłówki odpowiedzi i blokuje trailery dla pomyślnego strumienia `OK`. Wywołanie `addHeader()` lub `addBinaryHeader()` po pierwszym `yield` rzuca `Rapira\Grpc\Exception\HeadersAlreadyCommittedError`, a strumień `OK` ignoruje trailery dodane po pierwszym `yield`.
 - Wywołanie `fail()` wysyła wszystkie trailery, w tym te dodane po pierwszym `yield`. Generator, który kończy pracę bez żadnego `yield`, wysyła swoje nagłówki oraz wszystkie trailery.
 - Anulowanie przez klienta, rozłączenie lub upływ terminu ważności rzuca `WorkDiscardedException` w miejscu `yield`.
-- Jeśli generator rzuci inny obiekt throwable, opuszcza on `respond()` i pozostawia wywołanie niesfinalizowane, abyś mógł wywołać `fail()`. Rekurencyjne wywołanie `respond()` wewnątrz generatora rzuca `Rapira\Exception\AlreadyFinalizedError`.
+- Jeśli generator rzuci inny obiekt throwable, opuszcza on `respond()` i pozostawia wywołanie niesfinalizowane, abyś mógł wywołać `fail()`. Rekurencyjne wywołanie `respond()` wewnątrz generatora rzuca `Rapira\Exception\AlreadyFinalizedError`, a przekazanie generatora uruchomionego już na innym Fiberze rzuca `\Error`.
 
 ## Kontrakt dyspozytora
 
@@ -293,9 +293,9 @@ Zasady wywołań strumieniowych z serwera:
 | API | Zachowanie |
 | --- | --- |
 | `name()` | Zwraca `"grpc"`. |
-| `getInfo(): GrpcDispatcherInfo` | Zwraca `pendingCount()` (oczekujące wywołania) oraz `activeCount()` (`0` lub `1`). |
+| `getInfo(): GrpcDispatcherInfo` | Zwraca `pendingCount()` (oczekujące wywołania) oraz `activeCount()` (`0` do `128` niezakończonych wywołań). |
 | `receive(int $timeout = -1)` | Zwraca następny `UnaryCall` lub `ServerStreamingCall`. Limit czasu jest w mikrosekundach (`-1` czeka bez końca); po osiągnięciu limitu rzuca `Rapira\Exception\TimeoutException`. |
-| `tryReceive()` | Zwraca `UnaryCall`, `ServerStreamingCall` albo `null` bez czekania. |
+| `tryReceive()` | Zwraca `UnaryCall`, `ServerStreamingCall` albo `null` bez czekania (także przy limicie `128` wywołań). |
 | `getServices()` | Zwraca listę obsługiwanych obiektów `ServiceInfo` z wpisami `MethodInfo` (`inputType`, `outputType` i `MethodKind`: `Unary`, `ServerStreaming`, `ClientStreaming`, `BidiStreaming`). Dostępne przed pierwszym wywołaniem. |
 | `$call->getContext()` | Zwraca `Rapira\Grpc\Call\Context` (`method`, `metadata`, `remote`, `protocol`, `receivedAt`, `deadline`, `tls`). |
 | `$call->getMessage()` | Zwraca binarny ciąg żądania protobuf. |
@@ -304,7 +304,7 @@ Zasady wywołań strumieniowych z serwera:
 | `$call->isCancelled()` | Zgłasza anulowanie przez klienta, zamknięte połączenie lub upływ terminu ważności. |
 | `$call->isFinalized()` | Zgłasza, czy wywołanie się zakończyło. |
 
-Sfinalizuj bieżące wywołanie przed kolejnym wywołaniem `receive()` lub `tryReceive()`, w przeciwnym razie wywołanie rzuca `\Error` (anulowane wywołania są odrzucane automatycznie). Druga finalizacja rzuca `Rapira\Exception\AlreadyFinalizedError`. Odpowiedź po anulowaniu rzuca `WorkDiscardedException`.
+Każdy wątek workera może utrzymywać jednocześnie do `128` niezakończonych wywołań dla handlerów opartych na Fiberach. Przy pojemności `128` wywołanie `tryReceive()` zwraca `null`, `receive(0)` rzuca `Rapira\Exception\TimeoutException`, a blokujące `receive()` rzuca `\Error`. Druga finalizacja rzuca `Rapira\Exception\AlreadyFinalizedError`. Odpowiedź po anulowaniu rzuca `WorkDiscardedException`.
 
 Jeśli PHP porzuci wywołanie bez jego sfinalizowania lub rzuci nieprzechwycony obiekt throwable, klient otrzymuje `INTERNAL` (`internal error`) bez komunikatu PHP.
 

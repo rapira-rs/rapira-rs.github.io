@@ -25,17 +25,9 @@ description: Требования и инструкции для компиля�
 Для работы нескольких воркеров с OPcache требуется PHP 8.4.29, 8.5.14, 8.6.1 или новее. Подробности и обходные пути см. в разделе [Выбор версии PHP](/ru/docs/intro/installation/#choosing-a-php-version).
 
 > [!NOTE]
-> **Запасной вариант с NTS PHP (только Linux и macOS)**
+> **Требуется ZTS PHP**
 >
-> Пакеты embed из дистрибутивов обычно непотокобезопасны (NTS). Сборка NTS запускает один пул с одним воркером, выводит предупреждение, если `workers` больше `1`, и отклоняет второй пул PHP. Сборки для Windows требуют ZTS и отклоняют заголовки NTS на этапе компиляции.
-
-Устанавливайте пакет NTS embed из дистрибутива Linux только в том случае, если достаточно одного воркера в одном пуле:
-
-```bash
-sudo apt install php8.4-dev libphp8.4-embed   # Debian/Ubuntu (deb.sury.org / ppa:ondrej)
-sudo dnf install php-devel php-embedded       # Fedora
-sudo pacman -S php php-embed                  # Arch
-```
+> Rapira требует потокобезопасный (ZTS) PHP на Linux, macOS и Windows и отклоняет заголовки непотокобезопасного (NTS) PHP на этапе сборки. Большинство пакетов embed в дистрибутивах Linux собраны как NTS, поэтому собирайте ZTS PHP из исходников.
 
 > [!WARNING]
 > **На macOS нет готового пакета embed SAPI**

@@ -5,7 +5,7 @@ description: "通过 PHP dispatcher 提供一元和服务端流式 gRPC、gRPC-W
 
 Rapira 通过 PHP 提供一元和服务端流式 RPC 调用。单个监听器在 TCP 或 Unix socket 上通过 HTTP/1.1 或明文 HTTP/2 接受 gRPC、gRPC-Web 和 Connect 调用。一元调用携带一个请求和一个响应消息；服务端流式调用携带一个请求和零个或多个响应消息。
 
-gRPC 线程池使用 Dispatcher 模式并将二进制 protobuf 字节传递给 PHP。每个 worker 线程一次处理一个调用。Rapira 不支持客户端流式或双向流式方法，也不终结 TLS。
+gRPC 线程池使用 Dispatcher 模式并将二进制 protobuf 字节传递给 PHP。每个 worker 线程可通过 PHP Fibers 同时持有最多 128 个并发调用。Rapira 不支持客户端流式或双向流式方法，也不终结 TLS。
 
 ## 运行回显服务
 
@@ -284,7 +284,7 @@ grpcurl -plaintext -d '{"text":"hello"}' 127.0.0.1:50051 example.v1.Echo/Watch
 - 第一次 `yield` 会提交响应头，并锁定成功 `OK` 流的尾部字段。在第一次 `yield` 之后调用 `addHeader()` 或 `addBinaryHeader()` 会抛出 `Rapira\Grpc\Exception\HeadersAlreadyCommittedError`，且 `OK` 流会忽略在第一次 `yield` 之后添加的尾部字段。
 - 调用 `fail()` 会发送所有尾部字段，包括在第一次 `yield` 之后添加的尾部字段。未产出任何元素就结束的生成器会发送其响应头和全部尾部字段。
 - 客户端取消、断开连接或截止时间到期会在 `yield` 处抛出 `WorkDiscardedException`。
-- 如果生成器抛出其他可抛出对象，该异常会从 `respond()` 逸出并使调用保持未终结状态，以便调用 `fail()`。在生成器内部递归调用 `respond()` 会抛出 `Rapira\Exception\AlreadyFinalizedError`。
+- 如果生成器抛出其他可抛出对象，该异常会从 `respond()` 逸出并使调用保持未终结状态，以便调用 `fail()`。在生成器内部递归调用 `respond()` 会抛出 `Rapira\Exception\AlreadyFinalizedError`，传入已在另一个 Fiber 上运行的生成器会抛出 `\Error`。
 
 ## Dispatcher 接口约定
 
@@ -293,9 +293,9 @@ grpcurl -plaintext -d '{"text":"hello"}' 127.0.0.1:50051 example.v1.Echo/Watch
 | API | 行为 |
 | --- | --- |
 | `name()` | 返回 `"grpc"`。 |
-| `getInfo(): GrpcDispatcherInfo` | 返回 `pendingCount()`（等待中的调用数）和 `activeCount()`（`0` 或 `1`）。 |
+| `getInfo(): GrpcDispatcherInfo` | 返回 `pendingCount()`（等待中的调用数）和 `activeCount()`（`0` 到 `128` 个未终结调用）。 |
 | `receive(int $timeout = -1)` | 返回下一个 `UnaryCall` 或 `ServerStreamingCall`。超时单位为微秒（`-1` 无限等待）；到达上限时抛出 `Rapira\Exception\TimeoutException`。 |
-| `tryReceive()` | 不等待直接返回 `UnaryCall`、`ServerStreamingCall` 或 `null`。 |
+| `tryReceive()` | 不等待直接返回 `UnaryCall`、`ServerStreamingCall` 或 `null`（包括已达 `128` 个调用上限时）。 |
 | `getServices()` | 列出带 `MethodInfo` 项的 `ServiceInfo` 对象（`inputType`、`outputType` 及 `MethodKind`：`Unary`、`ServerStreaming`、`ClientStreaming`、`BidiStreaming`）。首次调用前即可使用。 |
 | `$call->getContext()` | 返回 `Rapira\Grpc\Call\Context`（`method`、`metadata`、`remote`、`protocol`、`receivedAt`、`deadline`、`tls`）。 |
 | `$call->getMessage()` | 返回二进制 protobuf 请求字符串。 |
@@ -304,7 +304,7 @@ grpcurl -plaintext -d '{"text":"hello"}' 127.0.0.1:50051 example.v1.Echo/Watch
 | `$call->isCancelled()` | 报告客户端取消、连接关闭或截止时间到期。 |
 | `$call->isFinalized()` | 报告调用是否已结束。 |
 
-再次调用 `receive()` 或 `tryReceive()` 前必须先终结当前调用，否则会抛出 `\Error`（已取消的调用会自动丢弃）。重复终结会抛出 `Rapira\Exception\AlreadyFinalizedError`。取消后再响应会抛出 `WorkDiscardedException`。
+每个 worker 线程可同时为基于 Fiber 的处理程序持有最多 `128` 个未终结的调用。达到 `128` 容量上限时，`tryReceive()` 返回 `null`，`receive(0)` 抛出 `Rapira\Exception\TimeoutException`，阻塞式 `receive()` 抛出 `\Error`。重复终结会抛出 `Rapira\Exception\AlreadyFinalizedError`。取消后再响应会抛出 `WorkDiscardedException`。
 
 如果 PHP 丢弃未终结的调用或抛出未捕获的异常，客户端会收到不带 PHP 消息的 `INTERNAL`（`internal error`）。
 

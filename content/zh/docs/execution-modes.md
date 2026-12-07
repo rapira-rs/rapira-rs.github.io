@@ -29,7 +29,7 @@ Worker 模式使用与 Classic 模式相同的超全局变量和输出函数（`
 
 Rapira 在此模式下不填充超全局变量。读取超全局变量的代码需要 Worker 模式或适配器。来自 `echo` 的 PHP 输出不会发往客户端，而是以 `info` 级别写入 `php` 日志目标。
 
-在再次调用 `receive()` 之前，请先终结当前工作单元。增大 `http.pool.workers` 或 `grpc.pool.workers` 可同时处理更多工作单元。请参阅 [Dispatcher 模式](/zh/docs/dispatcher)和 [gRPC](/zh/docs/grpc)。
+使用 `tryReceive()` 拉取任务时，Dispatcher 模式下的单个 worker 线程可通过 PHP Fibers 持有最多 128 个并发工作单元。调用 `receive()` 会在等待时阻塞 worker 线程，并在已打开 128 个单元时抛出 `\Error`。如需增加并行 worker 线程数，请增大 `http.pool.workers` 或 `grpc.pool.workers`。请参阅 [Dispatcher 模式](/zh/docs/dispatcher)和 [gRPC](/zh/docs/grpc)。
 
 ## 第一个请求之前的 `$_SERVER` {#server-before-the-first-request}
 

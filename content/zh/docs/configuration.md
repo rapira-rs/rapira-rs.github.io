@@ -178,7 +178,7 @@ http = "warn"
 | --- | --- | --- | --- |
 | `entrypoint` | 字符串 | 必填 | PHP 入口脚本路径（可读普通文件）。相对路径以配置文件所在目录为基准。 |
 | `mode` | `"classic"` \| `"worker"` \| `"dispatcher"` | `"dispatcher"` | 执行模式（`classic`、`worker` 或 `dispatcher`）。请参阅[执行模式](/zh/docs/execution-modes)。 |
-| `workers` | 整数 | 可用 CPU 数，或 `1` | worker 线程数（最小 `1`）。自定义 NTS 源码构建会将其限制为 `1` 并发出警告。在启用 OPcache 时，所有线程池的总 worker 数超过 1 个需要 PHP 8.4.29+、8.5.14+ 或 8.6.1+；在更旧的补丁版本上，请将总 worker 数设为 `1` 或在 `php.ini` 中设置 `opcache.enable = 0`。 |
+| `workers` | 整数 | 可用 CPU 数，或 `1` | worker 线程数（最小 `1`）。在启用 OPcache 时，所有线程池的总 worker 数超过 1 个需要 PHP 8.4.29+、8.5.14+ 或 8.6.1+；在更旧的补丁版本上，请将总 worker 数设为 `1` 或在 `php.ini` 中设置 `opcache.enable = 0`。 |
 | `max_requests` | 整数 | `0` | Worker 和 Dispatcher 模式下的应用回收阈值。Rapira 会加上最大不超过阈值一半的随机偏移量，以避免同时回收。Classic 模式忽略此项；`0` 表示禁用。 |
 | `max_boot_failures` | 整数 | `5` | 触发退出码 `70` 前允许的连续启动失败次数（当线程池尚未服务任何工作单元时）。一次成功启动会重置计数。Classic 模式忽略此项；`0` 表示不限制。 |
 | `request_terminate_timeout_secs` | 整数 | `0` | 单个工作单元的墙钟时间看门狗上限（`0` 到 `86400`）。到达上限时中断 PHP 并唤醒阻塞的写入；若 5 秒后所有 worker 仍处于阻塞状态则以 `124` 退出。`0` 表示禁用。 |

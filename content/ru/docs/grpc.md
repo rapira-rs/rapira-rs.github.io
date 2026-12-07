@@ -5,7 +5,7 @@ description: "Обслуживайте унарные и серверно-пот
 
 Rapira обслуживает унарные и серверно-потоковые вызовы RPC из PHP. Один слушатель принимает вызовы gRPC, gRPC-Web и Connect по HTTP/1.1 или незашифрованному HTTP/2 через TCP или Unix-сокеты. Унарный вызов переносит одно сообщение запроса и одно сообщение ответа; серверно-потоковый вызов переносит одно сообщение запроса и ноль или более сообщений ответа.
 
-Пул gRPC использует режим Dispatcher и передаёт в PHP бинарные байты protobuf. Каждый поток-воркер обрабатывает один вызов за раз. Rapira не поддерживает методы клиентского потока и двунаправленной потоковой передачи и не завершает TLS.
+Пул gRPC использует режим Dispatcher и передаёт в PHP бинарные байты protobuf. Каждый поток воркера может удерживать до 128 параллельных вызовов с PHP Fibers. Rapira не поддерживает методы клиентского потока и двунаправленной потоковой передачи и не завершает TLS.
 
 ## Запуск эхо-сервиса
 
@@ -284,7 +284,7 @@ grpcurl -plaintext -d '{"text":"hello"}' 127.0.0.1:50051 example.v1.Echo/Watch
 - Первый `yield` фиксирует заголовки ответа и блокирует трейлеры для успешного потока `OK`. Вызов `addHeader()` или `addBinaryHeader()` после первого `yield` выбрасывает `Rapira\Grpc\Exception\HeadersAlreadyCommittedError`, а поток со статусом `OK` игнорирует трейлеры, добавленные после первого `yield`.
 - Вызов `fail()` отправляет все трейлеры, включая добавленные после первого `yield`. Генератор, который завершается без единого `yield`, отправляет свои заголовки и все трейлеры.
 - Отмена клиентом, разрыв соединения или истечение дедлайна выбрасывает `WorkDiscardedException` в точке `yield`.
-- Если генератор выбрасывает другое исключение (`Throwable`), оно выходит за пределы `respond()`, оставляя вызов незавершённым, чтобы вы могли вызвать `fail()`. Рекурсивный вызов `respond()` внутри генератора выбрасывает `Rapira\Exception\AlreadyFinalizedError`.
+- Если генератор выбрасывает другое исключение (`Throwable`), оно выходит за пределы `respond()`, оставляя вызов незавершённым, чтобы вы могли вызвать `fail()`. Рекурсивный вызов `respond()` внутри генератора выбрасывает `Rapira\Exception\AlreadyFinalizedError`, а передача генератора, уже выполняющегося в другом Fiber, выбрасывает `\Error`.
 
 ## Контракт диспетчера
 
@@ -293,9 +293,9 @@ grpcurl -plaintext -d '{"text":"hello"}' 127.0.0.1:50051 example.v1.Echo/Watch
 | API | Поведение |
 | --- | --- |
 | `name()` | Возвращает `"grpc"`. |
-| `getInfo(): GrpcDispatcherInfo` | Возвращает `pendingCount()` (ожидающие вызовы) и `activeCount()` (`0` или `1`). |
+| `getInfo(): GrpcDispatcherInfo` | Возвращает `pendingCount()` (ожидающие вызовы) и `activeCount()` (`0` до `128` незавершённых вызовов). |
 | `receive(int $timeout = -1)` | Возвращает следующий `UnaryCall` или `ServerStreamingCall`. Таймаут задаётся в микросекундах (`-1` ждёт бесконечно); по лимиту выбрасывает `Rapira\Exception\TimeoutException`. |
-| `tryReceive()` | Возвращает `UnaryCall`, `ServerStreamingCall` или `null` без ожидания. |
+| `tryReceive()` | Возвращает `UnaryCall`, `ServerStreamingCall` или `null` без ожидания (в том числе при лимите в `128` вызовов). |
 | `getServices()` | Перечисляет обслуживаемые объекты `ServiceInfo` с записями `MethodInfo` (`inputType`, `outputType` и `MethodKind`: `Unary`, `ServerStreaming`, `ClientStreaming`, `BidiStreaming`). Доступно до первого вызова. |
 | `$call->getContext()` | Возвращает `Rapira\Grpc\Call\Context` (`method`, `metadata`, `remote`, `protocol`, `receivedAt`, `deadline`, `tls`). |
 | `$call->getMessage()` | Возвращает бинарную строку protobuf запроса. |
@@ -304,7 +304,7 @@ grpcurl -plaintext -d '{"text":"hello"}' 127.0.0.1:50051 example.v1.Echo/Watch
 | `$call->isCancelled()` | Сообщает об отмене клиентом, закрытии соединения или истечении дедлайна. |
 | `$call->isFinalized()` | Сообщает, завершён ли вызов. |
 
-Завершите текущий вызов перед повторным вызовом `receive()` или `tryReceive()`, иначе вызов выбросит `\Error` (отменённые вызовы отбрасываются автоматически). Повторное завершение выбрасывает `Rapira\Exception\AlreadyFinalizedError`. Ответ после отмены выбрасывает `WorkDiscardedException`.
+Каждый поток воркера может удерживать до `128` незавершённых вызовов одновременно для обработчиков на Fibers. При лимите `128` метод `tryReceive()` возвращает `null`, `receive(0)` выбрасывает `Rapira\Exception\TimeoutException`, а блокирующий `receive()` выбрасывает `\Error`. Повторное завершение выбрасывает `Rapira\Exception\AlreadyFinalizedError`. Ответ после отмены выбрасывает `WorkDiscardedException`.
 
 Если PHP сбрасывает вызов без завершения или выбрасывает непойманное исключение, клиент получает `INTERNAL` (`internal error`) без сообщения PHP.
 

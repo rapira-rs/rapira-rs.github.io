@@ -12,7 +12,7 @@ Serving HTTP and gRPC requires no separate `php` binary on the host because Rapi
 
 Rapira includes an HTTP server built on [hyper](https://hyper.rs) using dedicated single-threaded I/O shards. It accepts plain HTTP/1.1 and HTTP/1.0 connections and does not terminate TLS. Put a [TLS termination proxy](/docs/deployment) in front of Rapira to handle HTTPS.
 
-Rapira supports three [PHP execution modes](/docs/execution-modes). Each worker thread handles one request at a time in every mode:
+Rapira supports three [PHP execution modes](/docs/execution-modes). Classic and Worker handle one request at a time per worker thread, while Dispatcher handles up to 128 concurrent requests per worker thread with PHP Fibers:
 
 - **Classic:** Rapira runs the entry script in a fresh PHP request each time, like php-fpm.
 - **Worker:** Rapira initializes the application once and loops over requests while refilling PHP superglobals.

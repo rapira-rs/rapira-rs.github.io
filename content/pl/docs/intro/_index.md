@@ -12,7 +12,7 @@ Obsługa HTTP i gRPC nie wymaga osobnego pliku binarnego `php` na hoście, ponie
 
 Rapira zawiera serwer HTTP oparty na [hyper](https://hyper.rs) z dedykowanymi jednowątkowymi shardami I/O. Przyjmuje nieszyfrowane połączenia HTTP/1.1 i HTTP/1.0 i nie kończy TLS. Umieść przed Rapirą [proxy kończące TLS](/pl/docs/deployment), aby obsługiwać HTTPS.
 
-Rapira obsługuje trzy [tryby wykonania PHP](/pl/docs/execution-modes). W każdym trybie jeden wątek workera obsługuje jedno żądanie naraz:
+Rapira obsługuje trzy [tryby wykonania PHP](/pl/docs/execution-modes). Tryby Classic i Worker obsługują jedno żądanie naraz na wątek workera, natomiast tryb Dispatcher obsługuje do 128 współbieżnych żądań na wątek workera z PHP Fibers:
 
 - **Classic:** Rapira uruchamia skrypt wejściowy w nowym żądaniu PHP za każdym razem, jak php-fpm.
 - **Worker:** Rapira inicjalizuje aplikację raz i obsługuje kolejne żądania w pętli, wypełniając na nowo zmienne superglobalne PHP.

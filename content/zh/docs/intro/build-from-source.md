@@ -25,17 +25,9 @@ description: 在 Linux、macOS 和 Windows 上编译 Rapira 的环境要求与�
 多 worker 启用 OPcache 需要 PHP 8.4.29、8.5.14、8.6.1 或更高版本。详情与变通方法请参阅[选择 PHP 版本](/zh/docs/intro/installation#choosing-a-php-version)。
 
 > [!NOTE]
-> **NTS PHP 回退（仅限 Linux 和 macOS）**
+> **必须使用 ZTS PHP**
 >
-> 发行版的 embed 软件包通常是非线程安全（NTS）的。NTS 构建只能运行一个包含单个 worker 的线程池；如果 `workers` 超过 `1` 会发出警告，并拒绝第二个 PHP 线程池。Windows 构建要求 ZTS，并在编译时拒绝 NTS 头文件。
-
-仅当单线程池单个 worker 满足需求时，才安装 Linux 发行版提供的 NTS embed 软件包：
-
-```bash
-sudo apt install php8.4-dev libphp8.4-embed   # Debian/Ubuntu (deb.sury.org / ppa:ondrej)
-sudo dnf install php-devel php-embedded       # Fedora
-sudo pacman -S php php-embed                  # Arch
-```
+> Rapira 在 Linux、macOS 和 Windows 上均要求线程安全（ZTS）PHP，并在编译时拒绝非线程安全（NTS）头文件。大多数 Linux 发行版提供的 embed 软件包为 NTS，因此请从源码编译 ZTS PHP。
 
 > [!WARNING]
 > **macOS 没有打包的 embed SAPI**

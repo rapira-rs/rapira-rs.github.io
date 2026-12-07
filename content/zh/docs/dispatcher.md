@@ -66,26 +66,30 @@ rapira serve rapira.toml
 | 方法 | 行为 |
 | --- | --- |
 | `receive(int $timeout = -1): Exchange` | 等待下一个请求。超时单位为微秒（`-1` 无限等待，`0` 立即返回）。超时抛出 `Rapira\Exception\TimeoutException`。 |
-| `tryReceive(): ?Exchange` | 不等待直接返回下一个请求或 `null`。 |
-| `getInfo(): HttpDispatcherInfo` | 返回 `pendingCount()`（此 worker 的排队请求数）和 `activeCount()`（`0` 或 `1`）。 |
+| `tryReceive(): ?Exchange` | 不等待直接返回下一个请求或 `null`（包括此 worker 已持有 `128` 个未终结 exchange 时的情况）。 |
+| `getInfo(): HttpDispatcherInfo` | 返回 `pendingCount()`（此 worker 的排队请求数）和 `activeCount()`（`0` 到 `128` 个未终结 exchange）。 |
 | `name(): string` | 返回 `"http"`。 |
 
-`receive()` 在等待期间以零 CPU 阻塞 PHP 线程，并跳过客户端已断开的排队请求。在 `receive()` 中等待或等待响应流空间时 PHP 的 `max_execution_time` 会暂停，并在每个请求开始时重置。`execution_clock` 和多 worker 计时器行为请参阅[线程池管理](/zh/docs/process-model#pool-management)。
+`receive()` 在等待期间以零 CPU 阻塞 PHP worker 线程，并跳过客户端已断开的排队请求。在空闲状态下于 `receive()` 中等待或等待响应流空间时，PHP 的 `max_execution_time` 会暂停，并在空闲 worker 接收请求时重置。当多个 exchange 并发运行且其中一个完成而其他仍处于打开状态时，Rapira 会根据当前有效的 PHP 限制延长 `max_execution_time`，而不会覆盖 `set_time_limit()`。`execution_clock` 和多 worker 计时器行为请参阅[线程池管理](/zh/docs/process-model#pool-management)。
 
-## 一次处理一个 exchange
+## 并发 exchange
 
-每个 worker 一次处理一个 exchange。再次调用 `receive()` 或 `tryReceive()` 前必须先终结当前 exchange，否则会抛出 `\Error`。Fiber 不改变该规则；如需更高并发请增大 `http.pool.workers`。
+每个 worker 线程最多可同时持有 `128` 个未终结的 exchange，以便基于 PHP Fiber 的事件循环能够多路复用 I/O 密集型请求。请在 Fiber 循环内使用 `tryReceive()` 拉取更多请求，而不会阻塞 worker 线程。
+
+达到 `128` 个 exchange 上限时，`tryReceive()` 返回 `null`，`receive(0)` 抛出 `Rapira\Exception\TimeoutException`，而带有其他超时的 `receive()` 会抛出 `\Error`。控制事件（重载、关闭以及 OPcache 定时重启）优先于容量检查，仍会立即送达。
+
+Rapira 会保留每个单元的请求体预算租约，直到 `$exchange->getRequest()` 将负载复制到 PHP 或 exchange 被丢弃为止，并在 PHP 读取后立即释放 Rust 端请求体和 multipart 缓冲区。
 
 以下调用会终结 exchange：
 
 - 带 `$eos = true`（默认）的 `writeBody()` 或 `sendFile()`。
 - `writeTrailers()`。
 
-如果 Rapira 检测到打开的 exchange 已取消，`receive()` 和 `tryReceive()` 会丢弃它而不抛出 `\Error`。释放打开的 exchange 的最后一个引用（例如使用 `unset($exchange)`）会结束响应；若 PHP 尚未发送响应头，Rapira 发送空响应体 `500`；若已发送响应头，Rapira 截断响应。
+释放打开的 exchange 的最后一个引用（例如使用 `unset($exchange)`）会结束响应；若 PHP 尚未发送响应头，Rapira 发送空响应体 `500`；若已发送响应头，Rapira 截断响应。如果发生错误或致命退出导致仍有已挂起的 Fiber，Rapira 会在非正常请求关闭期间回收泄漏的 Fiber C 栈。
 
-即使使用 `$eos = false` 写完了声明的 `Content-Length` 全部字节，也不会终结 exchange；请在下次接收前显式终结。完整响应送达后关闭连接不会取消 exchange，而提前断开连接可能会取消它。
+即使使用 `$eos = false` 写完了声明的 `Content-Length` 全部字节，也不会终结 exchange；请显式终结以释放槽位和预算租约。完整响应送达后关闭连接不会取消 exchange，而提前断开连接可能会取消它。
 
-`http.pool.request_terminate_timeout_secs` 从 `receive()` 或 `tryReceive()` 返回时开始计时，达到限制时看门狗会唤醒阻塞的响应写入。请参阅[线程池管理](/zh/docs/process-model#pool-management)。
+`http.pool.request_terminate_timeout_secs` 从 `receive()` 或 `tryReceive()` 返回时开始计时。当并发单元终结时，看门狗会刷新活动时间戳，并在达到上限时唤醒阻塞的响应写入。请参阅[线程池管理](/zh/docs/process-model#pool-management)。
 
 ## 循环如何结束
 
@@ -144,7 +148,7 @@ Rapira 在 PHP 收到请求前将原始请求体和 multipart 字段读入内存
 
 如需流式发送响应，请对每个分块以 `$eos = false` 调用 `writeBody()`，然后调用 `writeBody('')` 结束响应。
 
-如果慢速客户端占满响应通道，写入操作会阻塞 PHP 线程直到出现可用空间或通道关闭。这也会阻塞该 worker 中的 Fiber。
+如果慢速客户端占满响应通道，写入操作会阻塞 PHP worker 线程直到出现可用空间或通道关闭。这会阻塞该 worker 线程中的所有 Fiber。
 
 ## 上传
 
@@ -194,7 +198,7 @@ $exchange->sendFile(__DIR__ . '/files/report.pdf');
 | 异常 | 抛出方 | 原因 |
 | --- | --- | --- |
 | `Rapira\Exception\ClosedException` | `receive()`、`tryReceive()` | Rapira 关闭了 dispatcher；不会再有请求到达当前应用实例。 |
-| `Rapira\Exception\TimeoutException` | `receive()` | 在超时前没有请求到达。 |
+| `Rapira\Exception\TimeoutException` | `receive()` | 在超时前没有请求到达（或在已达 `128` 个 exchange 上限时调用了 `receive(0)`）。 |
 | `Rapira\Exception\NoDispatcherError` | `\Rapira\get_dispatcher()` | 线程池未运行在 Dispatcher 模式。 |
 | `Rapira\Exception\WorkDiscardedException` | 写入方法 | 在 PHP 终结 exchange 之前，Rapira 取消了该 exchange。 |
 | `Rapira\Exception\AlreadyFinalizedError` | `writeBody()`、`sendFile()`、`writeTrailers()`、`flush()` | 响应已经结束。 |
@@ -202,7 +206,7 @@ $exchange->sendFile(__DIR__ . '/files/report.pdf');
 | `Rapira\Http\Exception\HeadNotWrittenError` | `writeTrailers()` | 尚未写入响应头或响应体。 |
 | `Rapira\Http\Exception\ContentLengthExceededError` | `writeBody()`、`sendFile()` | 写入超过了声明的 `content-length`。 |
 | `Rapira\Http\Exception\FileNotSendableException` | `sendFile()` | 文件缺失、在根目录之外、不是普通文件或长度不足请求范围。 |
-| `\Error` | `receive()`、`tryReceive()` | 上一个 exchange 仍处于打开状态。 |
+| `\Error` | `receive()` | worker 已持有 `128` 个未终结的 exchange。 |
 | `\Error` | `rapira_finish_request()` | Dispatcher 模式下不可用；请直接终结 exchange。 |
 | `\ValueError` | 多个方法 | 参数无效：状态码不在 `100..599` 范围内、重复或无效的 `content-length`、无效的头或 trailer 字段（例如 trailer 中的 `content-type`），或无效的 `sendFile()` `$offset`/`$length`/`$path`。 |
 

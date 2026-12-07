@@ -5,6 +5,45 @@ description: "Release highlights, breaking changes, upgrade guides, and examples
 
 Open the [Download](/download/) page for Linux, macOS, and Windows binaries, packages, and SHA-256 checksums.
 
+## v0.11.0 {#v0-11-0}
+
+Rapira v0.11.0 adds native OpenTelemetry tracing with PHP span export and allows each HTTP or gRPC dispatcher worker thread to handle up to 128 concurrent units with PHP Fibers. It also removes non-thread-safe (NTS) PHP support, drops Oniguruma (`--disable-mbregex`), adopts C23, bounds Connect JSON decode memory, and accelerates static-file cache misses.
+
+### Breaking changes and how to upgrade {#v0-11-0-breaking-changes icon="warning" badge="breaking"}
+
+#### 1. ZTS PHP required (NTS removed) {icon="warning"}
+
+Rapira removes NTS PHP fallback paths and NTS build targets. Self-hosted builds must link thread-safe (ZTS) PHP with `--enable-zts --disable-zend-signals` and reject NTS headers at build time. See [Build from source](/docs/intro/build-from-source/) and [Installation](/docs/intro/installation/).
+
+#### 2. `mbregex` and Oniguruma removed {icon="warning"}
+
+Linux and macOS release archives, PHP build flags, and PHP 8.6 Docker images build `mbstring` with `--disable-mbregex` and drop Oniguruma. Replace `mb_ereg*()` and `mb_split()` calls with PCRE functions using the `/u` modifier after converting non-UTF-8 strings to UTF-8. See [Installation](/docs/intro/installation/).
+
+#### 3. C23 compiler and `libclang` 18 required for source builds {icon="warning"}
+
+C SAPI sources and Bindgen now pass `-std=gnu23`. Building from source on Linux requires GCC 14 or newer (or Clang 18 or newer) and `libclang` 18 or newer (`LIBCLANG_PATH` when the system `libclang-dev` package is older). See [Build from source](/docs/intro/build-from-source/).
+
+---
+
+### Native OpenTelemetry tracing and PHP span export {#v0-11-0-otel icon="layers" badge="major"}
+
+Rapira adds built-in OpenTelemetry trace export configured via `[otel]` or standard `OTEL_*` environment variables over OTLP (`http/protobuf`, `http/json`, or `grpc`, with TLS disabled on `unix:` socket endpoints). The server emits HTTP and gRPC host spans, extracts and replaces incoming W3C `traceparent` headers while preserving `tracestate` and `baggage`, and exposes `rapira_otel_spans_dropped_total` on `/metrics`.
+
+PHP applications can emit child spans through [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php) or the built-in `Rapira\OpenTelemetry\export_span()` runtime API. In Worker mode, call `\OpenTelemetry\API\Globals::tracerProvider()` before the `handle_request()` loop so SDK shutdown callbacks do not stop export after the first request. See [OpenTelemetry](/docs/opentelemetry/) and [Shutdown functions](/docs/worker/#shutdown-functions).
+
+### Concurrent dispatcher units with PHP Fibers {#v0-11-0-dispatcher icon="bolt" badge="major"}
+
+Each HTTP and gRPC dispatcher worker thread can hold up to 128 unsettled units concurrently so PHP Fiber event loops can multiplex I/O-bound work via `tryReceive()`. Rapira reserves per-unit body budget leases until PHP reads the payload, releases Rust body and multipart buffers right after memoization, extends `max_execution_time` and watchdog activity as concurrent units settle, and reclaims leaked Fiber C stacks during unclean request shutdown.
+
+See [Dispatcher mode](/docs/dispatcher/) and [gRPC](/docs/grpc/).
+
+### Connect JSON limits, static-file speed, and runtime fixes {#v0-11-0-fixes icon="package"}
+
+- **Connect JSON float round-tripping and decode bounds:** Preserves 17-digit doubles and `FLT_MAX` cleanly via `serde_json` `float_roundtrip`, and limits Connect JSON request decoding to 32 MiB per field and protobuf nesting depth 100 in one streaming pass.
+- **`ErrorDetail` reflection and streaming Fiber safety:** Blocks `ReflectionClass::newInstanceWithoutConstructor()` on `ErrorDetail` and prevents `ServerStreamingCall::respond()` from resuming a generator already running on another Fiber.
+- **Static-file miss-path throughput:** Probes metadata before path canonicalization, skips write locks on misses, rejects trailing slashes early, and caches the canonical root by `(dev, ino)` and TTL.
+- **VFS and runtime stability:** Resolves dangling symlinks before `open_basedir` checks in `/app` VFS openers, applies Unix socket permissions before `listen()`, yields queued units to idle workers during blocking busy receives, and stops timed-out response writes early.
+
 ## v0.10.0 {#v0-10-0}
 
 Rapira v0.10.0 moves to a single-process ZTS worker thread runtime and adds gRPC server streaming and remote descriptor URLs. It also adds `rapira pack` with an in-memory `/app` VFS, built-in HTTP compression middleware, PHP 8.6, static Linux binaries, and Distroless container images.

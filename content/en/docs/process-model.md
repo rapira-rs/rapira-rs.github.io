@@ -5,7 +5,7 @@ description: The Rapira single-process architecture, ZTS PHP worker threads, poo
 
 Rapira runs one server process for all enabled protocols. The process owns the listeners, the initialized PHP engine, the pidfile, and one thread-safe (ZTS) PHP worker pool per enabled protocol. Each pool has a bounded queue and a fixed worker thread count.
 
-HTTP and [gRPC](/docs/grpc) run separate listeners, entry scripts, queues, and pools (`[http.pool]` and `[grpc.pool]`). The gRPC pool uses Dispatcher mode and handles one active call per worker.
+HTTP and [gRPC](/docs/grpc) run separate listeners, entry scripts, queues, and pools (`[http.pool]` and `[grpc.pool]`). The gRPC pool uses Dispatcher mode and handles up to 128 concurrent calls per worker thread.
 
 When `[observability]` is configured, Rapira starts a dedicated non-PHP thread (`rapira-obs`) inside the same process. Reloads do not affect it. See [Metrics and health checks](/docs/observability).
 
@@ -26,9 +26,6 @@ The HTTP plugin runs dedicated single-threaded I/O shards (one per CPU, clamped 
 
 Each PHP worker thread has its own working directory and thread-local `putenv()` layer. All threads share the process ID, `umask()`, and `setlocale()`. On shutdown, the main thread runs PHP module shutdown (`MSHUTDOWN`) after all worker threads join.
 
-> [!NOTE]
-> Custom source builds linked against non-thread-safe (NTS) PHP on Linux or macOS run at most one pool with one worker. They warn if `workers` exceeds `1` and reject a second pool.
-
 ## Pool management {#pool-management}
 
 - **Boot failures:** In Worker and Dispatcher modes, exiting before accepting a unit counts as a failed boot. Retry delay starts at `500` ms, doubles on each consecutive failure, and caps at `5` seconds. Incoming units during backoff do not trigger an early boot. While no worker in the pool is ready, queued units receive HTTP `503` or gRPC `UNAVAILABLE`. Any successful boot resets the count and delay.
@@ -40,7 +37,7 @@ Each PHP worker thread has its own working directory and thread-local `putenv()`
 
 ## Pool size
 
-Both `http.pool.workers` and `grpc.pool.workers` default to one worker thread per available CPU (honoring container CPU limits). Because PHP is synchronous, each worker handles one unit at a time. I/O-bound workloads often benefit from more workers than CPU cores, while CPU-bound workloads usually do not.
+Both `http.pool.workers` and `grpc.pool.workers` default to one worker thread per available CPU (honoring container CPU limits). In Classic and Worker modes, each worker handles one request at a time. In Dispatcher mode, each worker thread can hold up to 128 concurrent units across PHP Fibers. I/O-bound workloads often benefit from more workers than CPU cores, while CPU-bound workloads usually do not.
 
 Worker counts stay fixed while the server runs. Scale capacity horizontally by running more Rapira instances. See [Configuration](/docs/configuration#http-pool).
 

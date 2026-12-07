@@ -29,7 +29,7 @@ En modo Dispatcher, el script de entrada recibe cada unidad de trabajo mediante 
 
 Rapira no rellena las superglobales en este modo. El código que lee superglobales requiere el modo Worker o un adaptador. La salida de PHP mediante `echo` va al target de registro `php` con nivel `info` en lugar del cliente.
 
-Finaliza la unidad de trabajo actual antes de volver a llamar a `receive()`. Aumenta `http.pool.workers` o `grpc.pool.workers` para atender más unidades concurrentes. Consulta [Modo Dispatcher](/es/docs/dispatcher) y [gRPC](/es/docs/grpc).
+Un hilo worker en modo Dispatcher puede mantener hasta 128 unidades de trabajo concurrentes con PHP Fibers cuando recoges trabajo con `tryReceive()`. Llamar a `receive()` bloquea el hilo worker mientras espera y lanza `\Error` cuando ya hay 128 unidades abiertas. Aumenta `http.pool.workers` o `grpc.pool.workers` para añadir hilos worker en paralelo. Consulta [Modo Dispatcher](/es/docs/dispatcher) y [gRPC](/es/docs/grpc).
 
 ## `$_SERVER` antes de la primera petición {#server-before-the-first-request}
 

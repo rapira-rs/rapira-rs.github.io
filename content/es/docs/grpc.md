@@ -5,7 +5,7 @@ description: "Atiende llamadas unarias y server-streaming gRPC, gRPC-Web y Conne
 
 Rapira atiende llamadas RPC unarias y server-streaming desde PHP. Una escucha acepta llamadas gRPC, gRPC-Web y Connect sobre HTTP/1.1 o HTTP/2 sin cifrar en sockets TCP o Unix. Una llamada unaria transporta un mensaje de petición y un mensaje de respuesta; una llamada server-streaming transporta un mensaje de petición y cero o más mensajes de respuesta.
 
-El pool gRPC usa el modo Dispatcher y pasa bytes protobuf binarios a PHP. Cada hilo worker atiende una llamada a la vez. Rapira no admite métodos client-streaming ni streaming bidireccional, y no termina TLS.
+El pool gRPC usa el modo Dispatcher y pasa bytes protobuf binarios a PHP. Cada hilo worker puede mantener hasta 128 llamadas concurrentes con PHP Fibers. Rapira no admite métodos client-streaming ni streaming bidireccional, y no termina TLS.
 
 ## Ejecutar un servicio de eco
 
@@ -284,7 +284,7 @@ Reglas de server-streaming:
 - El primer `yield` confirma las cabeceras de respuesta y bloquea los trailers para un stream `OK` correcto. Llamar a `addHeader()` o `addBinaryHeader()` después del primer `yield` lanza `Rapira\Grpc\Exception\HeadersAlreadyCommittedError`, y un stream `OK` ignora los trailers añadidos después del primer `yield`.
 - Llamar a `fail()` envía todos los trailers, incluidos los añadidos después del primer `yield`. Un generador que termina sin hacer `yield` envía sus cabeceras y todos los trailers.
 - La cancelación del cliente, desconexión o vencimiento del plazo lanza `WorkDiscardedException` en `yield`.
-- Si el generador lanza otro throwable, escapa de `respond()` y deja la llamada sin finalizar para que puedas llamar a `fail()`. Llamar a `respond()` recursivamente dentro de un generador lanza `Rapira\Exception\AlreadyFinalizedError`.
+- Si el generador lanza otro throwable, escapa de `respond()` y deja la llamada sin finalizar para que puedas llamar a `fail()`. Llamar a `respond()` recursivamente dentro de un generador lanza `Rapira\Exception\AlreadyFinalizedError`, y pasar un generador que ya se ejecuta en otro Fiber lanza `\Error`.
 
 ## Contrato del dispatcher
 
@@ -293,9 +293,9 @@ Reglas de server-streaming:
 | API | Comportamiento |
 | --- | --- |
 | `name()` | Devuelve `"grpc"`. |
-| `getInfo(): GrpcDispatcherInfo` | Devuelve `pendingCount()` (llamadas en espera) y `activeCount()` (`0` o `1`). |
+| `getInfo(): GrpcDispatcherInfo` | Devuelve `pendingCount()` (llamadas en espera) y `activeCount()` (`0` a `128` llamadas sin finalizar). |
 | `receive(int $timeout = -1)` | Devuelve el siguiente `UnaryCall` o `ServerStreamingCall`. El timeout está en microsegundos (`-1` espera indefinidamente); lanza `Rapira\Exception\TimeoutException` al límite. |
-| `tryReceive()` | Devuelve un `UnaryCall`, `ServerStreamingCall` o `null` sin esperar. |
+| `tryReceive()` | Devuelve un `UnaryCall`, `ServerStreamingCall` o `null` sin esperar (incluido al límite de `128` llamadas). |
 | `getServices()` | Lista los objetos `ServiceInfo` atendidos con entradas `MethodInfo` (`inputType`, `outputType` y `MethodKind`: `Unary`, `ServerStreaming`, `ClientStreaming`, `BidiStreaming`). Disponible antes de la primera llamada. |
 | `$call->getContext()` | Devuelve `Rapira\Grpc\Call\Context` (`method`, `metadata`, `remote`, `protocol`, `receivedAt`, `deadline`, `tls`). |
 | `$call->getMessage()` | Devuelve la cadena de petición protobuf binaria. |
@@ -304,7 +304,7 @@ Reglas de server-streaming:
 | `$call->isCancelled()` | Informa de cancelación del cliente, conexión cerrada o plazo vencido. |
 | `$call->isFinalized()` | Informa si la llamada ha terminado. |
 
-Finaliza la llamada actual antes de llamar de nuevo a `receive()` o `tryReceive()`, o la llamada lanzará `\Error` (las llamadas canceladas se descartan automáticamente). Una segunda finalización lanza `Rapira\Exception\AlreadyFinalizedError`. Responder tras una cancelación lanza `WorkDiscardedException`.
+Cada hilo worker puede mantener hasta `128` llamadas sin finalizar de forma concurrente para manejadores con Fibers. A capacidad `128`, `tryReceive()` devuelve `null`, `receive(0)` lanza `Rapira\Exception\TimeoutException` y `receive()` bloqueante lanza `\Error`. Una segunda finalización lanza `Rapira\Exception\AlreadyFinalizedError`. Responder tras una cancelación lanza `WorkDiscardedException`.
 
 Si PHP suelta una llamada sin finalizarla o lanza un throwable no capturado, el cliente recibe `INTERNAL` (`internal error`) sin el mensaje de PHP.
 

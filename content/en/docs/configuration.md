@@ -178,7 +178,7 @@ Configures the HTTP PHP worker thread pool. See [Process model](/docs/process-mo
 | --- | --- | --- | --- |
 | `entrypoint` | string | required | PHP entry script path (readable regular file). Relative paths use the configuration file directory as their base. |
 | `mode` | `"classic"` \| `"worker"` \| `"dispatcher"` | `"dispatcher"` | Execution mode (`classic`, `worker`, or `dispatcher`). See [Execution modes](/docs/execution-modes). |
-| `workers` | integer | available CPUs, or `1` | Worker thread count (minimum `1`). Custom NTS source builds clamp this to `1` with a warning. Using more than one worker across all pools with OPcache enabled requires PHP 8.4.29+, 8.5.14+, or 8.6.1+; on older patch releases, set total workers to `1` or set `opcache.enable = 0` in `php.ini`. |
+| `workers` | integer | available CPUs, or `1` | Worker thread count (minimum `1`). Using more than one worker across all pools with OPcache enabled requires PHP 8.4.29+, 8.5.14+, or 8.6.1+; on older patch releases, set total workers to `1` or set `opcache.enable = 0` in `php.ini`. |
 | `max_requests` | integer | `0` | App recycle threshold in Worker and Dispatcher modes. Rapira adds a random offset up to half the limit to avoid simultaneous recycles. Classic ignores it; `0` disables it. |
 | `max_boot_failures` | integer | `5` | Consecutive failed boots before exit `70` (when the pool has served no unit). A successful boot resets the count. Classic ignores it; `0` disables the limit. |
 | `request_terminate_timeout_secs` | integer | `0` | Wall-clock watchdog limit (`0` through `86400`) per unit. Interrupts PHP and wakes blocked writes at the limit; exits `124` if every worker stays blocked 5 seconds later. `0` disables. |

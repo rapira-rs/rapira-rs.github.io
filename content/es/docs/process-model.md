@@ -5,7 +5,7 @@ description: La arquitectura de proceso único de Rapira, los hilos worker de PH
 
 Rapira ejecuta un único proceso del servidor para todos los protocolos activados. El proceso es dueño de las escuchas, el motor PHP inicializado, el pidfile y un pool de hilos worker de PHP thread-safe (ZTS) por protocolo activado. Cada pool tiene una cola acotada y un número fijo de hilos worker.
 
-HTTP y [gRPC](/es/docs/grpc) ejecutan escuchas, scripts de entrada, colas y pools separados (`[http.pool]` y `[grpc.pool]`). El pool gRPC usa modo Dispatcher y atiende una llamada activa por worker.
+HTTP y [gRPC](/es/docs/grpc) ejecutan escuchas, scripts de entrada, colas y pools separados (`[http.pool]` y `[grpc.pool]`). El pool gRPC usa modo Dispatcher y atiende hasta 128 llamadas concurrentes por hilo worker.
 
 Cuando `[observability]` está configurado, Rapira inicia un hilo dedicado sin PHP (`rapira-obs`) dentro del mismo proceso. Las recargas no le afectan. Consulta [Métricas y comprobaciones de estado](/es/docs/observability).
 
@@ -26,9 +26,6 @@ El plugin HTTP ejecuta shards de E/S dedicados de un solo hilo (uno por CPU, lim
 
 Cada hilo worker de PHP tiene su propio directorio de trabajo y capa `putenv()` local al hilo. Todos los hilos comparten el ID de proceso, `umask()` y `setlocale()`. Al apagar, el hilo principal ejecuta el cierre de módulos PHP (`MSHUTDOWN`) después de que terminen todos los hilos worker.
 
-> [!NOTE]
-> Las compilaciones personalizadas desde código fuente enlazadas contra PHP non-thread-safe (NTS) en Linux o macOS ejecutan como máximo un pool con un worker. Emiten una advertencia si `workers` supera `1` y rechazan un segundo pool.
-
 ## Gestión del pool {#pool-management}
 
 - **Fallos de arranque:** En los modos Worker y Dispatcher, salir antes de aceptar una unidad cuenta como un arranque fallido. El retardo de reintento empieza en `500` ms, se duplica en cada fallo consecutivo y tiene un tope de `5` segundos. Las unidades entrantes durante la espera no disparan un arranque temprano. Mientras ningún worker del pool esté listo, las unidades en cola reciben HTTP `503` o gRPC `UNAVAILABLE`. Cualquier arranque correcto reinicia el contador y el retardo.
@@ -40,7 +37,7 @@ Cada hilo worker de PHP tiene su propio directorio de trabajo y capa `putenv()` 
 
 ## Tamaño del pool
 
-Tanto `http.pool.workers` como `grpc.pool.workers` usan por defecto un hilo worker por CPU disponible (respetando los límites de CPU de contenedores). Como PHP es síncrono, cada worker procesa una unidad a la vez. Cargas limitadas por E/S suelen beneficiarse de más workers que núcleos de CPU, mientras que cargas limitadas por CPU normalmente no.
+Tanto `http.pool.workers` como `grpc.pool.workers` usan por defecto un hilo worker por CPU disponible (respetando los límites de CPU de contenedores). En los modos Classic y Worker, cada worker procesa una petición a la vez. En modo Dispatcher, cada hilo worker puede mantener hasta 128 unidades concurrentes mediante PHP Fibers. Cargas limitadas por E/S suelen beneficiarse de más workers que núcleos de CPU, mientras que cargas limitadas por CPU normalmente no.
 
 El número de workers se mantiene fijo mientras el servidor está en marcha. Escala la capacidad horizontalmente ejecutando más instancias de Rapira. Consulta [Configuración](/es/docs/configuration#http-pool).
 

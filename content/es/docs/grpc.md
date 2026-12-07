@@ -514,7 +514,7 @@ curl -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:50051/grpc.hea
 - Los mensajes admiten compresión gzip; otras codificaciones devuelven `UNIMPLEMENTED`.
 - Las peticiones a servicios PHP tienen límites fijos de 4 MiB para el cuerpo y 4 MiB para el mensaje descomprimido (`RESOURCE_EXHAUSTED` por encima del límite).
 - Una respuesta PHP que falla al codificarse como Connect JSON devuelve `INTERNAL` y registra una advertencia (el protobuf binario omite la conversión JSON).
-- La decodificación JSON de Connect limita la memoria de los elementos decodificados a 32 MiB y la profundidad de anidamiento de protobuf a 100. Las peticiones que superan cualquiera de estos límites devuelven `INVALID_ARGUMENT` antes de ejecutar PHP. Para clientes no confiables, coloca un proxy delante de Rapira para limitar el tamaño de la petición descomprimida.
+- La decodificación JSON de peticiones Connect limita la memoria de los elementos decodificados a 32 MiB por campo y la profundidad de anidamiento de protobuf a 100. Las peticiones que superan cualquiera de estos límites devuelven `INVALID_ARGUMENT` antes de ejecutar PHP. Para clientes no confiables, coloca un proxy delante de Rapira para limitar el tamaño de la petición descomprimida.
 - `$call->getContext()->tls` es siempre `null`. Termina TLS en un proxy (usando HTTP/2 hacia Rapira para gRPC nativo).
 - Keepalive de HTTP/2 envía un PING tras `grpc.keepalive_interval_secs` de inactividad (por defecto `10` s) y cierra la conexión tras `grpc.keepalive_timeout_secs` (por defecto `10` s) sin respuesta. Estas claves no se aplican a clientes HTTP/1.1.
 
@@ -547,7 +547,7 @@ El límite de cuerpo de petición de 4 MiB incluye el prefijo de trama de mensaj
 <summary>¿Qué límites se aplican a <code>google.protobuf.Any</code> en respuestas JSON?</summary>
 <div class="faq-answer">
 
-La codificación JSON de Connect decodifica cada carga útil `google.protobuf.Any` con un presupuesto de 32 MiB. Superar ese presupuesto devuelve `INTERNAL` y registra una advertencia. Los clientes protobuf binarios omiten esta conversión.
+La codificación JSON de respuestas Connect decodifica cada carga útil `google.protobuf.Any` con un presupuesto separado de 32 MiB. Superar ese presupuesto devuelve `INTERNAL` y registra una advertencia. Los clientes protobuf binarios omiten esta conversión.
 
 </div>
 </details>

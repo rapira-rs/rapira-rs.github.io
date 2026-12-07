@@ -258,7 +258,7 @@ Configures OTLP trace export for host HTTP and gRPC server spans and PHP `Rapira
 | --- | --- | --- | --- |
 | `endpoint` | string | unset | OTLP `http://` or `https://` URL with host. Appends `/v1/traces` on empty or `/` paths for HTTP protocols, and removes a trailing `/` for `grpc`. Overrides `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and `OTEL_EXPORTER_OTLP_ENDPOINT`. |
 | `protocol` | `"http/protobuf"` \| `"http/json"` \| `"grpc"` | `"http/protobuf"` | OTLP transport protocol. Overrides `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` and `OTEL_EXPORTER_OTLP_PROTOCOL`. |
-| `service_name` | string | unset | Non-empty `service.name` resource attribute. Overrides `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES`. Defaults to `unknown_service:rapira` when all three are unset. |
+| `service_name` | string | unset | Non-empty `service.name` resource attribute. Overrides `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES`. Defaults to `unknown_service:<executable>` (typically `unknown_service:rapira`) when all three are unset. |
 | `[otel.headers]` | table of string to string | empty | HTTP or gRPC metadata headers sent with OTLP exports. Merges with `OTEL_EXPORTER_OTLP_TRACES_HEADERS` (or `OTEL_EXPORTER_OTLP_HEADERS` when unset); environment headers override matching keys. |
 
 Rapira activates OpenTelemetry when `[otel]` is present, `OTEL_TRACES_EXPORTER=otlp`, or an OTLP endpoint variable is non-empty, unless `OTEL_SDK_DISABLED=true` or `OTEL_TRACES_EXPORTER=none`. Configure sampling, batching, compression, export timeouts, span limits, and resource attributes through standard `OTEL_*` environment variables. See [Configuration and `OTEL_*` environment variables](/docs/opentelemetry/#configuration).

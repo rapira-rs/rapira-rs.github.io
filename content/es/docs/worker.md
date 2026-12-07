@@ -83,7 +83,7 @@ Abre `php://input` dentro del handler para cada petición. Reutilizar un manejad
 > [!WARNING]
 > Las propiedades estáticas, los singletons, los registros y los cambios de `ini_set()` persisten entre peticiones. Usa el [modo Classic](/es/docs/classic) hasta que tu aplicación reinicie el estado global limpiamente.
 
-## Funciones de shutdown
+## Funciones de shutdown {#shutdown-functions}
 
 Un ciclo del worker abarca desde el inicio hasta la salida del script de entrada. PHP ejecuta una vez al final del ciclo las funciones de shutdown registradas antes del bucle. PHP ejecuta las funciones de shutdown registradas dentro del handler al final de esa petición en el directorio actual de la aplicación.
 

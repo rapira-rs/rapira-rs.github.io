@@ -258,7 +258,7 @@ HTTP 和 gRPC 可以在同一台服务器中各自使用独立线程池和入口
 | --- | --- | --- | --- |
 | `endpoint` | 字符串 | 未设置 | 带主机名的 OTLP `http://` 或 `https://` URL。对于 HTTP 协议，当路径为空或 `/` 时追加 `/v1/traces`；对于 `grpc`，会移除末尾的 `/`。覆盖 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 和 `OTEL_EXPORTER_OTLP_ENDPOINT`。 |
 | `protocol` | `"http/protobuf"` \| `"http/json"` \| `"grpc"` | `"http/protobuf"` | OTLP 传输协议。覆盖 `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` 和 `OTEL_EXPORTER_OTLP_PROTOCOL`。 |
-| `service_name` | 字符串 | 未设置 | 非空的 `service.name` 资源属性。覆盖 `OTEL_SERVICE_NAME` 和 `OTEL_RESOURCE_ATTRIBUTES`。三者均未设置时默认为 `unknown_service:rapira`。 |
+| `service_name` | 字符串 | 未设置 | 非空的 `service.name` 资源属性。覆盖 `OTEL_SERVICE_NAME` 和 `OTEL_RESOURCE_ATTRIBUTES`。三者均未设置时默认为 `unknown_service:<executable>`（通常为 `unknown_service:rapira`）。 |
 | `[otel.headers]` | 字符串到字符串的表 | 空 | 随 OTLP 导出请求发送的 HTTP 或 gRPC 元数据头。与 `OTEL_EXPORTER_OTLP_TRACES_HEADERS`（若未设置，则为 `OTEL_EXPORTER_OTLP_HEADERS`）合并；环境变量中的请求头会覆盖同名键。 |
 
 当存在 `[otel]`、`OTEL_TRACES_EXPORTER=otlp` 或 OTLP 端点变量非空时，Rapira 会启用 OpenTelemetry，除非设置了 `OTEL_SDK_DISABLED=true` 或 `OTEL_TRACES_EXPORTER=none`。通过标准 `OTEL_*` 环境变量配置采样、批处理、压缩、导出超时、span 限制和资源属性。请参阅[配置与 `OTEL_*` 环境变量](/zh/docs/opentelemetry/#configuration)。

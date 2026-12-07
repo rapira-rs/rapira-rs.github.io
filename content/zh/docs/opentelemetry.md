@@ -7,6 +7,9 @@ Rapira 内置基于官方 OpenTelemetry Rust SDK（`0.33.1`）构建的原生 Op
 
 OpenTelemetry 默认处于禁用状态，具有零运行时开销。使用单个共享宿主导出器可避免每个 worker 加载 PHP APM 扩展带来的内存开销，并消除 PHP worker 中的阻塞套接字 I/O。
 
+> [!NOTE]
+> 原生 OpenTelemetry 追踪在 Rapira `v0.11.0` 及更高版本中可用。
+
 ## 启用 OpenTelemetry {#enabling}
 
 在 `rapira.toml` 中与 `[http]` 或 `[grpc]` 并列添加 `[otel]`：
@@ -48,7 +51,7 @@ Rapira 在启动时按以下规则启用或禁用 OpenTelemetry：
 
 当未设置 `otel.endpoint` 时，`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 原样使用其完整 URL，而 `OTEL_EXPORTER_OTLP_ENDPOINT` 在使用 HTTP 协议时会追加 `/v1/traces`。当未配置任何端点时，SDK 对 HTTP 默认使用 `http://localhost:4318/v1/traces`，对 gRPC 默认使用 `http://localhost:4317`。
 
-HTTP 导出器使用系统证书存储对 `https://` 端点启用 TLS，并对 `http://` 端点使用明文 TCP。对于 `grpc`，Rapira 始终使用系统证书存储对 `https://` 端点启用 TLS。对于无协议方案的环境变量端点，除非设置了 `OTEL_EXPORTER_OTLP_TRACES_INSECURE=true` 或 `OTEL_EXPORTER_OTLP_INSECURE=true`，否则 Rapira 会启用 TLS。明文 `http://` gRPC 端点、`unix:` 或 `unix://` 环境变量端点以及默认的 `http://localhost:4317` 不使用 TLS。Rapira 不读取 `OTEL_EXPORTER_OTLP_CERTIFICATE`、`OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` 或 `OTEL_EXPORTER_OTLP_CLIENT_KEY`；请将私有根 CA 添加到操作系统信任存储中。
+HTTP 导出器使用系统证书存储对 `https://` 端点启用 TLS，并对 `http://` 端点使用明文 TCP。对于 `grpc`，Rapira 始终使用系统证书存储对 `https://` 端点启用 TLS。对于无协议方案的环境变量端点，除非生效的 `INSECURE` 变量为 `"true"`，否则 Rapira 会启用 TLS：只要设置了 `OTEL_EXPORTER_OTLP_TRACES_INSECURE`（即使为空或 `"false"`），它就会覆盖 `OTEL_EXPORTER_OTLP_INSECURE`。明文 `http://` gRPC 端点、`unix:` 或 `unix://` 环境变量端点以及默认的 `http://localhost:4317` 不使用 TLS。Rapira 不读取 `OTEL_EXPORTER_OTLP_CERTIFICATE`、`OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` 或 `OTEL_EXPORTER_OTLP_CLIENT_KEY`；请将私有根 CA 添加到操作系统信任存储中。
 
 特定于信号的 `OTEL_EXPORTER_OTLP_TRACES_*` 变量会覆盖通用的 `OTEL_EXPORTER_OTLP_*` 变量：
 
@@ -59,7 +62,7 @@ HTTP 导出器使用系统证书存储对 `https://` 端点启用 TLS，并对 `
 | `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | `http://localhost:4318/v1/traces`（`http/*`），`http://localhost:4317`（`grpc`） | 未设置 `otel.endpoint` 时的基础或信号专用收集器 URL。 |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` / `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` | `"http/protobuf"` | 未设置 `otel.protocol` 时的传输协议（`"http/protobuf"`、`"http/json"` 或 `"grpc"`）。 |
 | `OTEL_EXPORTER_OTLP_HEADERS` / `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | 空 | 以逗号分隔的 `key=value` 元数据头（值经 URL 编码）；同名键会覆盖 `[otel.headers]`。 |
-| `OTEL_EXPORTER_OTLP_INSECURE` / `OTEL_EXPORTER_OTLP_TRACES_INSECURE` | `false` | 设为 `"true"` 以禁用无协议方案 `grpc` 环境变量端点的 TLS。 |
+| `OTEL_EXPORTER_OTLP_INSECURE` / `OTEL_EXPORTER_OTLP_TRACES_INSECURE` | `false` | 设为 `"true"` 以禁用无协议方案 `grpc` 环境变量端点的 TLS（只要设置了 `OTEL_EXPORTER_OTLP_TRACES_INSECURE`，就会覆盖 `OTEL_EXPORTER_OTLP_INSECURE`）。 |
 | `OTEL_EXPORTER_OTLP_COMPRESSION` / `OTEL_EXPORTER_OTLP_TRACES_COMPRESSION` | 未设置 | 负载压缩方式（`"gzip"`、`"zstd"` 或 `"none"`）。 |
 | `OTEL_EXPORTER_OTLP_TIMEOUT` / `OTEL_EXPORTER_OTLP_TRACES_TIMEOUT` | `10000` | OTLP 导出 HTTP 或 gRPC 请求超时时间（毫秒）。 |
 | `OTEL_SERVICE_NAME` | 未设置 | 未设置 `otel.service_name` 时设置 `service.name`。 |
@@ -111,7 +114,7 @@ rapira serve rapira.toml
 | `always_off` | 忽略父标志 | 记录 `0%` | 跳过 span 属性记录和 OTLP 导出，但仍会生成 ID 并在传出的 `traceparent` 中写入 `-00`。 |
 | `traceidratio` | 忽略父标志 | 按 `OTEL_TRACES_SAMPLER_ARG` 比例采样 | 按 trace ID 以固定比例采样所有请求，忽略传入的父标志。 |
 
-`always_on` 会产生最高的 CPU 和 OTLP 导出负载，因为 Rapira 会记录并导出每一个 span。`always_off` 不记录任何 span，因此在生产中使用比例采样（例如 `parentbased_traceidratio` 配合 `OTEL_TRACES_SAMPLER_ARG=0.1`）会将开销保持在这两者之间。如果未设置或设置了无效的 `OTEL_TRACES_SAMPLER_ARG`，比例采样器会回退到 `1.0`（`100%`）。
+`always_on` 会产生最高的 CPU 和 OTLP 导出负载，因为 Rapira 会记录并导出每一个 span。`always_off` 不记录宿主 span（`RapiraSpanExporter` 配合 `ParentBased` 会丢弃未采样的父级，而直接调用 `Rapira\OpenTelemetry\export_span()` 会绕过宿主采样），因此在生产中使用比例采样（例如 `parentbased_traceidratio` 配合 `OTEL_TRACES_SAMPLER_ARG=0.1`）会将开销保持在这两者之间。如果未设置或设置了无效的 `OTEL_TRACES_SAMPLER_ARG`，比例采样器会回退到 `1.0`（`100%`）。
 
 ## 可观测性提供商 {#providers}
 
@@ -313,11 +316,27 @@ composer require rapira/opentelemetry
 OTEL_PHP_AUTOLOAD_ENABLED = "true"
 OTEL_TRACES_EXPORTER = "rapira"
 OTEL_PHP_TRACES_PROCESSOR = "simple"
+OTEL_PROPAGATORS = "tracecontext,baggage"
+OTEL_TRACES_SAMPLER = "parentbased_always_on"
 OTEL_METRICS_EXPORTER = "none"
 OTEL_LOGS_EXPORTER = "none"
 ```
 
+worker 会继承宿主的 `OTEL_*` 环境变量。请固定 `OTEL_TRACES_EXPORTER = "rapira"`，防止 SDK 绕过宿主直接向 OTLP 发送 span。请固定 `OTEL_PROPAGATORS = "tracecontext,baggage"`，使 PHP 读取宿主的 `traceparent` 而不是 `none`、`b3` 或 `jaeger`。请固定 `OTEL_TRACES_SAMPLER = "parentbased_always_on"`，避免宿主的 `traceidratio` 采样器对 PHP 链路进行二次采样。`OTEL_SERVICE_NAME` 和 `OTEL_RESOURCE_ATTRIBUTES` 在 PHP 侧无效，因为 `Resource` 由宿主控制。`OTEL_SDK_DISABLED=true` 同样会关闭 PHP 追踪，而 span 与属性限制（`OTEL_SPAN_*`、`OTEL_ATTRIBUTE_*`）可安全继承。
+
 Worker 进程池中的 `[*.pool.env]` 变量仅作用于 PHP worker，不会覆盖 Rust 宿主进程上的 `OTEL_TRACES_EXPORTER`。SDK 自动加载仅负责初始化 OpenTelemetry SDK。若需自动采集框架或数据库 span，请安装 `opentelemetry` ZTS 扩展（请参阅 [PHP 扩展](/zh/docs/php-extensions/)）以及对应的 `open-telemetry/opentelemetry-auto-*` 扩展包。
+
+> [!WARNING]
+> **Worker 模式：在请求循环之前创建 SDK provider**
+>
+> SDK 在首次使用时创建 provider，并注册一个用于停止它们的 shutdown 函数。在 Worker 模式下，Rapira 会在请求结束时执行处理函数内注册的 [shutdown 函数](/zh/docs/worker/#shutdown-functions)。如果首次使用 SDK 发生在处理函数中，PHP 会在第一个请求之后停止导出 span。请在循环之前调用 `Globals::tracerProvider()`：
+>
+> ```php
+> \OpenTelemetry\API\Globals::tracerProvider();
+>
+> while (\Rapira\handle_request($handler)) {
+> }
+> ```
 
 手动埋点应用代码时，请将 `SimpleSpanProcessor` 与 `RapiraSpanExporter` 和 `ParentBased` 配合使用。通过 `HeadersGetter::instance()` 提取传入上下文，它支持 `$_SERVER`（Classic 和 Worker 模式）、`$exchange->getRequest()->headers`（HTTP Dispatcher）、PSR-7 请求头数组以及 `$call->getContext()->metadata`（gRPC）：
 

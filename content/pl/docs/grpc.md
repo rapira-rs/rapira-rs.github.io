@@ -514,7 +514,7 @@ curl -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:50051/grpc.hea
 - Komunikaty obsługują kompresję gzip; inne kodowania zwracają `UNIMPLEMENTED`.
 - Żądania usług PHP mają stałe limity 4 MiB treści oraz 4 MiB zdekompresowanego komunikatu (`RESOURCE_EXHAUSTED` powyżej limitu).
 - Odpowiedź PHP, której nie udaje się zakodować jako Connect JSON, zwraca `INTERNAL` i loguje ostrzeżenie (binarny protobuf pomija konwersję JSON).
-- Dekodowanie Connect JSON ogranicza pamięć zdekodowanych elementów do 32 MiB oraz głębokość zagnieżdżenia protobuf do 100. Żądania przekraczające którykolwiek z tych limitów zwracają `INVALID_ARGUMENT` przed uruchomieniem PHP. Dla niezaufanych klientów umieść przed Rapirą proxy ograniczające rozmiar zdekompresowanego żądania.
+- Dekodowanie żądań Connect JSON ogranicza pamięć zdekodowanych elementów do 32 MiB na pole oraz głębokość zagnieżdżenia protobuf do 100. Żądania przekraczające którykolwiek z tych limitów zwracają `INVALID_ARGUMENT` przed uruchomieniem PHP. Dla niezaufanych klientów umieść przed Rapirą proxy ograniczające rozmiar zdekompresowanego żądania.
 - `$call->getContext()->tls` wynosi zawsze `null`. Zakończ TLS na proxy (używając HTTP/2 jako upstream do Rapiry dla natywnego gRPC).
 - Keepalive HTTP/2 wysyła PING po czasie bezczynności `grpc.keepalive_interval_secs` (domyślnie `10` s) i zamyka połączenie po `grpc.keepalive_timeout_secs` (domyślnie `10` s) bez odpowiedzi. Te klucze nie dotyczą klientów HTTP/1.1.
 
@@ -547,7 +547,7 @@ Limit 4 MiB treści żądania obejmuje pięciobajtowy prefiks ramki komunikatu. 
 <summary>Jakie limity dotyczą <code>google.protobuf.Any</code> w odpowiedziach JSON?</summary>
 <div class="faq-answer">
 
-Kodowanie Connect JSON dekoduje każdy ładunek `google.protobuf.Any` z budżetem 32 MiB. Przekroczenie tego budżetu zwraca `INTERNAL` i loguje ostrzeżenie. Klienci binarnego protobuf pomijają tę konwersję.
+Kodowanie odpowiedzi Connect JSON dekoduje każdy ładunek `google.protobuf.Any` z osobnym budżetem 32 MiB. Przekroczenie tego budżetu zwraca `INTERNAL` i loguje ostrzeżenie. Klienci binarnego protobuf pomijają tę konwersję.
 
 </div>
 </details>

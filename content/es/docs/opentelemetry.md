@@ -7,6 +7,9 @@ Rapira incluye trazado distribuido nativo de OpenTelemetry basado en el SDK ofic
 
 OpenTelemetry está desactivado por defecto sin sobrecarga en tiempo de ejecución. Usar un único exportador compartido en el host evita el consumo de memoria por worker de las extensiones PHP de APM y elimina la E/S de sockets bloqueante de los workers de PHP.
 
+> [!NOTE]
+> El trazado nativo con OpenTelemetry está disponible en Rapira `v0.11.0` y versiones posteriores.
+
 ## Activar OpenTelemetry {#enabling}
 
 Añade `[otel]` junto a `[http]` o `[grpc]` en `rapira.toml`:
@@ -48,7 +51,7 @@ Los valores en `rapira.toml` interactúan con las variables de entorno de esta m
 
 Cuando `otel.endpoint` está sin definir, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` usa su URL completa sin cambios, y `OTEL_EXPORTER_OTLP_ENDPOINT` añade `/v1/traces` para protocolos HTTP. Cuando no hay ningún endpoint configurado, el SDK usa por defecto `http://localhost:4318/v1/traces` para HTTP y `http://localhost:4317` para gRPC.
 
-Los exportadores HTTP usan TLS para endpoints `https://` y TCP plano para endpoints `http://` usando el almacén de certificados del sistema. Para `grpc`, Rapira siempre activa TLS con el almacén de certificados del sistema en endpoints `https://`. En endpoints de entorno sin esquema, Rapira activa TLS salvo que `OTEL_EXPORTER_OTLP_TRACES_INSECURE=true` o `OTEL_EXPORTER_OTLP_INSECURE=true`. Los endpoints gRPC `http://` planos, los endpoints de entorno `unix:` o `unix://` y el valor predeterminado `http://localhost:4317` no usan TLS. Rapira no lee `OTEL_EXPORTER_OTLP_CERTIFICATE`, `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` ni `OTEL_EXPORTER_OTLP_CLIENT_KEY`; añade las CAs raíz privadas al almacén de confianza del sistema operativo.
+Los exportadores HTTP usan TLS para endpoints `https://` y TCP plano para endpoints `http://` usando el almacén de certificados del sistema. Para `grpc`, Rapira siempre activa TLS con el almacén de certificados del sistema en endpoints `https://`. En endpoints de entorno sin esquema, Rapira activa TLS salvo que la variable `INSECURE` activa sea `"true"`: `OTEL_EXPORTER_OTLP_TRACES_INSECURE` anula a `OTEL_EXPORTER_OTLP_INSECURE` siempre que esté definida (incluso si está vacía o es `"false"`). Los endpoints gRPC `http://` planos, los endpoints de entorno `unix:` o `unix://` y el valor predeterminado `http://localhost:4317` no usan TLS. Rapira no lee `OTEL_EXPORTER_OTLP_CERTIFICATE`, `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` ni `OTEL_EXPORTER_OTLP_CLIENT_KEY`; añade las CAs raíz privadas al almacén de confianza del sistema operativo.
 
 Las variables específicas de señal `OTEL_EXPORTER_OTLP_TRACES_*` anulan las variables genéricas `OTEL_EXPORTER_OTLP_*`:
 
@@ -59,7 +62,7 @@ Las variables específicas de señal `OTEL_EXPORTER_OTLP_TRACES_*` anulan las va
 | `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | `http://localhost:4318/v1/traces` (`http/*`), `http://localhost:4317` (`grpc`) | URL base o específica de señal del collector cuando `otel.endpoint` está sin definir. |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` / `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` | `"http/protobuf"` | Protocolo de transporte (`"http/protobuf"`, `"http/json"` o `"grpc"`) cuando `otel.protocol` está sin definir. |
 | `OTEL_EXPORTER_OTLP_HEADERS` / `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | vacío | Cabeceras de metadatos `key=value` separadas por comas (valores codificados para URL); anula `[otel.headers]` en claves coincidentes. |
-| `OTEL_EXPORTER_OTLP_INSECURE` / `OTEL_EXPORTER_OTLP_TRACES_INSECURE` | `false` | Define `"true"` para desactivar TLS en endpoints `grpc` de entorno sin esquema. |
+| `OTEL_EXPORTER_OTLP_INSECURE` / `OTEL_EXPORTER_OTLP_TRACES_INSECURE` | `false` | Define `"true"` para desactivar TLS en endpoints `grpc` de entorno sin esquema (`OTEL_EXPORTER_OTLP_TRACES_INSECURE` anula a `OTEL_EXPORTER_OTLP_INSECURE` siempre que esté definida). |
 | `OTEL_EXPORTER_OTLP_COMPRESSION` / `OTEL_EXPORTER_OTLP_TRACES_COMPRESSION` | sin definir | Compresión de la carga útil (`"gzip"`, `"zstd"` o `"none"`). |
 | `OTEL_EXPORTER_OTLP_TIMEOUT` / `OTEL_EXPORTER_OTLP_TRACES_TIMEOUT` | `10000` | Timeout de petición HTTP o gRPC de exportación OTLP en milisegundos. |
 | `OTEL_SERVICE_NAME` | sin definir | Define `service.name` cuando `otel.service_name` está sin definir. |
@@ -111,7 +114,7 @@ Define `OTEL_TRACES_SAMPLER` en el entorno del servidor para controlar qué peti
 | `always_off` | Ignora el indicador del padre | Registra el `0%` | Omite los atributos del span y la exportación OTLP, pero sigue generando los IDs y escribiendo `-00` en el `traceparent` saliente. |
 | `traceidratio` | Ignora el indicador del padre | Muestrea la fracción de `OTEL_TRACES_SAMPLER_ARG` | Muestrea una fracción fija de todas las peticiones por ID de traza sin tener en cuenta el indicador entrante del padre. |
 
-`always_on` genera la mayor carga de CPU y exportación OTLP porque Rapira registra y exporta cada span. `always_off` no registra ningún span, de modo que el muestreo por proporción en producción como `parentbased_traceidratio` con `OTEL_TRACES_SAMPLER_ARG=0.1` mantiene la sobrecarga entre esos dos límites. Si `OTEL_TRACES_SAMPLER_ARG` no está definida o no es válida, los muestreadores por proporción vuelven a `1.0` (`100%`).
+`always_on` genera la mayor carga de CPU y exportación OTLP porque Rapira registra y exporta cada span. `always_off` no registra ningún span del host (`RapiraSpanExporter` con `ParentBased` descarta padres no muestreados, mientras que las llamadas directas a `Rapira\OpenTelemetry\export_span()` omiten el muestreo del host), de modo que el muestreo por proporción en producción como `parentbased_traceidratio` con `OTEL_TRACES_SAMPLER_ARG=0.1` mantiene la sobrecarga entre esos dos límites. Si `OTEL_TRACES_SAMPLER_ARG` no está definida o no es válida, los muestreadores por proporción vuelven a `1.0` (`100%`).
 
 ## Proveedores de observabilidad {#providers}
 
@@ -313,11 +316,27 @@ Para configurar el SDK de OpenTelemetry para PHP automáticamente mediante varia
 OTEL_PHP_AUTOLOAD_ENABLED = "true"
 OTEL_TRACES_EXPORTER = "rapira"
 OTEL_PHP_TRACES_PROCESSOR = "simple"
+OTEL_PROPAGATORS = "tracecontext,baggage"
+OTEL_TRACES_SAMPLER = "parentbased_always_on"
 OTEL_METRICS_EXPORTER = "none"
 OTEL_LOGS_EXPORTER = "none"
 ```
 
+Los workers heredan el entorno `OTEL_*` del host. Fija `OTEL_TRACES_EXPORTER = "rapira"` para que el SDK no envíe spans directamente por OTLP saltándose el host. Fija `OTEL_PROPAGATORS = "tracecontext,baggage"` para que PHP lea el `traceparent` del host en lugar de `none`, `b3` o `jaeger`. Fija `OTEL_TRACES_SAMPLER = "parentbased_always_on"` para que un muestreador `traceidratio` del host no muestree dos veces las trazas de PHP. `OTEL_SERVICE_NAME` y `OTEL_RESOURCE_ATTRIBUTES` no tienen efecto en PHP porque el host es dueño del `Resource`. `OTEL_SDK_DISABLED=true` también desactiva el trazado en PHP, y los límites de spans o atributos (`OTEL_SPAN_*`, `OTEL_ATTRIBUTE_*`) pueden heredarse sin problema.
+
 Las variables `[*.pool.env]` del grupo de workers se aplican solo dentro de los workers PHP y no sobrescriben `OTEL_TRACES_EXPORTER` en el proceso Rust principal. El autocargador del SDK inicializa únicamente el SDK de OpenTelemetry. Para obtener spans automáticos de frameworks o bases de datos, instala la extensión ZTS `opentelemetry` (consulta [Extensiones de PHP](/es/docs/php-extensions/)) y los paquetes `open-telemetry/opentelemetry-auto-*` correspondientes.
+
+> [!WARNING]
+> **Modo Worker: crea los proveedores del SDK antes del bucle de peticiones**
+>
+> El SDK crea sus proveedores en el primer uso y registra una función de shutdown que los detiene. En modo Worker, Rapira ejecuta una [función de shutdown](/es/docs/worker/#shutdown-functions) registrada dentro del handler al final de esa petición. Si el SDK se usa por primera vez en el handler, PHP deja de exportar spans después de la primera petición. Llama a `Globals::tracerProvider()` antes del bucle:
+>
+> ```php
+> \OpenTelemetry\API\Globals::tracerProvider();
+>
+> while (\Rapira\handle_request($handler)) {
+> }
+> ```
 
 Cuando instrumentes código de aplicación directamente, usa `SimpleSpanProcessor` con `RapiraSpanExporter` y `ParentBased`. Extrae el contexto entrante con `HeadersGetter::instance()`, compatible con `$_SERVER` (Classic y Worker), `$exchange->getRequest()->headers` (HTTP Dispatcher), arrays de cabeceras PSR-7 y `$call->getContext()->metadata` (gRPC):
 

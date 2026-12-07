@@ -514,7 +514,7 @@ curl -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:50051/grpc.hea
 - Messages support gzip compression; other encodings return `UNIMPLEMENTED`.
 - PHP service requests have fixed 4 MiB body and 4 MiB decompressed-message limits (`RESOURCE_EXHAUSTED` above the limit).
 - A PHP response that fails Connect JSON encoding returns `INTERNAL` and logs a warning (binary protobuf skips JSON conversion).
-- Connect JSON decoding limits decoded element memory to 32 MiB and protobuf nesting depth to 100. Requests that exceed either limit return `INVALID_ARGUMENT` before PHP runs. For untrusted clients, put a proxy in front of Rapira to limit decompressed request size.
+- Connect JSON request decoding limits decoded element memory to 32 MiB per field and protobuf nesting depth to 100. Requests that exceed either limit return `INVALID_ARGUMENT` before PHP runs. For untrusted clients, put a proxy in front of Rapira to limit decompressed request size.
 - `$call->getContext()->tls` is always `null`. Terminate TLS at a proxy (using HTTP/2 upstream to Rapira for native gRPC).
 - HTTP/2 keepalive sends a PING after `grpc.keepalive_interval_secs` idle (default `10` s) and closes the connection after `grpc.keepalive_timeout_secs` (default `10` s) without an answer. These keys do not apply to HTTP/1.1 clients.
 
@@ -547,7 +547,7 @@ The 4 MiB request-body limit includes the five-byte message frame prefix. Built-
 <summary>What limits apply to <code>google.protobuf.Any</code> in JSON responses?</summary>
 <div class="faq-answer">
 
-Connect JSON encoding decodes each `google.protobuf.Any` payload with a 32 MiB budget. Exceeding that budget returns `INTERNAL` and logs a warning. Binary protobuf clients skip this conversion.
+Connect JSON response encoding decodes each `google.protobuf.Any` payload under a separate 32 MiB budget. Exceeding that budget returns `INTERNAL` and logs a warning. Binary protobuf clients skip this conversion.
 
 </div>
 </details>

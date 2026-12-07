@@ -132,7 +132,7 @@ Worker pool environment entries apply to PHP workers only and do not overwrite `
 > [!WARNING]
 > **Worker mode: create the SDK providers before the request loop**
 >
-> The SDK creates its providers at their first use and registers a shutdown function that stops them. In Worker mode, Rapira runs a shutdown function that the handler registers at the end of that request. If the first use of the SDK is in the handler, PHP stops exporting spans after the first request. Call `Globals::tracerProvider()` before the loop:
+> The SDK creates its providers at their first use and registers a shutdown function that stops them. In Worker mode, Rapira runs a [shutdown function](/docs/worker/#shutdown-functions) that the handler registers at the end of that request. If the first use of the SDK is in the handler, PHP stops exporting spans after the first request. Call `Globals::tracerProvider()` before the loop:
 >
 > ```php
 > \OpenTelemetry\API\Globals::tracerProvider();
@@ -140,8 +140,6 @@ Worker pool environment entries apply to PHP workers only and do not overwrite `
 > while (\Rapira\handle_request($handler)) {
 > }
 > ```
->
-> See [Shutdown functions](/docs/worker/#shutdown-functions).
 
 When you create spans manually, configure `SimpleSpanProcessor` with `RapiraSpanExporter` and `ParentBased`. Extract the incoming W3C context with `HeadersGetter::instance()`, which supports `$_SERVER` (Classic and Worker), `$exchange->getRequest()->headers` (HTTP Dispatcher), and `$call->getContext()->metadata` (gRPC):
 

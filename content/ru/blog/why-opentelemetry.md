@@ -132,7 +132,7 @@ OTEL_LOGS_EXPORTER = "none"
 > [!WARNING]
 > **Режим Worker: создайте провайдеры SDK до цикла запросов**
 >
-> SDK создаёт свои провайдеры при первом использовании и регистрирует shutdown-функцию, которая их останавливает. В режиме Worker Rapira выполняет shutdown-функцию, зарегистрированную внутри обработчика, в конце этого запроса. Если SDK впервые используется в обработчике, PHP перестаёт экспортировать спаны после первого запроса. Вызовите `Globals::tracerProvider()` до цикла:
+> SDK создаёт свои провайдеры при первом использовании и регистрирует shutdown-функцию, которая их останавливает. В режиме Worker Rapira выполняет [shutdown-функцию](/ru/docs/worker/#shutdown-functions), зарегистрированную внутри обработчика, в конце этого запроса. Если SDK впервые используется в обработчике, PHP перестаёт экспортировать спаны после первого запроса. Вызовите `Globals::tracerProvider()` до цикла:
 >
 > ```php
 > \OpenTelemetry\API\Globals::tracerProvider();
@@ -140,8 +140,6 @@ OTEL_LOGS_EXPORTER = "none"
 > while (\Rapira\handle_request($handler)) {
 > }
 > ```
->
-> Подробнее см. [Shutdown-функции](/ru/docs/worker/#shutdown-functions).
 
 При ручном создании спанов настройте `SimpleSpanProcessor` с `RapiraSpanExporter` и семплером `ParentBased`. Извлекайте входящий W3C-контекст с помощью `HeadersGetter::instance()`, который поддерживает `$_SERVER` (Classic и Worker), `$exchange->getRequest()->headers` (HTTP Dispatcher) и `$call->getContext()->metadata` (gRPC):
 

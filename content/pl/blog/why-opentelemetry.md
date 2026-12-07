@@ -132,7 +132,7 @@ Zmienne puli workerów dotyczą wyłącznie PHP i nie nadpisują `OTEL_TRACES_EX
 > [!WARNING]
 > **Tryb Worker: utwórz providery SDK przed pętlą żądań**
 >
-> SDK tworzy swoje providery przy pierwszym użyciu i rejestruje funkcję shutdown, która je zatrzymuje. W trybie Worker Rapira uruchamia funkcję shutdown zarejestrowaną wewnątrz handlera na końcu tego żądania. Jeśli SDK zostanie po raz pierwszy użyte w handlerze, PHP przestanie eksportować spany po pierwszym żądaniu. Wywołaj `Globals::tracerProvider()` przed pętlą:
+> SDK tworzy swoje providery przy pierwszym użyciu i rejestruje funkcję shutdown, która je zatrzymuje. W trybie Worker Rapira uruchamia [funkcję shutdown](/pl/docs/worker/#shutdown-functions) zarejestrowaną wewnątrz handlera na końcu tego żądania. Jeśli SDK zostanie po raz pierwszy użyte w handlerze, PHP przestanie eksportować spany po pierwszym żądaniu. Wywołaj `Globals::tracerProvider()` przed pętlą:
 >
 > ```php
 > \OpenTelemetry\API\Globals::tracerProvider();
@@ -140,8 +140,6 @@ Zmienne puli workerów dotyczą wyłącznie PHP i nie nadpisują `OTEL_TRACES_EX
 > while (\Rapira\handle_request($handler)) {
 > }
 > ```
->
-> Zobacz [Funkcje shutdown](/pl/docs/worker/#shutdown-functions).
 
 Gdy tworzysz spany ręcznie, połącz `SimpleSpanProcessor` z `RapiraSpanExporter` oraz próbkowaniem `ParentBased`. Odczytaj przychodzący kontekst W3C przez `HeadersGetter::instance()`, który obsługuje `$_SERVER` (Classic i Worker), `$exchange->getRequest()->headers` (HTTP Dispatcher) oraz `$call->getContext()->metadata` (gRPC):
 

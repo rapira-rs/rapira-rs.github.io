@@ -132,7 +132,7 @@ Worker 进程池环境变量仅作用于 PHP worker，不会覆盖 Rust 宿主�
 > [!WARNING]
 > **Worker 模式：在请求循环之前创建 SDK provider**
 >
-> SDK 在首次使用时创建 provider，并注册一个用于停止它们的 shutdown 函数。在 Worker 模式下，Rapira 会在请求结束时执行处理函数内注册的 shutdown 函数。如果首次使用 SDK 发生在处理函数中，PHP 会在第一个请求之后停止导出 span。请在循环之前调用 `Globals::tracerProvider()`：
+> SDK 在首次使用时创建 provider，并注册一个用于停止它们的 shutdown 函数。在 Worker 模式下，Rapira 会在请求结束时执行处理函数内注册的 [shutdown 函数](/zh/docs/worker/#shutdown-functions)。如果首次使用 SDK 发生在处理函数中，PHP 会在第一个请求之后停止导出 span。请在循环之前调用 `Globals::tracerProvider()`：
 >
 > ```php
 > \OpenTelemetry\API\Globals::tracerProvider();
@@ -140,8 +140,6 @@ Worker 进程池环境变量仅作用于 PHP worker，不会覆盖 Rust 宿主�
 > while (\Rapira\handle_request($handler)) {
 > }
 > ```
->
-> 请参阅 [shutdown 函数](/zh/docs/worker/#shutdown-functions)。
 
 手动创建 span 时，请将 `SimpleSpanProcessor` 与 `RapiraSpanExporter` 和 `ParentBased` 配合使用。使用 `HeadersGetter::instance()` 提取传入的 W3C 上下文，它同时支持 `$_SERVER`（Classic 和 Worker 模式）、`$exchange->getRequest()->headers`（HTTP Dispatcher 模式）和 `$call->getContext()->metadata`（gRPC 模式）：
 

@@ -110,7 +110,7 @@ rapira serve rapira.toml
 
 ## Отправка дочерних спанов из PHP
 
-После выхода Rapira `v0.11.0` установите [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php), чтобы подключить официальный OpenTelemetry PHP SDK к хосту Rapira:
+Установите [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php), чтобы подключить официальный OpenTelemetry PHP SDK к хосту Rapira:
 
 ```bash
 composer require rapira/opentelemetry
@@ -173,4 +173,4 @@ try {
 
 `ParentBased` автоматически следует решению хоста из `traceparent` без ручного разбора строки заголовка. `SimpleSpanProcessor` передаёт завершённые семплированные спаны через `RapiraSpanExporter` в `Rapira\OpenTelemetry\export_span()`, которая никогда не блокируется и не выбрасывает исключений (и ничего не делает при отключённом OpenTelemetry). Если очередь хоста переполнена или передан некорректный ID, Rapira отбрасывает спан и увеличивает `rapira_otel_spans_dropped_total` в `[observability.metrics]`.
 
-Прочитайте разделы [Конфигурация](/ru/docs/configuration/), [Метрики и проверки состояния](/ru/docs/observability/) и [Логирование](/ru/docs/logging/), чтобы узнать о смежных настройках сервера, или следите за подробностями реализации в [`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53).
+Прочитайте разделы [Конфигурация](/ru/docs/configuration/), [Метрики и проверки состояния](/ru/docs/observability/) и [Логирование](/ru/docs/logging/), чтобы узнать о смежных настройках сервера.

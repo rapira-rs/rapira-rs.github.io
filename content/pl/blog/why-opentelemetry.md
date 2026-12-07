@@ -110,7 +110,7 @@ rapira serve rapira.toml
 
 ## Emituj spany podrzędne z PHP
 
-Po wydaniu Rapiry `v0.11.0` zainstaluj [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php), aby połączyć oficjalne SDK OpenTelemetry dla PHP z hostem Rapira:
+Zainstaluj [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php), aby połączyć oficjalne SDK OpenTelemetry dla PHP z hostem Rapira:
 
 ```bash
 composer require rapira/opentelemetry
@@ -173,4 +173,4 @@ try {
 
 `ParentBased` automatycznie podąża za decyzją hosta w `traceparent` bez ręcznego dzielenia nagłówka. `SimpleSpanProcessor` przekazuje zakończone, próbkowane spany przez `RapiraSpanExporter` do funkcji `Rapira\OpenTelemetry\export_span()`, która nigdy nie blokuje ani nie rzuca wyjątków (no-op przy wyłączonym OpenTelemetry). Gdy kolejka hosta się zapełni lub ID spana jest nieprawidłowe, Rapira odrzuca span i zwiększa licznik `rapira_otel_spans_dropped_total` w `[observability.metrics]`.
 
-Przeczytaj strony [Konfiguracja](/pl/docs/configuration/), [Metryki i kontrole stanu](/pl/docs/observability/) oraz [Logi](/pl/docs/logging/), aby poznać powiązane ustawienia serwera, lub obserwuj [`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53), aby poznać szczegóły implementacji.
+Przeczytaj strony [Konfiguracja](/pl/docs/configuration/), [Metryki i kontrole stanu](/pl/docs/observability/) oraz [Logi](/pl/docs/logging/), aby poznać powiązane ustawienia serwera.

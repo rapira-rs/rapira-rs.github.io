@@ -110,7 +110,7 @@ rapira serve rapira.toml
 
 ## 从 PHP 发出子 span
 
-Rapira `v0.11.0` 发布后，安装 [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php)，将官方 OpenTelemetry PHP SDK 接入 Rapira 宿主：
+安装 [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php)，将官方 OpenTelemetry PHP SDK 接入 Rapira 宿主：
 
 ```bash
 composer require rapira/opentelemetry
@@ -173,4 +173,4 @@ try {
 
 `ParentBased` 会自动遵循 `traceparent` 中的宿主采样决策，无需手动解析请求头。`SimpleSpanProcessor` 将已结束且被采样的 span 通过 `RapiraSpanExporter` 交给 `Rapira\OpenTelemetry\export_span()`，该函数永不阻塞也不抛异常（禁用 OpenTelemetry 时为空操作）。如果宿主队列已满或 ID 无效，Rapira 会丢弃该 span 并在 `[observability.metrics]` 上递增 `rapira_otel_spans_dropped_total`。
 
-有关服务器的相关设置，请参阅[配置](/zh/docs/configuration/)、[指标和健康检查](/zh/docs/observability/)和[日志](/zh/docs/logging/)，或关注 [`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53) 了解实现细节。
+有关服务器的相关设置，请参阅[配置](/zh/docs/configuration/)、[指标和健康检查](/zh/docs/observability/)和[日志](/zh/docs/logging/)。

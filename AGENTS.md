@@ -53,6 +53,8 @@ Limit descriptive sentences to 25 words. Limit procedural sentences to 20 words.
 
 Do not hard-wrap prose inside a paragraph. Use a blank line to separate paragraphs.
 
+Write documentation and blog articles as if the feature is already released, unless asked otherwise. Do not add conditional release text, tracking issue links, or notes that older versions lack a feature. When version availability matters, state the minimum version directly, for example `available in Rapira v0.11.0 and later`.
+
 ## Page tools
 
 Use YAML frontmatter to configure pages:

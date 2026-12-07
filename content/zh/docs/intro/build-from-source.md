@@ -3,7 +3,7 @@ title: 从源码构建
 description: 在 Linux、macOS 和 Windows 上编译 Rapira 的环境要求与操作步骤。
 ---
 
-当预编译软件包不适合你的环境时，可以在 Linux、macOS 或 Windows 上从源码编译 Rapira。构建需要 Rust、C 工具链、`libclang` 以及可嵌入的 ZTS PHP 库。
+当预编译软件包不适合你的环境时，可以在 Linux、macOS 或 Windows 上从源码编译 Rapira。构建需要 Rust、C23 工具链、`libclang` 以及可嵌入的 ZTS PHP 库。
 
 ## 何时需要从源码构建
 
@@ -15,8 +15,8 @@ description: 在 Linux、macOS 和 Windows 上编译 Rapira 的环境要求与�
 ## 工具链
 
 - **Rust stable：**通过 [rustup](https://rustup.rs/) 安装。`rust-toolchain.toml` 会自动选择 stable 通道。
-- **C 编译器：**针对 PHP 头文件编译 Rapira 的 C 接口。在 Linux 上使用 GCC 或 Clang，在 macOS 上使用 Xcode Command Line Tools，在 Windows 上使用 Visual Studio C++ Build Tools。
-- **libclang：**由 Bindgen 用于生成 Zend API 绑定。在 Debian/Ubuntu 上安装 `libclang-dev`，在 Fedora 上安装 `clang-devel`，在 Arch 上安装 `clang`，在 macOS 上安装 Xcode Command Line Tools，在 Windows 上安装 LLVM（`clang.exe` 和 `libclang.dll`）。
+- **C23 编译器：**针对 PHP 头文件编译 Rapira 的 C 接口。在 Linux 上使用 GCC 14 或更高版本，或 Clang 18 或更高版本。在 macOS 上使用 Xcode Command Line Tools。在 Windows 上使用 Visual Studio C++ Build Tools。
+- **libclang：**由 Bindgen 用于生成 Zend API 绑定。Bindgen 会传入 `-std=gnu23`，因此 Linux 构建需要 `libclang` 18 或更高版本（如果系统自带的 `libclang-dev` 软件包版本较旧，例如 Ubuntu 22.04 上的 `libclang` 14，请设置 `LIBCLANG_PATH`）。在 Debian/Ubuntu 上安装 `libclang-dev`，在 Fedora 上安装 `clang-devel`，在 Arch 上安装 `clang`，在 macOS 上安装 Xcode Command Line Tools，在 Windows 上安装 LLVM（`clang.exe` 和 `libclang.dll`）。
 
 ## 带 embed SAPI 的 PHP
 
@@ -52,14 +52,14 @@ sudo pacman -S php php-embed                  # Arch
 {{< code-tab label="Linux (Debian / Ubuntu)" >}}
 ```bash
 sudo apt-get update
-sudo apt-get install -y build-essential pkg-config curl git autoconf bison re2c libclang-dev llvm-dev libssl-dev libcurl4-openssl-dev libxml2-dev libonig-dev libsqlite3-dev zlib1g-dev libffi-dev libicu-dev libpq-dev libargon2-dev libreadline-dev libsodium-dev
+sudo apt-get install -y build-essential pkg-config curl git autoconf bison re2c libclang-dev llvm-dev libssl-dev libcurl4-openssl-dev libxml2-dev libsqlite3-dev zlib1g-dev libffi-dev libicu-dev libpq-dev libargon2-dev libreadline-dev libsodium-dev
 ```
 {{< /code-tab >}}
 {{< code-tab label="macOS" >}}
 ```bash
-brew install autoconf bison re2c pkg-config openssl@3 curl oniguruma libxml2 sqlite libffi gettext icu4c libpq argon2 readline libsodium
+brew install autoconf bison re2c pkg-config openssl@3 curl libxml2 sqlite libffi gettext icu4c libpq argon2 readline libsodium
 export PATH="$(brew --prefix bison)/bin:$PATH"
-for lib in openssl@3 curl oniguruma libxml2 sqlite libffi icu4c libpq libsodium; do
+for lib in openssl@3 curl libxml2 sqlite libffi icu4c libpq libsodium; do
     PKG_CONFIG_PATH="$(brew --prefix "$lib")/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 done
 export PKG_CONFIG_PATH
@@ -151,7 +151,7 @@ cargo build --release
 {{< /code-tab >}}
 {{< /code-group >}}
 
-在 Linux 上请在 `RUSTFLAGS` 中保留 `--cfg tokio_unstable`，以便内核允许时 Tokio 文件读取器能够使用 `io_uring`。Cargo 会将可执行文件写入 Linux 和 macOS 上的 `target/release/rapira`，或 Windows 上的 `target\x86_64-pc-windows-msvc\release\rapira.exe`（ARM64 上为 `aarch64-pc-windows-msvc`）。
+在 Linux 上请在 `RUSTFLAGS` 中保留 `--cfg tokio_unstable`，以便内核允许时 Tokio 文件读取器能够使用 `io_uring`。如果 Linux 上的系统默认 C 编译器或 `libclang` 版本低于 GCC 14 或 Clang 18，请在运行 `cargo build --release` 前导出 `CC=gcc-14`（或 `CC=clang-18`）和 `LIBCLANG_PATH`。Cargo 会将可执行文件写入 Linux 和 macOS 上的 `target/release/rapira`，或 Windows 上的 `target\x86_64-pc-windows-msvc\release\rapira.exe`（ARM64 上为 `aarch64-pc-windows-msvc`）。
 
 > [!TIP]
 > 在 Linux 或 macOS 上运行 `make test`（或在 Windows 上运行 `.\dev.ps1 -Devel ... -Runtime ... -Task test`）以验证构建配置。

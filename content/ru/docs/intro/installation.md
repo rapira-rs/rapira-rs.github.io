@@ -184,7 +184,7 @@ rapira --version
 <summary>Какие системные библиотеки требуются динамическим архивам?</summary>
 <div class="faq-answer">
 
-- **Linux:** `lib/rapira/` включает `libphp.so`, ICU, libxml2, SQLite, Oniguruma и libpq. Хост должен предоставлять OpenSSL 3.0 (OpenSSL 3.3+ для PHP 8.6), libcurl, zlib и libstdc++. Пакеты `.deb` и `.rpm` объявляют эти зависимости автоматически.
+- **Linux:** `lib/rapira/` включает `libphp.so`, ICU, libxml2, SQLite и libpq. Хост должен предоставлять OpenSSL 3.0 (OpenSSL 3.3+ для PHP 8.6), libcurl, zlib и libstdc++. Пакеты `.deb` и `.rpm` объявляют эти зависимости автоматически.
 - **macOS:** `lib/rapira/` включает `libphp.dylib` и все несистемные библиотеки.
 - **Windows:** установите [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) для вашей архитектуры (`x64` или `ARM64`).
 
@@ -261,7 +261,7 @@ mode = "classic"
 
 Образ содержит `/usr/local/bin/rapira`, PHP в `/usr/local` и `/usr/local/lib/libphp.so`. `PHP_VERSION` хранит точную патч-версию PHP. На PHP 8.4 OPcache поставляется в виде `opcache.so` с INI-файлом, который его включает; на PHP 8.5 и PHP 8.6 OPcache встроен в `libphp.so`. Стандартный образ сохраняет `/usr/local/bin/php` для команд CLI, таких как `bin/console` и `artisan`, но не содержит Composer. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
 
-Все образы включают `bcmath`, `intl`, `mbstring`, `pdo_pgsql`, `pgsql` и `sodium`. Образы PHP 8.4 и PHP 8.5 также включают `igbinary`. Rapira не поставляет расширение `redis`.
+Все образы включают `bcmath`, `intl`, `mbstring`, `pdo_pgsql`, `pgsql` и `sodium`. Образы PHP 8.6 собирают `mbstring` с `--disable-mbregex` (без Oniguruma). Образы PHP 8.4 и PHP 8.5 также включают `igbinary`. Rapira не поставляет расширение `redis`.
 
 Стандартные образы сохраняют официальные вспомогательные скрипты PHP: `docker-php-ext-install`, `docker-php-ext-enable`, `docker-php-ext-configure`, `docker-php-source` и `docker-php-entrypoint`. Устанавливайте только совместимые с ZTS расширения:
 
@@ -337,7 +337,7 @@ docker run --init --read-only --tmpfs /tmp:rw,mode=1777 -p 8000:8000 my-app
 
 Релизные пакеты и архивы собирают PHP с `--disable-all` и следующим набором расширений:
 
-- **Основа рантайма:** `session`, `filter`, `mbstring`, `iconv`, `ctype`, `tokenizer`, `fileinfo`, `phar` и `posix` (Linux и macOS).
+- **Основа рантайма:** `session`, `filter`, `mbstring` (без `mbregex` на Linux и macOS), `iconv`, `ctype`, `tokenizer`, `fileinfo`, `phar` и `posix` (Linux и macOS).
 - **OPcache и PCRE:** на Linux и macOS включён JIT. На PHP 8.4 OPcache поставляется отдельным файлом `opcache.so` (или `php_opcache.dll` на Windows). См. [php.ini](#php-ini).
 - **Сеть и сжатие:** `openssl`, `curl`, `zlib`, `sockets`, `ftp`.
 - **XML:** `libxml`, `dom`, `xml`, `simplexml`, `xmlreader`, `xmlwriter`.
@@ -349,6 +349,8 @@ docker run --init --read-only --tmpfs /tmp:rw,mode=1777 -p 8000:8000 my-app
 - **Даты, метаданные и переводы:** `calendar`, `exif`, `gettext`.
 - **Интерфейс внешних функций:** `ffi`.
 - **Базовые компоненты PHP:** `Core`, `standard`, `SPL`, `date`, `json`, `hash`, `random`, `Reflection`.
+
+Релизы для Linux и macOS, а также образы Docker для PHP 8.6 собирают `mbstring` с флагом `--disable-mbregex`. В них отсутствуют Oniguruma и функции `mb_ereg*()` и `mb_split()`. Используйте вместо них функции PCRE с модификатором `/u`; модификатор `/u` требует корректный UTF-8, поэтому сначала преобразуйте строки в других кодировках в UTF-8.
 
 Чтобы добавить расширения вне этого набора, такие как `pdo_mysql`, `mongodb` или `amqp`, установите или загрузите ZTS-расширения без пересборки Rapira. См. [Расширения PHP](/ru/docs/php-extensions/). Собирайте из исходников только в том случае, если хотите статически слинковать дополнительные расширения с `libphp`. См. [Сборка из исходников](/ru/docs/intro/build-from-source/).
 

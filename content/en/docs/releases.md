@@ -35,7 +35,7 @@ PHP applications can emit child spans through [`rapira/opentelemetry`](https://g
 
 Each HTTP and gRPC dispatcher worker thread can hold up to 128 unsettled units concurrently so PHP Fiber event loops can multiplex I/O-bound work via `tryReceive()`. Rapira reserves per-unit body budget leases until PHP reads the payload, releases Rust body and multipart buffers right after memoization, extends `max_execution_time` and watchdog activity as concurrent units settle, and reclaims leaked Fiber C stacks during unclean request shutdown.
 
-See [Dispatcher mode](/docs/dispatcher/) and [gRPC](/docs/grpc/).
+See [Dispatcher mode](/docs/dispatcher/#concurrent-exchanges) and [gRPC](/docs/grpc/#concurrent-calls).
 
 ### Connect JSON limits, static-file speed, and runtime fixes {#v0-11-0-fixes icon="package"}
 

@@ -304,11 +304,236 @@ grpcurl -plaintext -d '{"text":"hello"}' 127.0.0.1:50051 example.v1.Echo/Watch
 | `$call->isCancelled()` | 报告客户端取消、连接关闭或截止时间到期。 |
 | `$call->isFinalized()` | 报告调用是否已结束。 |
 
-每个 worker 线程可同时为基于 Fiber 的处理程序持有最多 `128` 个未终结的调用。达到 `128` 容量上限时，`tryReceive()` 返回 `null`，`receive(0)` 抛出 `Rapira\Exception\TimeoutException`，阻塞式 `receive()` 抛出 `\Error`。重复终结会抛出 `Rapira\Exception\AlreadyFinalizedError`。取消后再响应会抛出 `WorkDiscardedException`。
+重复终结会抛出 `Rapira\Exception\AlreadyFinalizedError`。取消后再响应会抛出 `WorkDiscardedException`。
 
 如果 PHP 丢弃未终结的调用或抛出未捕获的异常，客户端会收到不带 PHP 消息的 `INTERNAL`（`internal error`）。
 
 多方法服务请按 `$call->getContext()->method` 进行路由。`$call->getContext()->protocol` 为 `Grpc`、`GrpcWeb` 或 `Connect`（`Protocol::Rest` 是 Rapira 不会发出的保留枚举项）。在下一次迭代前重置单次调用状态。gRPC dispatcher 不会填充 HTTP 超全局变量。
+
+## 并发调用 {#concurrent-calls}
+
+每个 worker 线程可同时为基于 Fiber 的处理程序持有最多 `128` 个未终结的调用。达到 `128` 容量上限时，`tryReceive()` 返回 `null`，`receive(0)` 抛出 `Rapira\Exception\TimeoutException`，阻塞式 `receive()` 抛出 `\Error`。
+
+本示例在可复用 Fiber 池中使用非阻塞套接字与 `stream_select()` 并发处理 `UnaryCall` 与 `ServerStreamingCall` 请求：
+
+```php
+<?php
+
+declare(strict_types=1);
+
+// grpc-concurrent.php
+use Rapira\Exception\ClosedException;
+use Rapira\Exception\RapiraThrowable;
+use Rapira\Exception\WorkDiscardedException;
+use Rapira\Grpc\GrpcDispatcher;
+use Rapira\Grpc\Responder;
+use Rapira\Grpc\ServerStreamingCall;
+use Rapira\Grpc\Status;
+use Rapira\Grpc\StatusCode;
+use Rapira\Grpc\UnaryCall;
+use Rapira\LogLevel;
+
+const MAX_CONCURRENT = 64; // 每个 worker 线程不得超过 128。
+const POLL_TIMEOUT_US = 1_000;
+
+function fetchBackend(string $addr, string $payload): string
+{
+    $sock = @stream_socket_client(
+        $addr,
+        $errno,
+        $errstr,
+        0,
+        STREAM_CLIENT_CONNECT | STREAM_CLIENT_ASYNC_CONNECT,
+    );
+    if ($sock === false) {
+        throw new \RuntimeException("backend connect failed: {$errstr} ({$errno})");
+    }
+    stream_set_blocking($sock, false);
+
+    try {
+        $len = strlen($payload);
+        if ($len === 0) {
+            \Fiber::suspend(['w', $sock]); // 等待异步连接完成。
+        } else {
+            $offset = 0;
+            while ($offset < $len) {
+                \Fiber::suspend(['w', $sock]);
+                $written = @fwrite($sock, substr($payload, $offset));
+                if ($written === false || $written === 0) {
+                    throw new \RuntimeException('backend write failed');
+                }
+                $offset += $written;
+            }
+        }
+        @stream_socket_shutdown($sock, STREAM_SHUT_WR);
+
+        $reply = '';
+        while (!feof($sock)) {
+            \Fiber::suspend(['r', $sock]);
+            $chunk = @fread($sock, 8192);
+            if ($chunk === false) {
+                throw new \RuntimeException('backend read failed');
+            }
+            $reply .= $chunk;
+        }
+        return $reply;
+    } finally {
+        fclose($sock);
+    }
+}
+
+function handleCall(Responder $call, string $backend): void
+{
+    try {
+        if ($call instanceof ServerStreamingCall) {
+            $request = $call->getMessage();
+            // 每次调用创建独立的生成器；切勿在多个 Fiber 间共享同一个生成器。
+            $call->respond((static function () use ($call, $backend, $request): \Generator {
+                for ($i = 0; $i < 3; $i++) {
+                    $reply = fetchBackend($backend, $request);
+                    if ($call->isCancelled()) {
+                        return;
+                    }
+                    yield $reply;
+                }
+            })());
+        } elseif ($call instanceof UnaryCall) {
+            $reply = fetchBackend($backend, $call->getMessage());
+            if (!$call->isCancelled()) {
+                $call->respond($reply);
+            }
+        }
+    } catch (WorkDiscardedException) {
+        // 客户端已取消调用或截止时间已到期。
+    } catch (\Throwable $e) {
+        \Rapira\log('gRPC call failed', LogLevel::Error, ['exception' => $e]);
+        if (!$call->isFinalized()) {
+            try {
+                $call->fail(new Status(StatusCode::Internal, 'internal error'));
+            } catch (RapiraThrowable) {
+            }
+        }
+    }
+}
+
+/** @var GrpcDispatcher $dispatcher */
+$dispatcher = \Rapira\get_dispatcher();
+$backend = 'tcp://127.0.0.1:9002';
+
+$idle = [];
+for ($i = 0; $i < MAX_CONCURRENT; $i++) {
+    $fiber = new \Fiber(static function () use ($backend): void {
+        while (true) {
+            /** @var Responder $call */
+            $call = \Fiber::suspend();
+            try {
+                handleCall($call, $backend);
+            } finally {
+                // 在挂起 Fiber 前清空调用引用，使 Rapira 立即释放槽位。
+                $call = null;
+            }
+        }
+    });
+    $fiber->start();
+    $idle[] = $fiber;
+}
+
+$reads = [];
+$writes = [];
+$waiters = [];
+$active = 0;
+$closed = false;
+
+$step = static function (\Fiber $fiber, mixed $value = null) use (&$active, &$idle, &$reads, &$writes, &$waiters): void {
+    $wait = $fiber->resume($value);
+    if ($wait === null) {
+        $active--;
+        $idle[] = $fiber;
+        return;
+    }
+    [$op, $stream] = $wait;
+    $id = (int) $stream;
+    if ($op === 'r') {
+        $reads[$id] = $stream;
+    } else {
+        $writes[$id] = $stream;
+    }
+    $waiters[$id] = $fiber;
+};
+
+$dispatch = static function (Responder $call) use (&$active, &$idle, $step): void {
+    $active++;
+    $step(array_pop($idle), $call);
+};
+
+while (true) {
+    if ($active === 0) {
+        if ($closed) {
+            break;
+        }
+        try {
+            $dispatch($dispatcher->receive());
+        } catch (ClosedException) {
+            break;
+        }
+    }
+
+    if (!$closed) {
+        try {
+            while ($idle !== [] && ($call = $dispatcher->tryReceive()) !== null) {
+                $dispatch($call);
+                $call = null;
+            }
+        } catch (ClosedException) {
+            $closed = true;
+        }
+    }
+
+    if ($active === 0) {
+        continue;
+    }
+
+    $r = $reads;
+    $w = $writes;
+    $e = [];
+    $block = $closed || $idle === [];
+    error_clear_last();
+    $ready = @stream_select($r, $w, $e, $block ? null : 0, $block ? null : POLL_TIMEOUT_US);
+    if ($ready === false) {
+        $err = error_get_last();
+        error_clear_last();
+        if ($err !== null && str_contains($err['message'], '[4]')) {
+            continue;
+        }
+        throw new \RuntimeException($err['message'] ?? 'stream_select failed');
+    }
+    if ($ready === 0) {
+        continue;
+    }
+
+    foreach ($r as $stream) {
+        $id = (int) $stream;
+        $fiber = $waiters[$id];
+        unset($reads[$id], $waiters[$id]);
+        $step($fiber);
+    }
+    foreach ($w as $stream) {
+        $id = (int) $stream;
+        $fiber = $waiters[$id];
+        unset($writes[$id], $waiters[$id]);
+        $step($fiber);
+    }
+}
+```
+
+在并发 Fiber 处理程序中请遵守以下 gRPC 规则：
+
+- **在挂起前清空调用与元数据引用：** 在 Fiber 的 `finally` 块中设置 `$call = null`。同时清除保存 `$call->getResponseMetadata()` 的变量，因为它返回 `$call` 对象本身。
+- **为每个流创建新生成器：** 切勿在 Fiber 之间共享同一个 `\Generator`。传入已在另一个 Fiber 中运行的生成器会抛出 `\Error`。
+- **异步等待后检查取消状态：** 每次 I/O 等待后调用 `$call->isCancelled()`，以便在截止时间已到期时跳过不必要的工作。在 `respond()` 和 `fail()` 外捕获 `WorkDiscardedException`。
+- **注意流式响应背压：** 当慢客户端停止读取时，`ServerStreamingCall::respond()` 会阻塞 worker 线程并暂停同一线程上的其他 Fiber。
+
+有关 Fiber 池化细节、`EINTR` 处理以及何时使用顺序 `receive()` 循环，请参阅[并发 exchange](/zh/docs/dispatcher/#concurrent-exchanges)。
 
 ## 返回错误与详细信息
 

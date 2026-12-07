@@ -35,7 +35,7 @@ PHP 应用可通过 [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-ph
 
 每个 HTTP 和 gRPC dispatcher worker 线程最多可同时持有 128 个未终结工作单元，使 PHP Fiber 事件循环能够通过 `tryReceive()` 多路复用 I/O 密集型任务。Rapira 会为每个单元保留请求体预算租约直至 PHP 读取负载，在缓存后立即释放 Rust 端请求体和 multipart 缓冲区，在并发单元完成时延长 `max_execution_time` 与看门狗活动时间，并在非正常请求关闭期间回收泄漏的 Fiber C 栈。
 
-请参阅 [Dispatcher 模式](/zh/docs/dispatcher/)和 [gRPC](/zh/docs/grpc/)。
+请参阅 [Dispatcher 模式](/zh/docs/dispatcher/#concurrent-exchanges)和 [gRPC](/zh/docs/grpc/#concurrent-calls)。
 
 ### Connect JSON 限制、静态文件性能与运行时修复 {#v0-11-0-fixes icon="package"}
 

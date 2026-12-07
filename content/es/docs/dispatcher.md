@@ -72,7 +72,7 @@ Consulta [Configuración](/es/docs/configuration#http-pool) para ver todas las c
 
 `receive()` bloquea el hilo worker PHP sin usar CPU mientras espera y omite las peticiones en cola cuyos clientes ya se desconectaron. `max_execution_time` de PHP se pausa mientras espera inactivo en `receive()` o espera espacio en el stream de respuesta, y se reinicia cuando un worker inactivo acepta una petición. Cuando varios exchanges se ejecutan de forma concurrente y uno finaliza mientras otros siguen abiertos, Rapira extiende `max_execution_time` a partir del límite PHP activo sin sobrescribir `set_time_limit()`. Consulta [Gestión del pool](/es/docs/process-model#pool-management) para ver `execution_clock` y el comportamiento de los temporizadores con múltiples workers.
 
-## Exchanges concurrentes
+## Exchanges concurrentes {#concurrent-exchanges}
 
 Cada hilo worker puede mantener hasta `128` exchanges sin finalizar de forma concurrente para que un bucle de eventos con PHP Fibers multiplexe peticiones limitadas por E/S. Usa `tryReceive()` dentro del bucle de Fibers para extraer más peticiones sin bloquear el hilo worker.
 
@@ -90,6 +90,208 @@ Soltar la última referencia a un exchange abierto (por ejemplo con `unset($exch
 Enviar todos los bytes declarados en `Content-Length` con `$eos = false` no finaliza el exchange; finalízalo para liberar el espacio y el presupuesto. El cierre de conexión tras la entrega completa de la respuesta no cancela el exchange, mientras que una desconexión temprana puede cancelarlo.
 
 `http.pool.request_terminate_timeout_secs` empieza a contar cuando retorna `receive()` o `tryReceive()`. El watchdog actualiza la actividad cuando finalizan unidades concurrentes y despierta las escrituras de respuesta bloqueadas al llegar al límite. Consulta [Gestión del pool](/es/docs/process-model#pool-management).
+
+### Ejemplo de bucle de eventos con Fibers {#fiber-example}
+
+Este ejemplo atiende hasta `64` peticiones HTTP concurrentes en un hilo worker. Reutiliza un pool fijo de PHP Fibers y solapa lecturas TCP no bloqueantes hacia un upstream usando `stream_select()`.
+
+```php
+<?php
+
+declare(strict_types=1);
+
+// worker.php
+use Rapira\Exception\ClosedException;
+use Rapira\Exception\RapiraThrowable;
+use Rapira\Exception\WorkDiscardedException;
+use Rapira\Http\Exchange;
+use Rapira\Http\HttpDispatcher;
+use Rapira\LogLevel;
+
+const MAX_CONCURRENT = 64; // Debe ser menor o igual que 128 por hilo worker.
+const POLL_TIMEOUT_US = 1_000; // Despertar stream_select() cada 1 ms para sondear tryReceive().
+
+function fetchUpstream(string $addr, string $path): string
+{
+    $sock = @stream_socket_client(
+        $addr,
+        $errno,
+        $errstr,
+        0,
+        STREAM_CLIENT_CONNECT | STREAM_CLIENT_ASYNC_CONNECT,
+    );
+    if ($sock === false) {
+        throw new \RuntimeException("upstream connect failed: {$errstr} ({$errno})");
+    }
+    stream_set_blocking($sock, false);
+
+    try {
+        $req = "GET {$path} HTTP/1.1\r\nHost: upstream\r\nConnection: close\r\n\r\n";
+        $offset = 0;
+        $len = strlen($req);
+        while ($offset < $len) {
+            \Fiber::suspend(['w', $sock]);
+            $written = @fwrite($sock, substr($req, $offset));
+            if ($written === false || $written === 0) {
+                throw new \RuntimeException('upstream write failed');
+            }
+            $offset += $written;
+        }
+
+        $response = '';
+        while (!feof($sock)) {
+            \Fiber::suspend(['r', $sock]);
+            $chunk = @fread($sock, 8192);
+            if ($chunk === false) {
+                throw new \RuntimeException('upstream read failed');
+            }
+            $response .= $chunk;
+        }
+
+        return explode("\r\n\r\n", $response, 2)[1] ?? $response;
+    } finally {
+        fclose($sock);
+    }
+}
+
+/** @var HttpDispatcher $dispatcher */
+$dispatcher = \Rapira\get_dispatcher();
+$upstream = 'tcp://127.0.0.1:9001';
+
+// Precrea Fibers reutilizables para evitar reservar una pila C de 2 MiB en cada petición.
+$idle = [];
+for ($i = 0; $i < MAX_CONCURRENT; $i++) {
+    $fiber = new \Fiber(static function () use ($upstream): void {
+        while (true) {
+            /** @var Exchange $exchange */
+            $exchange = \Fiber::suspend();
+            try {
+                $body = fetchUpstream($upstream, $exchange->getRequest()->target);
+                if (!$exchange->isCancelled()) {
+                    $exchange->writeHead(200, ['content-type' => ['text/plain']]);
+                    $exchange->writeBody($body);
+                }
+            } catch (WorkDiscardedException) {
+                // El cliente se desconectó antes de terminar la respuesta.
+            } catch (\Throwable $e) {
+                \Rapira\log('request failed', LogLevel::Error, ['exception' => $e]);
+                if (!$exchange->isFinalized()) {
+                    try {
+                        $exchange->writeHead(500, ['content-type' => ['text/plain']]);
+                        $exchange->writeBody("internal error\n");
+                    } catch (RapiraThrowable) {
+                    }
+                }
+            } finally {
+                // Limpia la referencia antes de suspender el Fiber para liberar el espacio al instante.
+                $exchange = null;
+            }
+        }
+    });
+    $fiber->start();
+    $idle[] = $fiber;
+}
+
+$reads = [];
+$writes = [];
+$waiters = [];
+$active = 0;
+$closed = false;
+
+$step = static function (\Fiber $fiber, mixed $value = null) use (&$active, &$idle, &$reads, &$writes, &$waiters): void {
+    $wait = $fiber->resume($value);
+    if ($wait === null) {
+        $active--;
+        $idle[] = $fiber;
+        return;
+    }
+    [$op, $stream] = $wait;
+    $id = (int) $stream;
+    if ($op === 'r') {
+        $reads[$id] = $stream;
+    } else {
+        $writes[$id] = $stream;
+    }
+    $waiters[$id] = $fiber;
+};
+
+$dispatch = static function (Exchange $exchange) use (&$active, &$idle, $step): void {
+    $active++;
+    $step(array_pop($idle), $exchange);
+};
+
+while (true) {
+    if ($active === 0) {
+        if ($closed) {
+            break;
+        }
+        try {
+            $dispatch($dispatcher->receive()); // Espera sin consumo de CPU cuando no hay carga.
+        } catch (ClosedException) {
+            break;
+        }
+    }
+
+    if (!$closed) {
+        try {
+            while ($idle !== [] && ($exchange = $dispatcher->tryReceive()) !== null) {
+                $dispatch($exchange);
+                $exchange = null; // Limpia la referencia del bucle para que solo el Fiber retenga el exchange.
+            }
+        } catch (ClosedException) {
+            // Deja de aceptar peticiones nuevas y drena los Fibers activos abajo.
+            $closed = true;
+        }
+    }
+
+    if ($active === 0) {
+        continue;
+    }
+
+    $r = $reads;
+    $w = $writes;
+    $e = [];
+    $block = $closed || $idle === [];
+    error_clear_last();
+    $ready = @stream_select($r, $w, $e, $block ? null : 0, $block ? null : POLL_TIMEOUT_US);
+    if ($ready === false) {
+        $err = error_get_last();
+        error_clear_last();
+        if ($err !== null && str_contains($err['message'], '[4]')) {
+            continue; // Reintenta tras EINTR provocado por una recarga o parada.
+        }
+        throw new \RuntimeException($err['message'] ?? 'stream_select failed');
+    }
+    if ($ready === 0) {
+        continue;
+    }
+
+    foreach ($r as $stream) {
+        $id = (int) $stream;
+        $fiber = $waiters[$id];
+        unset($reads[$id], $waiters[$id]);
+        $step($fiber);
+    }
+    foreach ($w as $stream) {
+        $id = (int) $stream;
+        $fiber = $waiters[$id];
+        unset($writes[$id], $waiters[$id]);
+        $step($fiber);
+    }
+}
+```
+
+Sigue estas reglas al escribir un bucle concurrente con Fibers:
+
+- **Reutiliza Fibers en un pool:** crear un `\Fiber` nuevo por petición reserva y libera una pila C de 2 MiB cada vez. Un pool fijo de hasta `128` Fibers evita ese coste.
+- **Espera en reposo y sondea bajo carga:** llama a `receive()` cuando no haya Fibers activos para dormir con cero uso de CPU. Mientras haya Fibers esperando sockets, pasa un timeout corto a `stream_select()` para sondear `tryReceive()`. Pasa `null` al drenar o a capacidad máxima. Reintenta `stream_select()` tras `EINTR`.
+- **Suelta las referencias antes de aparcar el Fiber:** asigna `$exchange = null` en el bloque `finally` del Fiber y en el bucle de aceptación. Rapira libera el hueco y los archivos temporales de subida al desaparecer la última referencia.
+- **Drena los Fibers activos tras `ClosedException`:** después de recibir `ClosedException`, deja de llamar a `tryReceive()`. Termina todos los Fibers en curso antes de salir del bucle.
+- **Mantén secuenciales los manejadores de CPU o E/S bloqueante:** los controladores bloqueantes (como PDO estándar) y el trabajo limitado por CPU no se solapan en Fibers. Usa el bucle secuencial con `receive()` para esas cargas. Escala la concurrencia con `http.pool.workers`.
+
+> [!TIP]
+> **Uso de `revolt/event-loop` o Amphp**
+> Las librerías PHP no bloqueantes basadas en `revolt/event-loop` siguen el mismo ciclo. Espera en `receive()` cuando no haya peticiones activas. Sondea `tryReceive()` con un temporizador periódico corto mientras haya trabajo en curso. Drena los Fibers activos tras `ClosedException`.
 
 ## Cómo termina el bucle
 

@@ -35,7 +35,7 @@ Las aplicaciones PHP pueden emitir spans hijos mediante [`rapira/opentelemetry`]
 
 Cada hilo worker de los dispatchers HTTP y gRPC puede mantener hasta 128 unidades sin finalizar concurrentemente para que los bucles de eventos con PHP Fibers multiplexen trabajo limitado por E/S usando `tryReceive()`. Rapira reserva concesiones de presupuesto de cuerpo por unidad hasta que PHP lee la carga, libera los búferes de cuerpo y multipart de Rust justo tras la memoización, extiende `max_execution_time` y la actividad del watchdog cuando finalizan unidades concurrentes y recupera pilas C filtradas de Fibers durante el cierre anómalo de la petición.
 
-Consulta [Modo Dispatcher](/es/docs/dispatcher/) y [gRPC](/es/docs/grpc/).
+Consulta [Modo Dispatcher](/es/docs/dispatcher/#concurrent-exchanges) y [gRPC](/es/docs/grpc/#concurrent-calls).
 
 ### Límites de Connect JSON, velocidad de estáticos y correcciones de runtime {#v0-11-0-fixes icon="package"}
 

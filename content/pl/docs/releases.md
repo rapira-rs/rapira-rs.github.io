@@ -35,7 +35,7 @@ Aplikacje PHP mogą wysyłać spany podrzędne przez [`rapira/opentelemetry`](ht
 
 Każdy wątek workera dyspozytora HTTP i gRPC może utrzymywać jednocześnie do 128 niezakończonych jednostek, pozwalając pętlom zdarzeń na PHP Fibers multipleksować zadania ograniczone przez I/O przez `tryReceive()`. Rapira rezerwuje budżet treści żądania dla każdej jednostki do odczytania danych przez PHP, natychmiast zwalnia bufory treści i multipart po stronie Rusta po memoizacji, przedłuża `max_execution_time` oraz aktywność watchdoga przy zamykaniu współbieżnych jednostek i odzyskuje wyciekłe stosy C Fiberów podczas nieczystego zamykania żądania.
 
-Zobacz [Tryb Dispatcher](/pl/docs/dispatcher/) oraz [gRPC](/pl/docs/grpc/).
+Zobacz [Tryb Dispatcher](/pl/docs/dispatcher/#concurrent-exchanges) oraz [gRPC](/pl/docs/grpc/#concurrent-calls).
 
 ### Limity Connect JSON, szybkość plików statycznych i poprawki runtime {#v0-11-0-fixes icon="package"}
 

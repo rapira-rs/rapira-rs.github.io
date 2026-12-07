@@ -123,8 +123,9 @@ scrape_configs:
 | `rapira_requests_queued` | gauge | `pool` | 在线程池队列中等待的工作单元数。 |
 | `rapira_script_restarts_total` | counter | `pool` | worker 线程上的应用回收次数（`max_requests`、重载或致命错误）。 |
 | `rapira_build_info` | gauge | `version`、`php_version` | Rapira 及链接的 PHP 版本（值始终为 `1`）。 |
+| `rapira_otel_spans_dropped_total` | counter | 无 | 因 ID 无效或批处理队列已满而被丢弃的 OpenTelemetry span。 |
 
-请求计数器仅统计 PHP 线程池工作，不包含在分派到 PHP 之前已处理的流量（如静态文件、格式错误的 HTTP 请求、gRPC 认证拒绝、无效 JSON、健康检查和反射）。已完成的 gRPC `fail()` 计为已处理而非宿主失败，且后续 Connect JSON 转换错误也不会增加 `rapira_requests_failed_total`。不要使用 `rapira_requests_failed_total` 统计非 OK 的 gRPC 状态。
+`rapira_otel_spans_dropped_total` 仅在启用 [OpenTelemetry](/zh/docs/opentelemetry/#monitoring) 时出现。请求计数器仅统计 PHP 线程池工作，不包含在分派到 PHP 之前已处理的流量（如静态文件、格式错误的 HTTP 请求、gRPC 认证拒绝、无效 JSON、健康检查和反射）。已完成的 gRPC `fail()` 计为已处理而非宿主失败，且后续 Connect JSON 转换错误也不会增加 `rapira_requests_failed_total`。不要使用 `rapira_requests_failed_total` 统计非 OK 的 gRPC 状态。
 
 计数器仅在服务器重启时重置。抓取操作直接读取进程内内存，不访问 `/proc`。
 

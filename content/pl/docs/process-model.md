@@ -63,7 +63,7 @@ kill -TERM "$(cat /run/rapira.pid)"   # Wygaś połączenia i zatrzymaj.
 
 ### Zatrzymywanie
 
-Po sygnale `SIGTERM`, `SIGINT`, `SIGQUIT` (lub `Ctrl-C` / `Ctrl-Break` na Windowsie) Rapira przestaje przyjmować nowe połączenia. Wygasza otwarte połączenia przez `[server].stop_timeout_secs - 5` sekund (lub połowę limitu, gdy poniżej 10 sekund). Domyślne `30` sekund daje 25 sekund na wygaszanie i 5 sekund na zamknięcie PHP.
+Po sygnale `SIGTERM`, `SIGINT`, `SIGQUIT` (lub `Ctrl-C` / `Ctrl-Break` na Windowsie) Rapira przestaje przyjmować nowe połączenia. Wygasza otwarte połączenia przez `[server].stop_timeout_secs - 5` sekund (lub połowę limitu, gdy poniżej 10 sekund). Domyślne `30` sekund daje 25 sekund na wygaszanie i 5 sekund na zamknięcie PHP. Gdy włączone jest [OpenTelemetry](/pl/docs/opentelemetry/#monitoring), Rapira opróżnia zbuforowane spany w pozostałym budżecie czasu `stop_timeout_secs` po zatrzymaniu workerów PHP.
 
 Jeśli upłynie limit czasu zatrzymania, Rapira kończy działanie natychmiast (kod `0` przy zatrzymaniu przez operatora albo `1` po awarii nasłuchu). Zobacz [Kody wyjścia](/pl/docs/cli#exit-codes).
 

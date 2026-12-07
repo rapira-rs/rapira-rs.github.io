@@ -83,7 +83,7 @@ Open `php://input` inside the handler for each request. Reusing a handle from an
 > [!WARNING]
 > Static properties, singletons, registries, and `ini_set()` changes persist across requests. Use [Classic mode](/docs/classic) until your application resets global state cleanly.
 
-## Shutdown functions
+## Shutdown functions {#shutdown-functions}
 
 A worker cycle runs from entry script start to exit. PHP runs shutdown functions registered before the loop once at the end of the cycle. PHP runs shutdown functions registered inside the handler at the end of that request in the app's current directory.
 

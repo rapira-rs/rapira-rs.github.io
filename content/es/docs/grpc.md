@@ -323,7 +323,7 @@ $call->fail(new Rapira\Grpc\Status(
 
 `StatusCode` contiene los 16 códigos de error gRPC y no tiene caso `Ok`. Un `respond()` correcto envía `OK`, y `fail()` envía estados de error.
 
-Un tercer argumento opcional en `Status` acepta una lista de objetos `Rapira\Grpc\ErrorDetail` (URL de tipo protobuf más bytes del mensaje serializado). gRPC y gRPC-Web envían los detalles en `grpc-status-details-bin`; Connect los incluye en el cuerpo JSON del error.
+Un tercer argumento opcional en `Status` acepta una lista de objetos `Rapira\Grpc\ErrorDetail` (URL de tipo protobuf más bytes del mensaje serializado). gRPC y gRPC-Web envían los detalles en `grpc-status-details-bin`; Connect los incluye en el cuerpo JSON del error. Crea `ErrorDetail` con su constructor; `ReflectionClass::newInstanceWithoutConstructor()` lanza `ReflectionException`.
 
 Rapira no captura `Rapira\Grpc\Exception\GrpcException` automáticamente. Captúrala y pasa `$e->status` a `fail()`.
 
@@ -339,7 +339,7 @@ Un interceptor también puede rechazar una llamada antes de que PHP se ejecute c
 
 Lee los metadatos de la petición desde `$call->getContext()->metadata`. `values($name)` devuelve todos los valores para `$name` en orden de llegada (sin distinguir mayúsculas/minúsculas). El array de solo lectura `entries` almacena nombres en minúsculas.
 
-Rapira elimina las cabeceras de transporte (`grpc-timeout`, `content-type`, `te`) y descarta los valores de texto ASCII no imprimibles. Para claves `-bin`, Rapira divide los valores por `,`, decodifica cada fragmento de base64 a bytes sin procesar y descarta los fragmentos que fallan al decodificarse.
+Rapira elimina las cabeceras de transporte (`grpc-timeout`, `content-type`, `te`) y descarta los valores de texto ASCII no imprimibles. Para claves `-bin`, Rapira divide los valores por `,`, decodifica cada fragmento de base64 a bytes sin procesar y descarta los fragmentos que fallan al decodificarse. Cuando [OpenTelemetry](/es/docs/opentelemetry/#host-spans) está activado, Rapira sustituye los metadatos `traceparent` entrantes por el contexto del span de servidor del host y conserva `tracestate` y `baggage`. Cuando OpenTelemetry está desactivado, las cabeceras de traza pasan a PHP sin cambios.
 
 Establece los metadatos de respuesta antes de llamar a `respond()` o `fail()`:
 
@@ -514,7 +514,7 @@ curl -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:50051/grpc.hea
 - Los mensajes admiten compresión gzip; otras codificaciones devuelven `UNIMPLEMENTED`.
 - Las peticiones a servicios PHP tienen límites fijos de 4 MiB para el cuerpo y 4 MiB para el mensaje descomprimido (`RESOURCE_EXHAUSTED` por encima del límite).
 - Una respuesta PHP que falla al codificarse como Connect JSON devuelve `INTERNAL` y registra una advertencia (el protobuf binario omite la conversión JSON).
-- La decodificación JSON de Connect no limita la memoria de los elementos decodificados. Una petición JSON de 4 MiB con muchas entradas repeated o map puede consumir cientos de MiB (o más de 1 GiB para `Struct`/`ListValue`). Para clientes no confiables, coloca un proxy delante de Rapira para limitar el tamaño de la petición descomprimida.
+- La decodificación JSON de peticiones Connect limita la memoria de los elementos decodificados a 32 MiB por campo y la profundidad de anidamiento de protobuf a 100. Las peticiones que superan cualquiera de estos límites devuelven `INVALID_ARGUMENT` antes de ejecutar PHP. Para clientes no confiables, coloca un proxy delante de Rapira para limitar el tamaño de la petición descomprimida.
 - `$call->getContext()->tls` es siempre `null`. Termina TLS en un proxy (usando HTTP/2 hacia Rapira para gRPC nativo).
 - Keepalive de HTTP/2 envía un PING tras `grpc.keepalive_interval_secs` de inactividad (por defecto `10` s) y cierra la conexión tras `grpc.keepalive_timeout_secs` (por defecto `10` s) sin respuesta. Estas claves no se aplican a clientes HTTP/1.1.
 
@@ -547,7 +547,7 @@ El límite de cuerpo de petición de 4 MiB incluye el prefijo de trama de mensaj
 <summary>¿Qué límites se aplican a <code>google.protobuf.Any</code> en respuestas JSON?</summary>
 <div class="faq-answer">
 
-La codificación JSON de Connect decodifica cada carga útil `google.protobuf.Any` con un presupuesto de 32 MiB. Superar ese presupuesto devuelve `INTERNAL` y registra una advertencia. Los clientes protobuf binarios omiten esta conversión.
+La codificación JSON de respuestas Connect decodifica cada carga útil `google.protobuf.Any` con un presupuesto separado de 32 MiB. Superar ese presupuesto devuelve `INTERNAL` y registra una advertencia. Los clientes protobuf binarios omiten esta conversión.
 
 </div>
 </details>

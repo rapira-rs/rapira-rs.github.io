@@ -27,3 +27,7 @@ HTTP and gRPC can run together in one server with separate entry scripts. See [g
 ## Metrics and health checks
 
 An optional `[observability]` section starts a separate non-PHP listener thread. `[observability.metrics]` enables Prometheus metrics at `/metrics`. `[observability.probes]` enables `/livez` and `/readyz` health probes. See [Metrics and health checks](/docs/observability).
+
+## OpenTelemetry
+
+An optional `[otel]` section (or `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, or `OTEL_EXPORTER_OTLP_ENDPOINT`) exports distributed traces over OTLP (`http/protobuf`, `http/json`, or `grpc`) in Rapira `v0.11.0` and later. Rapira creates host server spans for HTTP and gRPC requests, replaces incoming `traceparent` headers, and lets PHP submit child spans via `Rapira\OpenTelemetry\export_span()`. See [OpenTelemetry](/docs/opentelemetry/).

@@ -16,7 +16,7 @@ rapira pack <APP_DIR> -o <PATH>
 
 Run an unpacked `rapira` binary with no arguments to print usage help. Run `rapira serve --help` or `rapira pack --help` for subcommand help, and `rapira --version` for the installed version.
 
-`rapira serve` accepts no configuration flags; set modes, worker counts, and listen addresses in `rapira.toml`. Only `RUST_LOG` and `NO_COLOR` override stderr logging, while `PHPRC` and `PHP_INI_SCAN_DIR` control `php.ini` discovery. See [Configuration](/docs/configuration).
+`rapira serve` accepts no configuration flags; set modes, worker counts, and listen addresses in `rapira.toml`. `RUST_LOG` and `NO_COLOR` override stderr logging, `PHPRC` and `PHP_INI_SCAN_DIR` control `php.ini` discovery, and `OTEL_*` variables configure [OpenTelemetry](/docs/opentelemetry/#configuration). See [Configuration](/docs/configuration).
 
 ## Running PHP CLI commands {#php-cli}
 

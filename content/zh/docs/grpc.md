@@ -323,7 +323,7 @@ $call->fail(new Rapira\Grpc\Status(
 
 `StatusCode` 包含 16 个 gRPC 错误码，没有 `Ok` 成员。成功的 `respond()` 发送 `OK`，`fail()` 发送错误状态。
 
-`Status` 的可选第三个参数接受 `Rapira\Grpc\ErrorDetail` 对象列表（protobuf 类型 URL 加序列化的消息字节）。gRPC 和 gRPC-Web 在 `grpc-status-details-bin` 中发送详细信息；Connect 将它们包含在 JSON 错误体中。
+`Status` 的可选第三个参数接受 `Rapira\Grpc\ErrorDetail` 对象列表（protobuf 类型 URL 加序列化的消息字节）。gRPC 和 gRPC-Web 在 `grpc-status-details-bin` 中发送详细信息；Connect 将它们包含在 JSON 错误体中。请通过构造函数创建 `ErrorDetail`；`ReflectionClass::newInstanceWithoutConstructor()` 会抛出 `ReflectionException`。
 
 Rapira 不会自动捕获 `Rapira\Grpc\Exception\GrpcException`。请自行捕获并将 `$e->status` 传给 `fail()`。
 
@@ -339,7 +339,7 @@ Rapira 不会自动捕获 `Rapira\Grpc\Exception\GrpcException`。请自行捕�
 
 从 `$call->getContext()->metadata` 读取请求元数据。`values($name)` 按到达顺序返回 `$name` 的所有值（不区分大小写）。只读的 `entries` 数组以小写名称存储键。
 
-Rapira 会移除传输层请求头（`grpc-timeout`、`content-type`、`te`），并丢弃非可打印 ASCII 的文本值。对于 `-bin` 键，Rapira 按 `,` 分割值、对每段进行 base64 解码为原始字节，并丢弃解码失败的段。
+Rapira 会移除传输层请求头（`grpc-timeout`、`content-type`、`te`），并丢弃非可打印 ASCII 的文本值。对于 `-bin` 键，Rapira 按 `,` 分割值、对每段进行 base64 解码为原始字节，并丢弃解码失败的段。启用 [OpenTelemetry](/zh/docs/opentelemetry/#host-spans) 时，Rapira 会将传入的 `traceparent` 元数据替换为宿主服务端 span 上下文，同时保留 `tracestate` 和 `baggage`。禁用 OpenTelemetry 时，追踪请求头会原样传递给 PHP。
 
 在调用 `respond()` 或 `fail()` 前设置响应元数据：
 
@@ -514,7 +514,7 @@ curl -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:50051/grpc.hea
 - 消息支持 gzip 压缩；其他编码返回 `UNIMPLEMENTED`。
 - PHP 服务请求具有固定的 4 MiB 请求体限制和 4 MiB 解压后消息限制（超出限制返回 `RESOURCE_EXHAUSTED`）。
 - 无法编码为 Connect JSON 的 PHP 响应会返回 `INTERNAL` 并记录警告（二进制 protobuf 跳过 JSON 转换）。
-- Connect JSON 解码不限制已解码元素的内存占用。包含大量重复项或 map 项的 4 MiB JSON 请求可能占用数百 MiB 内存（对于 `Struct`/`ListValue` 甚至超过 1 GiB）。面向不可信客户端时，请在 Rapira 前部署代理以限制解压后的请求大小。
+- Connect JSON 请求解码将每个字段的已解码元素内存限制为 32 MiB，并将 protobuf 嵌套深度限制为 100。超出任一限制的请求会在 PHP 运行前返回 `INVALID_ARGUMENT`。面向不可信客户端时，请在 Rapira 前部署代理以限制解压后的请求大小。
 - `$call->getContext()->tls` 始终为 `null`。请在代理处终结 TLS（原生 gRPC 需配置代理以 HTTP/2 回源到 Rapira）。
 - HTTP/2 keepalive 在空闲 `grpc.keepalive_interval_secs`（默认 `10` 秒）后发送 PING，如果在 `grpc.keepalive_timeout_secs`（默认 `10` 秒）内未收到应答则关闭连接。这些键不适用于 HTTP/1.1 客户端。
 
@@ -547,7 +547,7 @@ Windows 提供相同的 gRPC 监听器、`[grpc.auth]` 拦截器和 PHP API，�
 <summary>JSON 响应中的 <code>google.protobuf.Any</code> 有哪些限制？</summary>
 <div class="faq-answer">
 
-Connect JSON 编码会以 32 MiB 的预算解码每个 `google.protobuf.Any` 负载。超出该预算会返回 `INTERNAL` 并记录警告。二进制 protobuf 客户端跳过此转换。
+Connect JSON 响应编码会以独立的 32 MiB 预算解码每个 `google.protobuf.Any` 负载。超出该预算会返回 `INTERNAL` 并记录警告。二进制 protobuf 客户端跳过此转换。
 
 </div>
 </details>

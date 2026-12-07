@@ -323,7 +323,7 @@ $call->fail(new Rapira\Grpc\Status(
 
 `StatusCode` contains the 16 gRPC error codes and has no `Ok` case. A successful `respond()` sends `OK`, and `fail()` sends error statuses.
 
-An optional third argument to `Status` accepts a list of `Rapira\Grpc\ErrorDetail` objects (protobuf type URL plus serialized message bytes). gRPC and gRPC-Web send details in `grpc-status-details-bin`; Connect includes them in the JSON error body.
+An optional third argument to `Status` accepts a list of `Rapira\Grpc\ErrorDetail` objects (protobuf type URL plus serialized message bytes). gRPC and gRPC-Web send details in `grpc-status-details-bin`; Connect includes them in the JSON error body. Construct `ErrorDetail` directly; `ReflectionClass::newInstanceWithoutConstructor()` throws `ReflectionException`.
 
 Rapira does not catch `Rapira\Grpc\Exception\GrpcException` automatically. Catch it and pass `$e->status` to `fail()`.
 
@@ -339,7 +339,7 @@ An interceptor can also reject a call before PHP runs with its own status, such 
 
 Read request metadata from `$call->getContext()->metadata`. `values($name)` returns all values for `$name` in arrival order (case-insensitive). The read-only `entries` array stores lowercase names.
 
-Rapira strips transport headers (`grpc-timeout`, `content-type`, `te`) and drops non-printable ASCII text values. For `-bin` keys, Rapira splits values on `,`, base64-decodes each piece into raw bytes, and drops pieces that fail to decode.
+Rapira strips transport headers (`grpc-timeout`, `content-type`, `te`) and drops non-printable ASCII text values. For `-bin` keys, Rapira splits values on `,`, base64-decodes each piece into raw bytes, and drops pieces that fail to decode. When [OpenTelemetry](/docs/opentelemetry/#host-spans) is enabled, Rapira replaces incoming `traceparent` metadata with the host server span context while preserving `tracestate` and `baggage`. When OpenTelemetry is disabled, trace headers pass to PHP unchanged.
 
 Set response metadata before calling `respond()` or `fail()`:
 
@@ -514,7 +514,7 @@ curl -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:50051/grpc.hea
 - Messages support gzip compression; other encodings return `UNIMPLEMENTED`.
 - PHP service requests have fixed 4 MiB body and 4 MiB decompressed-message limits (`RESOURCE_EXHAUSTED` above the limit).
 - A PHP response that fails Connect JSON encoding returns `INTERNAL` and logs a warning (binary protobuf skips JSON conversion).
-- Connect JSON decoding does not bound decoded element memory. A 4 MiB JSON request with many repeated or map entries can use hundreds of MiB (or over 1 GiB for `Struct`/`ListValue`). For untrusted clients, put a proxy in front of Rapira to limit decompressed request size.
+- Connect JSON request decoding limits decoded element memory to 32 MiB per field and protobuf nesting depth to 100. Requests that exceed either limit return `INVALID_ARGUMENT` before PHP runs. For untrusted clients, put a proxy in front of Rapira to limit decompressed request size.
 - `$call->getContext()->tls` is always `null`. Terminate TLS at a proxy (using HTTP/2 upstream to Rapira for native gRPC).
 - HTTP/2 keepalive sends a PING after `grpc.keepalive_interval_secs` idle (default `10` s) and closes the connection after `grpc.keepalive_timeout_secs` (default `10` s) without an answer. These keys do not apply to HTTP/1.1 clients.
 
@@ -547,7 +547,7 @@ The 4 MiB request-body limit includes the five-byte message frame prefix. Built-
 <summary>What limits apply to <code>google.protobuf.Any</code> in JSON responses?</summary>
 <div class="faq-answer">
 
-Connect JSON encoding decodes each `google.protobuf.Any` payload with a 32 MiB budget. Exceeding that budget returns `INTERNAL` and logs a warning. Binary protobuf clients skip this conversion.
+Connect JSON response encoding decodes each `google.protobuf.Any` payload under a separate 32 MiB budget. Exceeding that budget returns `INTERNAL` and logs a warning. Binary protobuf clients skip this conversion.
 
 </div>
 </details>

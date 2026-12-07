@@ -123,8 +123,9 @@ The `pool` label is `http` or `grpc`. One unit of work is one HTTP exchange or g
 | `rapira_requests_queued` | gauge | `pool` | Units waiting in the pool queue. |
 | `rapira_script_restarts_total` | counter | `pool` | App recycles on worker threads (`max_requests`, reloads, or fatal errors). |
 | `rapira_build_info` | gauge | `version`, `php_version` | Rapira and linked PHP versions (value always `1`). |
+| `rapira_otel_spans_dropped_total` | counter | none | OpenTelemetry spans dropped due to invalid IDs or a full batch queue. |
 
-Request counters track PHP pool work only. They exclude traffic handled before PHP dispatch, such as static files, malformed HTTP requests, gRPC auth rejections, invalid JSON, health checks, and reflection. A completed gRPC `fail()` counts as handled, not as a host failure, and later Connect JSON conversion errors do not increment `rapira_requests_failed_total`. Do not use `rapira_requests_failed_total` to count non-OK gRPC statuses.
+`rapira_otel_spans_dropped_total` appears only when [OpenTelemetry](/docs/opentelemetry/#monitoring) is enabled. Request counters track PHP pool work only. They exclude traffic handled before PHP dispatch, such as static files, malformed HTTP requests, gRPC auth rejections, invalid JSON, health checks, and reflection. A completed gRPC `fail()` counts as handled, not as a host failure, and later Connect JSON conversion errors do not increment `rapira_requests_failed_total`. Do not use `rapira_requests_failed_total` to count non-OK gRPC statuses.
 
 Counters reset only on server restart. Scrapes read in-process memory without touching `/proc`.
 

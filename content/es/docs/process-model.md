@@ -63,7 +63,7 @@ kill -TERM "$(cat /run/rapira.pid)"   # Drenar conexiones y detener.
 
 ### Parada
 
-Con `SIGTERM`, `SIGINT`, `SIGQUIT` (o `Ctrl-C` / `Ctrl-Break` en Windows), Rapira deja de aceptar nuevas conexiones. Drena las conexiones abiertas durante `[server].stop_timeout_secs - 5` segundos (o la mitad del timeout si es menor de 10 segundos). El valor predeterminado de `30` segundos da 25 segundos de drenaje y 5 segundos para el cierre de PHP.
+Con `SIGTERM`, `SIGINT`, `SIGQUIT` (o `Ctrl-C` / `Ctrl-Break` en Windows), Rapira deja de aceptar nuevas conexiones. Drena las conexiones abiertas durante `[server].stop_timeout_secs - 5` segundos (o la mitad del timeout si es menor de 10 segundos). El valor predeterminado de `30` segundos da 25 segundos de drenaje y 5 segundos para el cierre de PHP. Cuando [OpenTelemetry](/es/docs/opentelemetry/#monitoring) está activado, Rapira vacía los spans almacenados en búfer dentro del presupuesto restante de `stop_timeout_secs` después de que los workers de PHP se detengan.
 
 Si el timeout de parada expira, Rapira sale inmediatamente (código `0` para una parada del operador, o `1` tras un fallo de escucha). Consulta [Códigos de salida](/es/docs/cli#exit-codes).
 

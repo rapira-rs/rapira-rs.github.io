@@ -27,3 +27,7 @@ HTTP и gRPC могут работать вместе в одном сервер
 ## Метрики и проверки работоспособности
 
 Необязательная секция `[observability]` запускает отдельный поток слушателя, не связанный с PHP. `[observability.metrics]` включает метрики Prometheus по пути `/metrics`. `[observability.probes]` включает пробы состояния `/livez` и `/readyz`. Подробнее см. на странице [Метрики и проверки состояния](/ru/docs/observability/).
+
+## OpenTelemetry
+
+Необязательная секция `[otel]` (либо `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` или `OTEL_EXPORTER_OTLP_ENDPOINT`) экспортирует распределённые трейсы по OTLP (`http/protobuf`, `http/json` или `grpc`) в Rapira `v0.11.0` и новее. Rapira создаёт серверные спаны хоста для запросов HTTP и gRPC, заменяет входящие заголовки `traceparent` и позволяет PHP отправлять дочерние спаны через `Rapira\OpenTelemetry\export_span()`. Подробнее см. на странице [OpenTelemetry](/ru/docs/opentelemetry/).

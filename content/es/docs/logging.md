@@ -41,6 +41,7 @@ Las claves coinciden **por prefijo**, de modo que `h2` también coincide con `h2
 | `grpc` | Escuchas gRPC, fallos de transporte, apagado |
 | `net` | Bucles de aceptación y errores de aceptación de escuchas HTTP y gRPC |
 | `observability` | [Escucha de métricas y sondas](/es/docs/observability): escucha, drenaje, fallos |
+| `otel` | [OpenTelemetry](/es/docs/opentelemetry/#monitoring): advertencias de ID de span PHP no válido y advertencias de vaciado en el apagado |
 | `php` | Salida y diagnósticos de PHP |
 | `app` | Registros de aplicación escritos con `\Rapira\log()` |
 

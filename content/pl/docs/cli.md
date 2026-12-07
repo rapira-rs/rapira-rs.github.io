@@ -16,7 +16,7 @@ rapira pack <APP_DIR> -o <PATH>
 
 Uruchom niespakowany plik binarny `rapira` bez argumentów, aby wypisać pomoc użycia. Uruchom `rapira serve --help` lub `rapira pack --help`, aby uzyskać pomoc podpolecenia, oraz `rapira --version`, aby wyświetlić zainstalowaną wersję.
 
-`rapira serve` nie przyjmuje flag konfiguracyjnych; ustawiaj tryby, liczbę workerów i adresy nasłuchu w `rapira.toml`. Tylko `RUST_LOG` i `NO_COLOR` nadpisują logowanie na stderr, natomiast `PHPRC` i `PHP_INI_SCAN_DIR` kontrolują wyszukiwanie `php.ini`. Zobacz [Konfiguracja](/pl/docs/configuration).
+`rapira serve` nie przyjmuje flag konfiguracyjnych; ustawiaj tryby, liczbę workerów i adresy nasłuchu w `rapira.toml`. `RUST_LOG` i `NO_COLOR` nadpisują logowanie na stderr, `PHPRC` i `PHP_INI_SCAN_DIR` kontrolują wyszukiwanie `php.ini`, a zmienne `OTEL_*` konfigurują [OpenTelemetry](/pl/docs/opentelemetry/#configuration). Zobacz [Konfiguracja](/pl/docs/configuration).
 
 ## Uruchamianie poleceń PHP CLI {#php-cli}
 

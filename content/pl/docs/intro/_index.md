@@ -27,3 +27,7 @@ HTTP i gRPC mogą działać razem w jednym serwerze z osobnymi skryptami wejści
 ## Metryki i kontrole stanu
 
 Opcjonalna sekcja `[observability]` uruchamia osobny wątek nasłuchu bez PHP. `[observability.metrics]` włącza metryki Prometheus pod ścieżką `/metrics`. `[observability.probes]` włącza sondy stanu `/livez` i `/readyz`. Zobacz [Metryki i kontrole stanu](/pl/docs/observability).
+
+## OpenTelemetry
+
+Opcjonalna sekcja `[otel]` (lub `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` albo `OTEL_EXPORTER_OTLP_ENDPOINT`) eksportuje ślady rozproszone przez OTLP (`http/protobuf`, `http/json` lub `grpc`) w wersji Rapira `v0.11.0` i nowszych. Rapira tworzy spany serwera hosta dla żądań HTTP i gRPC, zastępuje przychodzące nagłówki `traceparent` i umożliwia PHP przesyłanie spanów podrzędnych przez `Rapira\OpenTelemetry\export_span()`. Zobacz [OpenTelemetry](/pl/docs/opentelemetry/).

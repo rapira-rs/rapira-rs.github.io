@@ -41,6 +41,7 @@ Klucze dopasowują się **po prefiksie**, więc `h2` pasuje też do `h2::codec` 
 | `grpc` | Nasłuchy gRPC, błędy transportu, zamykanie |
 | `net` | Pętle akceptowania nasłuchów HTTP i gRPC oraz błędy akceptowania |
 | `observability` | [Nasłuch metryk i sond](/pl/docs/observability): nasłuch, wygaszanie, awarie |
+| `otel` | [OpenTelemetry](/pl/docs/opentelemetry/#monitoring): ostrzeżenia o nieprawidłowych identyfikatorach spanów PHP i ostrzeżenia opróżniania bufora przy zamykaniu |
 | `php` | Wyjście i diagnostyka z PHP |
 | `app` | Wpisy aplikacji zapisane przez `\Rapira\log()` |
 

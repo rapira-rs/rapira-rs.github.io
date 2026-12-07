@@ -9,7 +9,7 @@ description: "rapira.toml 的所有键、类型、默认值与校验规则。"
 rapira serve /etc/rapira/rapira.toml
 ```
 
-请至少配置一个协议配置节：`[http]`、`[grpc]`，或同时配置两者。可选配置节包括 `[observability]`（指标与健康探针）、`[server]`（服务器级设置）和 `[log]`（stderr 日志）。省略的键将使用内置默认值。
+请至少配置一个协议配置节：`[http]`、`[grpc]`，或同时配置两者。可选配置节包括 `[observability]`（指标与健康探针）、`[otel]`（OpenTelemetry 链路追踪导出）、`[server]`（服务器级设置）和 `[log]`（stderr 日志）。省略的键将使用内置默认值。
 
 > [!NOTE]
 > **从 v0.9 升级？** v0.10 将 `[supervisor]` 重命名为 `[server]`，将 `process_control_timeout_secs` 重命名为 `stop_timeout_secs`，将 `processes` 重命名为 `workers`，并移除了 `max_memory_mb` 和 `io_threads`。请参阅[破坏性变更与升级指南](/zh/docs/releases/#v0-10-0-breaking-changes)。
@@ -90,6 +90,14 @@ keepalive_timeout_secs = 60           # 可选。
 [observability.metrics]               # 启用 GET /metrics。可单独启用此表、probes 表或两者。
 
 [observability.probes]                # 启用 GET /livez 和 GET /readyz。
+
+[otel]                                # 可选。OpenTelemetry OTLP 链路追踪导出。
+endpoint = "http://127.0.0.1:4318"    # 可选。默认使用 OTEL_* 环境变量、localhost:4318（HTTP）或 localhost:4317（gRPC）。
+protocol = "http/protobuf"            # "http/protobuf"、"http/json" 或 "grpc"。
+service_name = "my-php-app"           # 可选。覆盖 OTEL_SERVICE_NAME。
+
+[otel.headers]                        # 可选。用于 OTLP 请求的元数据头。
+authorization = "Bearer ..."
 
 [server]                              # 可选。服务器级设置。
 pidfile = "/run/rapira.pid"           # 可选。相对路径以本文件所在目录为基准。
@@ -242,6 +250,19 @@ HTTP 和 gRPC 可以在同一台服务器中各自使用独立线程池和入口
 
 请至少启用其中一个子表。两个子表均不接受任何键。
 
+## `[otel]` 小节 {#otel}
+
+配置用于宿主 HTTP 与 gRPC 服务端 span 以及 PHP `Rapira\OpenTelemetry\export_span()` 调用的 OTLP 链路追踪导出。需要在同一文件中配置 `[http]` 或 `[grpc]`。请参阅 [OpenTelemetry](/zh/docs/opentelemetry/)。
+
+| 键 | 类型 | 默认值 | 含义 |
+| --- | --- | --- | --- |
+| `endpoint` | 字符串 | 未设置 | 带主机名的 OTLP `http://` 或 `https://` URL。对于 HTTP 协议，当路径为空或 `/` 时追加 `/v1/traces`；对于 `grpc`，会移除末尾的 `/`。覆盖 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 和 `OTEL_EXPORTER_OTLP_ENDPOINT`。 |
+| `protocol` | `"http/protobuf"` \| `"http/json"` \| `"grpc"` | `"http/protobuf"` | OTLP 传输协议。覆盖 `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` 和 `OTEL_EXPORTER_OTLP_PROTOCOL`。 |
+| `service_name` | 字符串 | 未设置 | 非空的 `service.name` 资源属性。覆盖 `OTEL_SERVICE_NAME` 和 `OTEL_RESOURCE_ATTRIBUTES`。三者均未设置时默认为 `unknown_service:<executable>`（通常为 `unknown_service:rapira`）。 |
+| `[otel.headers]` | 字符串到字符串的表 | 空 | 随 OTLP 导出请求发送的 HTTP 或 gRPC 元数据头。与 `OTEL_EXPORTER_OTLP_TRACES_HEADERS`（若未设置，则为 `OTEL_EXPORTER_OTLP_HEADERS`）合并；环境变量中的请求头会覆盖同名键。 |
+
+当存在 `[otel]`、`OTEL_TRACES_EXPORTER=otlp` 或 OTLP 端点变量非空时，Rapira 会启用 OpenTelemetry，除非设置了 `OTEL_SDK_DISABLED=true` 或 `OTEL_TRACES_EXPORTER=none`。通过标准 `OTEL_*` 环境变量配置采样、批处理、压缩、导出超时、span 限制和资源属性。请参阅[配置与 `OTEL_*` 环境变量](/zh/docs/opentelemetry/#configuration)。
+
 ## `[server]` 小节
 
 服务器级进程设置。请参阅[生产环境部署](/zh/docs/deployment)。
@@ -274,7 +295,7 @@ HTTP 和 gRPC 可以在同一台服务器中各自使用独立线程池和入口
 
 ## 校验规则
 
-Rapira 在启动时会拒绝未知的表、未知的键、位置错误的键和无效的值，而不是回退到默认值。唯一允许开放键名的表是 `[http.pool.env]`、`[grpc.pool.env]` 和 `[log.targets]`。线程池 `env` 表会拒绝空名称、包含 `=` 或 NUL 的名称以及包含 NUL 的值。`[log.targets]` 接受符合[`[log]`](#log)规则的目标名称。worker 数量、请求体大小和上传限制必须至少为 `1`；每个 `*_secs` 键必须在 `1` 到 `86400` 之间（`request_terminate_timeout_secs` 也接受 `0`）。
+Rapira 在启动时会拒绝未知的表、未知的键、位置错误的键和无效的值，而不是回退到默认值。唯一允许开放键名的表是 `[http.pool.env]`、`[grpc.pool.env]`、`[otel.headers]` 和 `[log.targets]`。线程池 `env` 表会拒绝空名称、包含 `=` 或 NUL 的名称以及包含 NUL 的值。`[otel.headers]` 要求有效的 HTTP 请求头名称和值。`[log.targets]` 接受符合[`[log]`](#log)规则的目标名称。worker 数量、请求体大小和上传限制必须至少为 `1`；每个 `*_secs` 键必须在 `1` 到 `86400` 之间（`request_terminate_timeout_secs` 也接受 `0`）。
 
 > [!WARNING]
 > Rapira 仅在启动时读取一次 `rapira.toml`。重载信号（`SIGHUP`、`SIGUSR2`）不会重新加载配置；修改 `rapira.toml` 后请重启 Rapira。

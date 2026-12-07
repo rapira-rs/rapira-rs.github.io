@@ -184,7 +184,7 @@ Dynamiczne pliki binarne zawierają wbudowany względny rpath (`$ORIGIN/../lib/r
 <summary>Jakich bibliotek hosta wymagają dynamiczne archiwa?</summary>
 <div class="faq-answer">
 
-- **Linux:** `lib/rapira/` zawiera `libphp.so`, ICU, libxml2, SQLite, Oniguruma i libpq. Host musi dostarczać OpenSSL 3.0 (OpenSSL 3.3+ dla PHP 8.6), libcurl, zlib i libstdc++. Pakiety `.deb` i `.rpm` deklarują te zależności automatycznie.
+- **Linux:** `lib/rapira/` zawiera `libphp.so`, ICU, libxml2, SQLite i libpq. Host musi dostarczać OpenSSL 3.0 (OpenSSL 3.3+ dla PHP 8.6), libcurl, zlib i libstdc++. Pakiety `.deb` i `.rpm` deklarują te zależności automatycznie.
 - **macOS:** `lib/rapira/` zawiera `libphp.dylib` i wszystkie biblioteki niesystemowe.
 - **Windows:** zainstaluj [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) pasujący do Twojej architektury (`x64` lub `ARM64`).
 
@@ -261,7 +261,7 @@ mode = "classic"
 
 Obraz zawiera `/usr/local/bin/rapira`, PHP w `/usr/local` oraz `/usr/local/lib/libphp.so`. `PHP_VERSION` przechowuje dokładną wersję poprawkową PHP. W PHP 8.4 OPcache jest osobnym plikiem `opcache.so` z plikiem INI, który go włącza; w PHP 8.5 i PHP 8.6 OPcache jest wbudowany w `libphp.so`. Standardowy obraz zachowuje `/usr/local/bin/php` dla poleceń CLI, takich jak `bin/console` i `artisan`, ale nie zawiera Composera. Zobacz [Uruchamianie poleceń PHP CLI](/pl/docs/cli/#php-cli).
 
-Wszystkie obrazy zawierają `bcmath`, `intl`, `mbstring`, `pdo_pgsql`, `pgsql` i `sodium`. Obrazy PHP 8.4 i PHP 8.5 zawierają również `igbinary`. Rapira nie dołącza rozszerzenia `redis`.
+Wszystkie obrazy zawierają `bcmath`, `intl`, `mbstring`, `pdo_pgsql`, `pgsql` i `sodium`. Obrazy PHP 8.6 budują `mbstring` z `--disable-mbregex` (bez Onigurumy). Obrazy PHP 8.4 i PHP 8.5 zawierają również `igbinary`. Rapira nie dołącza rozszerzenia `redis`.
 
 Standardowe obrazy zachowują oficjalne skrypty pomocnicze PHP: `docker-php-ext-install`, `docker-php-ext-enable`, `docker-php-ext-configure`, `docker-php-source` i `docker-php-entrypoint`. Instaluj wyłącznie rozszerzenia zgodne z ZTS:
 
@@ -337,7 +337,7 @@ Każdy udany przebieg CI na `main` publikuje niezmienny tag `X.Y.Z-nightly.<shor
 
 Pakiety i archiwa wydań budują PHP z `--disable-all` i następującym zestawem rozszerzeń:
 
-- **Podstawa środowiska uruchomieniowego:** `session`, `filter`, `mbstring`, `iconv`, `ctype`, `tokenizer`, `fileinfo`, `phar` oraz `posix` (Linux i macOS).
+- **Podstawa środowiska uruchomieniowego:** `session`, `filter`, `mbstring` (bez `mbregex` na Linuksie i macOS), `iconv`, `ctype`, `tokenizer`, `fileinfo`, `phar` oraz `posix` (Linux i macOS).
 - **OPcache i PCRE:** JIT włączony na Linuksie i macOS. W PHP 8.4 OPcache jest dostarczany jako osobny plik `opcache.so` (lub `php_opcache.dll` na Windowsie). Zobacz [php.ini](#php-ini).
 - **Sieć i kompresja:** `openssl`, `curl`, `zlib`, `sockets`, `ftp`.
 - **XML:** `libxml`, `dom`, `xml`, `simplexml`, `xmlreader`, `xmlwriter`.
@@ -349,6 +349,8 @@ Pakiety i archiwa wydań budują PHP z `--disable-all` i następującym zestawem
 - **Daty, metadane i tłumaczenia:** `calendar`, `exif`, `gettext`.
 - **Interfejs funkcji zewnętrznych:** `ffi`.
 - **Podstawowe komponenty PHP:** `Core`, `standard`, `SPL`, `date`, `json`, `hash`, `random`, `Reflection`.
+
+Wydania dla Linuksa i macOS oraz obrazy Docker dla PHP 8.6 budują `mbstring` z opcją `--disable-mbregex`. Nie zawierają one Onigurumy ani funkcji `mb_ereg*()` i `mb_split()`. Zamiast tego używaj funkcji PCRE z modyfikatorem `/u`.
 
 Aby dodać rozszerzenia spoza tego zestawu, takie jak `pdo_mysql`, `mongodb` lub `amqp`, zainstaluj lub załaduj rozszerzenia ZTS bez ponownego budowania Rapiry. Zobacz [Rozszerzenia PHP](/pl/docs/php-extensions/). Kompiluj ze źródeł tylko wtedy, gdy chcesz mieć dodatkowe rozszerzenia statycznie wlinkowane w `libphp`. Zobacz [Budowanie ze źródeł](/pl/docs/intro/build-from-source).
 

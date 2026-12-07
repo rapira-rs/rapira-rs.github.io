@@ -184,7 +184,7 @@ rapira --version
 <summary>动态归档文件需要哪些系统库？</summary>
 <div class="faq-answer">
 
-- **Linux：**`lib/rapira/` 包含 `libphp.so`、ICU、libxml2、SQLite、Oniguruma 和 libpq。主机必须提供 OpenSSL 3.0（PHP 8.6 需要 OpenSSL 3.3+）、libcurl、zlib 和 libstdc++。`.deb` 和 `.rpm` 软件包会自动声明这些依赖项。
+- **Linux：**`lib/rapira/` 包含 `libphp.so`、ICU、libxml2、SQLite 和 libpq。主机必须提供 OpenSSL 3.0（PHP 8.6 需要 OpenSSL 3.3+）、libcurl、zlib 和 libstdc++。`.deb` 和 `.rpm` 软件包会自动声明这些依赖项。
 - **macOS：**`lib/rapira/` 包含 `libphp.dylib` 和所有非系统库。
 - **Windows：**安装与你的架构（`x64` 或 `ARM64`）匹配的 [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)。
 
@@ -261,7 +261,7 @@ mode = "classic"
 
 镜像包含 `/usr/local/bin/rapira`、位于 `/usr/local` 下的 PHP 以及 `/usr/local/lib/libphp.so`。`PHP_VERSION` 保存准确的 PHP 补丁版本。在 PHP 8.4 上，OPcache 作为 `opcache.so` 分发并附带启用它的 INI 文件；在 PHP 8.5 和 PHP 8.6 上，OPcache 直接内置于 `libphp.so` 中。标准镜像保留了 `/usr/local/bin/php`，用于运行 `bin/console` 和 `artisan` 等 CLI 命令，但不包含 Composer。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
 
-所有镜像都包含 `bcmath`、`intl`、`mbstring`、`pdo_pgsql`、`pgsql` 和 `sodium`。PHP 8.4 和 PHP 8.5 镜像还包含 `igbinary`。Rapira 不随附 `redis` 扩展。
+所有镜像都包含 `bcmath`、`intl`、`mbstring`、`pdo_pgsql`、`pgsql` 和 `sodium`。PHP 8.6 镜像使用 `--disable-mbregex` 构建 `mbstring`（不含 Oniguruma）。PHP 8.4 和 PHP 8.5 镜像还包含 `igbinary`。Rapira 不随附 `redis` 扩展。
 
 标准镜像保留官方 PHP 辅助脚本：`docker-php-ext-install`、`docker-php-ext-enable`、`docker-php-ext-configure`、`docker-php-source` 和 `docker-php-entrypoint`。请仅安装兼容 ZTS 的扩展：
 
@@ -337,7 +337,7 @@ Dispatcher 模式默认将 multipart 上传暂存到 `/tmp` 下，因此除非 `
 
 发布软件包和归档文件使用 `--disable-all` 及以下扩展集构建 PHP：
 
-- **运行时基础：**`session`、`filter`、`mbstring`、`iconv`、`ctype`、`tokenizer`、`fileinfo`、`phar` 和 `posix`（Linux 和 macOS）。
+- **运行时基础：**`session`、`filter`、`mbstring`（Linux 和 macOS 上不含 `mbregex`）、`iconv`、`ctype`、`tokenizer`、`fileinfo`、`phar` 和 `posix`（Linux 和 macOS）。
 - **OPcache 和 PCRE：**在 Linux 和 macOS 上启用 JIT。在 PHP 8.4 上，OPcache 作为独立的 `opcache.so`（Windows 上为 `php_opcache.dll`）分发。请参阅 [php.ini](#php-ini)。
 - **网络与压缩：**`openssl`、`curl`、`zlib`、`sockets`、`ftp`。
 - **XML：**`libxml`、`dom`、`xml`、`simplexml`、`xmlreader`、`xmlwriter`。
@@ -349,6 +349,8 @@ Dispatcher 模式默认将 multipart 上传暂存到 `/tmp` 下，因此除非 `
 - **日期、图像元数据和翻译：**`calendar`、`exif`、`gettext`。
 - **外部函数接口：**`ffi`。
 - **核心 PHP 组件：**`Core`、`standard`、`SPL`、`date`、`json`、`hash`、`random`、`Reflection`。
+
+Linux 和 macOS 发布版以及 PHP 8.6 Docker 镜像使用 `--disable-mbregex` 构建 `mbstring`。它们不包含 Oniguruma 以及 `mb_ereg*()` 和 `mb_split()` 函数。请改用带 `/u` 修饰符的 PCRE 函数。
 
 如需添加此集合以外的扩展（例如 `pdo_mysql`、`mongodb` 或 `amqp`），无需重新构建 Rapira 即可安装或加载 ZTS 扩展。请参阅 [PHP 扩展](/zh/docs/php-extensions/)。仅当需要将额外扩展静态链接到 `libphp` 中时，才需从源码编译。请参阅[从源码构建](/zh/docs/intro/build-from-source)。
 

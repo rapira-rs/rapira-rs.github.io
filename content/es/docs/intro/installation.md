@@ -184,7 +184,7 @@ Los binarios dinámicos incrustan un rpath relativo (`$ORIGIN/../lib/rapira` en 
 <summary>¿Qué bibliotecas del host requieren los archivos comprimidos dinámicos?</summary>
 <div class="faq-answer">
 
-- **Linux:** `lib/rapira/` incluye `libphp.so`, ICU, libxml2, SQLite, Oniguruma y libpq. El host debe proporcionar OpenSSL 3.0 (OpenSSL 3.3 o posterior para PHP 8.6), libcurl, zlib y libstdc++. Los paquetes `.deb` y `.rpm` declaran estas dependencias automáticamente.
+- **Linux:** `lib/rapira/` incluye `libphp.so`, ICU, libxml2, SQLite y libpq. El host debe proporcionar OpenSSL 3.0 (OpenSSL 3.3 o posterior para PHP 8.6), libcurl, zlib y libstdc++. Los paquetes `.deb` y `.rpm` declaran estas dependencias automáticamente.
 - **macOS:** `lib/rapira/` incluye `libphp.dylib` y todas las bibliotecas que no forman parte del sistema.
 - **Windows:** Instala el [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) correspondiente a tu arquitectura (`x64` o `ARM64`).
 
@@ -261,7 +261,7 @@ mode = "classic"
 
 La imagen contiene `/usr/local/bin/rapira`, PHP en `/usr/local` y `/usr/local/lib/libphp.so`. `PHP_VERSION` contiene la versión de parche exacta de PHP. En PHP 8.4, OPcache se distribuye como `opcache.so` con un archivo INI que lo activa; en PHP 8.5 y PHP 8.6, OPcache está compilado dentro de `libphp.so`. La imagen estándar conserva `/usr/local/bin/php` para comandos CLI como `bin/console` y `artisan`, pero omite Composer. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
 
-Todas las imágenes incluyen `bcmath`, `intl`, `mbstring`, `pdo_pgsql`, `pgsql` y `sodium`. Las imágenes de PHP 8.4 y PHP 8.5 también incluyen `igbinary`. Rapira no incluye la extensión `redis`.
+Todas las imágenes incluyen `bcmath`, `intl`, `mbstring`, `pdo_pgsql`, `pgsql` y `sodium`. Las imágenes de PHP 8.6 compilan `mbstring` con `--disable-mbregex` (sin Oniguruma). Las imágenes de PHP 8.4 y PHP 8.5 también incluyen `igbinary`. Rapira no incluye la extensión `redis`.
 
 Las imágenes estándar conservan los scripts auxiliares oficiales de PHP: `docker-php-ext-install`, `docker-php-ext-enable`, `docker-php-ext-configure`, `docker-php-source` y `docker-php-entrypoint`. Instala solo extensiones compatibles con ZTS:
 
@@ -337,7 +337,7 @@ Cada ejecución correcta de CI en `main` publica una etiqueta inmutable `X.Y.Z-n
 
 Los paquetes y archivos de versión compilan PHP con `--disable-all` y este conjunto de extensiones:
 
-- **Base del runtime:** `session`, `filter`, `mbstring`, `iconv`, `ctype`, `tokenizer`, `fileinfo`, `phar` y `posix` (Linux y macOS).
+- **Base del runtime:** `session`, `filter`, `mbstring` (sin `mbregex` en Linux y macOS), `iconv`, `ctype`, `tokenizer`, `fileinfo`, `phar` y `posix` (Linux y macOS).
 - **OPcache y PCRE:** JIT activado en Linux y macOS. En PHP 8.4, OPcache se incluye como `opcache.so` separado (o `php_opcache.dll` en Windows). Consulta [php.ini](#php-ini).
 - **Red y compresión:** `openssl`, `curl`, `zlib`, `sockets`, `ftp`.
 - **XML:** `libxml`, `dom`, `xml`, `simplexml`, `xmlreader`, `xmlwriter`.
@@ -349,6 +349,8 @@ Los paquetes y archivos de versión compilan PHP con `--disable-all` y este conj
 - **Fechas, metadatos y traducciones:** `calendar`, `exif`, `gettext`.
 - **Interfaz de funciones externas:** `ffi`.
 - **Componentes principales de PHP:** `Core`, `standard`, `SPL`, `date`, `json`, `hash`, `random`, `Reflection`.
+
+Las versiones para Linux y macOS y las imágenes Docker de PHP 8.6 compilan `mbstring` con `--disable-mbregex`. Omiten Oniguruma y las funciones `mb_ereg*()` y `mb_split()`. Usa en su lugar las funciones PCRE con el modificador `/u`.
 
 Para añadir extensiones fuera de este conjunto, como `pdo_mysql`, `mongodb` o `amqp`, instala o carga extensiones ZTS sin recompilar Rapira. Consulta [Extensiones de PHP](/es/docs/php-extensions/). Compila desde el código fuente solo si quieres enlazar extensiones adicionales de forma estática en `libphp`. Consulta [Compilar desde el código](/es/docs/intro/build-from-source).
 

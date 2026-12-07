@@ -3,7 +3,7 @@ title: Budowanie ze źródeł
 description: Wymagania i instrukcje kompilacji Rapiry na Linuksie, macOS i Windowsie.
 ---
 
-Kompiluj Rapirę ze źródeł na Linuksie, macOS lub Windowsie, gdy gotowe pakiety nie pasują do Twojego środowiska. Budowanie wymaga Rusta, zestawu narzędzi C, `libclang` oraz biblioteki PHP ZTS z obsługą osadzania (embed).
+Kompiluj Rapirę ze źródeł na Linuksie, macOS lub Windowsie, gdy gotowe pakiety nie pasują do Twojego środowiska. Budowanie wymaga Rusta, zestawu narzędzi C23, `libclang` oraz biblioteki PHP ZTS z obsługą osadzania (embed).
 
 ## Kiedy budować ze źródeł
 
@@ -15,7 +15,7 @@ Kompiluj Rapirę ze źródeł na Linuksie, macOS lub Windowsie, gdy gotowe pakie
 ## Zestaw narzędzi
 
 - **Rust stable:** zainstaluj przez [rustup](https://rustup.rs/). Plik `rust-toolchain.toml` automatycznie wybiera kanał stable.
-- **Kompilator C:** kompiluje interfejs C Rapiry z nagłówkami PHP. Użyj GCC lub Clanga na Linuksie, Xcode Command Line Tools na macOS albo Visual Studio C++ Build Tools na Windowsie.
+- **Kompilator C23:** kompiluje interfejs C Rapiry z nagłówkami PHP. Na Linuksie użyj GCC 14 lub nowszego albo Clanga 18 lub nowszego. Na macOS użyj Xcode Command Line Tools. Na Windowsie użyj Visual Studio C++ Build Tools.
 - **libclang:** używany przez Bindgen do generowania wiązań Zend API. Zainstaluj `libclang-dev` na Debianie/Ubuntu, `clang-devel` na Fedorze, `clang` na Archu, Xcode Command Line Tools na macOS lub LLVM (`clang.exe` i `libclang.dll`) na Windowsie.
 
 ## PHP z SAPI embed
@@ -52,14 +52,14 @@ Zainstaluj zależności potrzebne do budowania PHP:
 {{< code-tab label="Linux (Debian / Ubuntu)" >}}
 ```bash
 sudo apt-get update
-sudo apt-get install -y build-essential pkg-config curl git autoconf bison re2c libclang-dev llvm-dev libssl-dev libcurl4-openssl-dev libxml2-dev libonig-dev libsqlite3-dev zlib1g-dev libffi-dev libicu-dev libpq-dev libargon2-dev libreadline-dev libsodium-dev
+sudo apt-get install -y build-essential pkg-config curl git autoconf bison re2c libclang-dev llvm-dev libssl-dev libcurl4-openssl-dev libxml2-dev libsqlite3-dev zlib1g-dev libffi-dev libicu-dev libpq-dev libargon2-dev libreadline-dev libsodium-dev
 ```
 {{< /code-tab >}}
 {{< code-tab label="macOS" >}}
 ```bash
-brew install autoconf bison re2c pkg-config openssl@3 curl oniguruma libxml2 sqlite libffi gettext icu4c libpq argon2 readline libsodium
+brew install autoconf bison re2c pkg-config openssl@3 curl libxml2 sqlite libffi gettext icu4c libpq argon2 readline libsodium
 export PATH="$(brew --prefix bison)/bin:$PATH"
-for lib in openssl@3 curl oniguruma libxml2 sqlite libffi icu4c libpq libsodium; do
+for lib in openssl@3 curl libxml2 sqlite libffi icu4c libpq libsodium; do
     PKG_CONFIG_PATH="$(brew --prefix "$lib")/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 done
 export PKG_CONFIG_PATH

@@ -12,7 +12,7 @@ Logs record individual failures, and metrics show aggregate latency spikes. Neit
 Rapira builds OpenTelemetry tracing directly into the Rust server on the official OpenTelemetry Rust SDK (`0.33.1`). Tracing stays off by default with zero runtime overhead until you enable `[otel]` or set `OTEL_*` environment variables.
 
 > [!NOTE]
-> Rapira plans native OpenTelemetry tracing for `v0.11.0` ([`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53)); `v0.10.0` does not include it.
+> Native OpenTelemetry tracing is available in Rapira `v0.11.0` and later.
 
 ## Skip vendor APM `.so` extensions
 

@@ -12,7 +12,7 @@ Logi rejestrują pojedyncze awarie, a metryki pokazują zagregowane skoki opóź
 Rapira wbudowuje śledzenie OpenTelemetry bezpośrednio w serwer Rust na oficjalnym pakiecie OpenTelemetry Rust SDK (`0.33.1`). Śledzenie pozostaje domyślnie wyłączone z zerowym narzutem w czasie działania, dopóki nie włączysz sekcji `[otel]` lub nie ustawisz zmiennych środowiskowych `OTEL_*`.
 
 > [!NOTE]
-> Rapira planuje natywne śledzenie OpenTelemetry na wersję `v0.11.0` ([`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53)); wersja `v0.10.0` go nie zawiera.
+> Natywne śledzenie OpenTelemetry jest dostępne w wersji Rapira `v0.11.0` i nowszych.
 
 ## Pomiń rozszerzenia APM `.so` dostawców
 

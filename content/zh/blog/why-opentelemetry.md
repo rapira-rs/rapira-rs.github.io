@@ -12,7 +12,7 @@ imageDark: /blog/why-opentelemetry/preview-dark.jpg
 Rapira 基于官方 OpenTelemetry Rust SDK（`0.33.1`）将 OpenTelemetry 追踪直接内置于 Rust 服务器中。追踪默认处于关闭状态且具有零运行时开销，直到你启用 `[otel]` 或设置 `OTEL_*` 环境变量为止。
 
 > [!NOTE]
-> Rapira 计划在 `v0.11.0` 中提供原生 OpenTelemetry 追踪（[`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53)）；`v0.10.0` 不包含该功能。
+> 原生 OpenTelemetry 追踪在 Rapira `v0.11.0` 及更高版本中可用。
 
 ## 无需厂商 APM `.so` 扩展
 

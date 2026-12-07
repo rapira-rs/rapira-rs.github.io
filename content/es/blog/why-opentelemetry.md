@@ -12,7 +12,7 @@ Los registros recogen fallos individuales y las métricas muestran picos agregad
 Rapira integra el trazado de OpenTelemetry directamente en el servidor Rust sobre el SDK oficial de OpenTelemetry para Rust (`0.33.1`). El trazado permanece desactivado por defecto con cero sobrecarga en tiempo de ejecución hasta que activas `[otel]` o defines variables de entorno `OTEL_*`.
 
 > [!NOTE]
-> Rapira planifica el trazado nativo con OpenTelemetry para `v0.11.0` ([`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53)); `v0.10.0` no lo incluye.
+> El trazado nativo con OpenTelemetry está disponible en Rapira `v0.11.0` y versiones posteriores.
 
 ## Prescinde de las extensiones `.so` de APM de proveedores
 

@@ -12,7 +12,7 @@ imageDark: /blog/why-opentelemetry/preview-dark.jpg
 Rapira встраивает трассировку OpenTelemetry непосредственно в Rust-сервер на базе официального OpenTelemetry Rust SDK (`0.33.1`). По умолчанию трассировка отключена и не создаёт накладных расходов во время выполнения, пока вы не включите `[otel]` или не зададите переменные окружения `OTEL_*`.
 
 > [!NOTE]
-> Rapira планирует добавить нативную трассировку OpenTelemetry в `v0.11.0` ([`rapira-rs/rapira#53`](https://github.com/rapira-rs/rapira/issues/53)); `v0.10.0` её не включает.
+> Нативная трассировка OpenTelemetry доступна в Rapira `v0.11.0` и новее.
 
 ## Откажитесь от APM-расширений `.so` от вендоров
 

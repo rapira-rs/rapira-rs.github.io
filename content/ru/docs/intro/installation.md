@@ -350,7 +350,7 @@ docker run --init --read-only --tmpfs /tmp:rw,mode=1777 -p 8000:8000 my-app
 - **Интерфейс внешних функций:** `ffi`.
 - **Базовые компоненты PHP:** `Core`, `standard`, `SPL`, `date`, `json`, `hash`, `random`, `Reflection`.
 
-Релизы для Linux и macOS, а также образы Docker для PHP 8.6 собирают `mbstring` с флагом `--disable-mbregex`. В них отсутствуют Oniguruma и функции `mb_ereg*()` и `mb_split()`. Используйте вместо них функции PCRE с модификатором `/u`.
+Релизы для Linux и macOS, а также образы Docker для PHP 8.6 собирают `mbstring` с флагом `--disable-mbregex`. В них отсутствуют Oniguruma и функции `mb_ereg*()` и `mb_split()`. Используйте вместо них функции PCRE с модификатором `/u`; модификатор `/u` требует корректный UTF-8, поэтому сначала преобразуйте строки в других кодировках в UTF-8.
 
 Чтобы добавить расширения вне этого набора, такие как `pdo_mysql`, `mongodb` или `amqp`, установите или загрузите ZTS-расширения без пересборки Rapira. См. [Расширения PHP](/ru/docs/php-extensions/). Собирайте из исходников только в том случае, если хотите статически слинковать дополнительные расширения с `libphp`. См. [Сборка из исходников](/ru/docs/intro/build-from-source/).
 

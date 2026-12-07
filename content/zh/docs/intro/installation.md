@@ -350,7 +350,7 @@ Dispatcher 模式默认将 multipart 上传暂存到 `/tmp` 下，因此除非 `
 - **外部函数接口：**`ffi`。
 - **核心 PHP 组件：**`Core`、`standard`、`SPL`、`date`、`json`、`hash`、`random`、`Reflection`。
 
-Linux 和 macOS 发布版以及 PHP 8.6 Docker 镜像使用 `--disable-mbregex` 构建 `mbstring`。它们不包含 Oniguruma 以及 `mb_ereg*()` 和 `mb_split()` 函数。请改用带 `/u` 修饰符的 PCRE 函数。
+Linux 和 macOS 发布版以及 PHP 8.6 Docker 镜像使用 `--disable-mbregex` 构建 `mbstring`。它们不包含 Oniguruma 以及 `mb_ereg*()` 和 `mb_split()` 函数。请改用带 `/u` 修饰符的 PCRE 函数；`/u` 要求输入为有效的 UTF-8，因此请先将非 UTF-8 字符串转换为 UTF-8。
 
 如需添加此集合以外的扩展（例如 `pdo_mysql`、`mongodb` 或 `amqp`），无需重新构建 Rapira 即可安装或加载 ZTS 扩展。请参阅 [PHP 扩展](/zh/docs/php-extensions/)。仅当需要将额外扩展静态链接到 `libphp` 中时，才需从源码编译。请参阅[从源码构建](/zh/docs/intro/build-from-source)。
 

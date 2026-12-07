@@ -350,7 +350,7 @@ Los paquetes y archivos de versión compilan PHP con `--disable-all` y este conj
 - **Interfaz de funciones externas:** `ffi`.
 - **Componentes principales de PHP:** `Core`, `standard`, `SPL`, `date`, `json`, `hash`, `random`, `Reflection`.
 
-Las versiones para Linux y macOS y las imágenes Docker de PHP 8.6 compilan `mbstring` con `--disable-mbregex`. Omiten Oniguruma y las funciones `mb_ereg*()` y `mb_split()`. Usa en su lugar las funciones PCRE con el modificador `/u`.
+Las versiones para Linux y macOS y las imágenes Docker de PHP 8.6 compilan `mbstring` con `--disable-mbregex`. Omiten Oniguruma y las funciones `mb_ereg*()` y `mb_split()`. Usa en su lugar las funciones PCRE con el modificador `/u`; `/u` requiere entrada UTF-8 válida, así que convierte primero las cadenas que no estén en UTF-8.
 
 Para añadir extensiones fuera de este conjunto, como `pdo_mysql`, `mongodb` o `amqp`, instala o carga extensiones ZTS sin recompilar Rapira. Consulta [Extensiones de PHP](/es/docs/php-extensions/). Compila desde el código fuente solo si quieres enlazar extensiones adicionales de forma estática en `libphp`. Consulta [Compilar desde el código](/es/docs/intro/build-from-source).
 

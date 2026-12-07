@@ -16,7 +16,7 @@ description: Требования и инструкции для компиля�
 
 - **Rust stable:** установите через [rustup](https://rustup.rs/). `rust-toolchain.toml` автоматически выбирает канал stable.
 - **Компилятор C23:** компилирует C-интерфейс Rapira с заголовками PHP. На Linux используйте GCC 14 или новее либо Clang 18 или новее. На macOS используйте Xcode Command Line Tools. На Windows используйте Visual Studio C++ Build Tools.
-- **libclang:** используется Bindgen для генерации привязок Zend API. Установите `libclang-dev` на Debian/Ubuntu, `clang-devel` на Fedora, `clang` на Arch, Xcode Command Line Tools на macOS или LLVM (`clang.exe` и `libclang.dll`) на Windows.
+- **libclang:** используется Bindgen для генерации привязок Zend API. Bindgen передаёт `-std=gnu23`, поэтому сборкам на Linux требуется `libclang` 18 или новее (задайте `LIBCLANG_PATH`, если системный пакет `libclang-dev` старше, например `libclang` 14 в Ubuntu 22.04). Установите `libclang-dev` на Debian/Ubuntu, `clang-devel` на Fedora, `clang` на Arch, Xcode Command Line Tools на macOS или LLVM (`clang.exe` и `libclang.dll`) на Windows.
 
 ## PHP с embed SAPI
 
@@ -151,7 +151,7 @@ cargo build --release
 {{< /code-tab >}}
 {{< /code-group >}}
 
-Сохраняйте `--cfg tokio_unstable` в `RUSTFLAGS` на Linux, чтобы модуль чтения файлов Tokio использовал `io_uring`, когда это разрешает ядро. Cargo записывает исполняемый файл в `target/release/rapira` на Linux и macOS либо `target\x86_64-pc-windows-msvc\release\rapira.exe` (`aarch64-pc-windows-msvc` на ARM64) на Windows.
+Сохраняйте `--cfg tokio_unstable` в `RUSTFLAGS` на Linux, чтобы модуль чтения файлов Tokio использовал `io_uring`, когда это разрешает ядро. Если системный компилятор C или `libclang` на Linux старше GCC 14 или Clang 18, задайте `CC=gcc-14` (или `CC=clang-18`) и `LIBCLANG_PATH` перед запуском `cargo build --release`. Cargo записывает исполняемый файл в `target/release/rapira` на Linux и macOS либо `target\x86_64-pc-windows-msvc\release\rapira.exe` (`aarch64-pc-windows-msvc` на ARM64) на Windows.
 
 > [!TIP]
 > Запустите `make test` на Linux или macOS (или `.\dev.ps1 -Devel ... -Runtime ... -Task test` на Windows), чтобы проверить конфигурацию сборки.

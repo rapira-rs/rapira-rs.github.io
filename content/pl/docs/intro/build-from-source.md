@@ -16,7 +16,7 @@ Kompiluj Rapirę ze źródeł na Linuksie, macOS lub Windowsie, gdy gotowe pakie
 
 - **Rust stable:** zainstaluj przez [rustup](https://rustup.rs/). Plik `rust-toolchain.toml` automatycznie wybiera kanał stable.
 - **Kompilator C23:** kompiluje interfejs C Rapiry z nagłówkami PHP. Na Linuksie użyj GCC 14 lub nowszego albo Clanga 18 lub nowszego. Na macOS użyj Xcode Command Line Tools. Na Windowsie użyj Visual Studio C++ Build Tools.
-- **libclang:** używany przez Bindgen do generowania wiązań Zend API. Zainstaluj `libclang-dev` na Debianie/Ubuntu, `clang-devel` na Fedorze, `clang` na Archu, Xcode Command Line Tools na macOS lub LLVM (`clang.exe` i `libclang.dll`) na Windowsie.
+- **libclang:** używany przez Bindgen do generowania wiązań Zend API. Bindgen przekazuje flagę `-std=gnu23`, więc kompilacje na Linuksie wymagają `libclang` 18 lub nowszego (ustaw `LIBCLANG_PATH`, jeśli systemowy pakiet `libclang-dev` jest starszy, na przykład `libclang` 14 w Ubuntu 22.04). Zainstaluj `libclang-dev` na Debianie/Ubuntu, `clang-devel` na Fedorze, `clang` na Archu, Xcode Command Line Tools na macOS lub LLVM (`clang.exe` i `libclang.dll`) na Windowsie.
 
 ## PHP z SAPI embed
 
@@ -151,7 +151,7 @@ cargo build --release
 {{< /code-tab >}}
 {{< /code-group >}}
 
-Zachowaj `--cfg tokio_unstable` w `RUSTFLAGS` na Linuksie, aby czytnik plików Tokio mógł używać `io_uring`, gdy jądro na to pozwala. Cargo zapisuje plik wykonywalny w `target/release/rapira` na Linuksie i macOS albo w `target\x86_64-pc-windows-msvc\release\rapira.exe` (`aarch64-pc-windows-msvc` na ARM64) na Windowsie.
+Zachowaj `--cfg tokio_unstable` w `RUSTFLAGS` na Linuksie, aby czytnik plików Tokio mógł używać `io_uring`, gdy jądro na to pozwala. Jeśli domyślny systemowy kompilator C lub `libclang` na Linuksie jest starszy niż GCC 14 lub Clang 18, wyeksportuj `CC=gcc-14` (lub `CC=clang-18`) oraz `LIBCLANG_PATH` przed uruchomieniem `cargo build --release`. Cargo zapisuje plik wykonywalny w `target/release/rapira` na Linuksie i macOS albo w `target\x86_64-pc-windows-msvc\release\rapira.exe` (`aarch64-pc-windows-msvc` na ARM64) na Windowsie.
 
 > [!TIP]
 > Uruchom `make test` na Linuksie lub macOS (albo `.\dev.ps1 -Devel ... -Runtime ... -Task test` na Windowsie), aby zweryfikować konfigurację budowania.

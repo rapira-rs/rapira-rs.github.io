@@ -16,7 +16,7 @@ Compile Rapira from source on Linux, macOS, or Windows when prebuilt packages do
 
 - **Rust stable:** Install via [rustup](https://rustup.rs/). `rust-toolchain.toml` selects the stable channel automatically.
 - **C23 compiler:** Compiles Rapira's C interface against PHP headers. On Linux, use GCC 14 or newer, or Clang 18 or newer. On macOS, use Xcode Command Line Tools. On Windows, use Visual Studio C++ Build Tools.
-- **libclang:** Used by Bindgen to generate Zend API bindings. Install `libclang-dev` on Debian/Ubuntu, `clang-devel` on Fedora, `clang` on Arch, Xcode Command Line Tools on macOS, or LLVM (`clang.exe` and `libclang.dll`) on Windows.
+- **libclang:** Used by Bindgen to generate Zend API bindings. Bindgen passes `-std=gnu23`, so Linux builds require `libclang` 18 or newer (set `LIBCLANG_PATH` if the system `libclang-dev` package is older, such as `libclang` 14 on Ubuntu 22.04). Install `libclang-dev` on Debian/Ubuntu, `clang-devel` on Fedora, `clang` on Arch, Xcode Command Line Tools on macOS, or LLVM (`clang.exe` and `libclang.dll`) on Windows.
 
 ## PHP with the embed SAPI
 
@@ -151,7 +151,7 @@ cargo build --release
 {{< /code-tab >}}
 {{< /code-group >}}
 
-Keep `--cfg tokio_unstable` in `RUSTFLAGS` on Linux so the Tokio file reader can use `io_uring` when the kernel allows it. Cargo writes the executable to `target/release/rapira` on Linux and macOS, or `target\x86_64-pc-windows-msvc\release\rapira.exe` (`aarch64-pc-windows-msvc` on ARM64) on Windows.
+Keep `--cfg tokio_unstable` in `RUSTFLAGS` on Linux so the Tokio file reader can use `io_uring` when the kernel allows it. If the default system C compiler or `libclang` on Linux is older than GCC 14 or Clang 18, export `CC=gcc-14` (or `CC=clang-18`) and `LIBCLANG_PATH` before running `cargo build --release`. Cargo writes the executable to `target/release/rapira` on Linux and macOS, or `target\x86_64-pc-windows-msvc\release\rapira.exe` (`aarch64-pc-windows-msvc` on ARM64) on Windows.
 
 > [!TIP]
 > Run `make test` on Linux or macOS (or `.\dev.ps1 -Devel ... -Runtime ... -Task test` on Windows) to validate your build configuration.

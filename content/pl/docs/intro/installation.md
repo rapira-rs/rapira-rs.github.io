@@ -350,7 +350,7 @@ Pakiety i archiwa wydań budują PHP z `--disable-all` i następującym zestawem
 - **Interfejs funkcji zewnętrznych:** `ffi`.
 - **Podstawowe komponenty PHP:** `Core`, `standard`, `SPL`, `date`, `json`, `hash`, `random`, `Reflection`.
 
-Wydania dla Linuksa i macOS oraz obrazy Docker dla PHP 8.6 budują `mbstring` z opcją `--disable-mbregex`. Nie zawierają one Onigurumy ani funkcji `mb_ereg*()` i `mb_split()`. Zamiast tego używaj funkcji PCRE z modyfikatorem `/u`.
+Wydania dla Linuksa i macOS oraz obrazy Docker dla PHP 8.6 budują `mbstring` z opcją `--disable-mbregex`. Nie zawierają one Onigurumy ani funkcji `mb_ereg*()` i `mb_split()`. Zamiast tego używaj funkcji PCRE z modyfikatorem `/u`; modyfikator `/u` wymaga prawidłowego UTF-8, więc najpierw przekonwertuj ciągi w innych kodowaniach na UTF-8.
 
 Aby dodać rozszerzenia spoza tego zestawu, takie jak `pdo_mysql`, `mongodb` lub `amqp`, zainstaluj lub załaduj rozszerzenia ZTS bez ponownego budowania Rapiry. Zobacz [Rozszerzenia PHP](/pl/docs/php-extensions/). Kompiluj ze źródeł tylko wtedy, gdy chcesz mieć dodatkowe rozszerzenia statycznie wlinkowane w `libphp`. Zobacz [Budowanie ze źródeł](/pl/docs/intro/build-from-source).
 

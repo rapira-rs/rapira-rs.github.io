@@ -350,7 +350,7 @@ Release packages and archives build PHP with `--disable-all` and this extension 
 - **Foreign function interface:** `ffi`.
 - **Core PHP components:** `Core`, `standard`, `SPL`, `date`, `json`, `hash`, `random`, `Reflection`.
 
-Linux and macOS releases and PHP 8.6 Docker images build `mbstring` with `--disable-mbregex`. They omit Oniguruma and the `mb_ereg*()` and `mb_split()` functions. Use PCRE functions with the `/u` modifier instead.
+Linux and macOS releases and PHP 8.6 Docker images build `mbstring` with `--disable-mbregex`. They omit Oniguruma and the `mb_ereg*()` and `mb_split()` functions. Use PCRE functions with the `/u` modifier instead; `/u` requires valid UTF-8 input, so convert non-UTF-8 strings to UTF-8 first.
 
 To add extensions outside this set, such as `pdo_mysql`, `mongodb`, or `amqp`, install or load ZTS extensions without rebuilding Rapira. See [PHP extensions](/docs/php-extensions/). Compile from source only if you want extra extensions statically linked into `libphp`. See [Build from source](/docs/intro/build-from-source).
 

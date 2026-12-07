@@ -5,6 +5,45 @@ description: "Najważniejsze informacje o wydaniach, zmiany niezgodne wstecz, pr
 
 Otwórz stronę [Pobierz](/pl/download/), aby uzyskać pliki binarne, pakiety oraz sumy kontrolne SHA-256 dla Linuksa, macOS i Windowsa.
 
+## v0.11.0 {#v0-11-0}
+
+Rapira v0.11.0 dodaje natywne śledzenie OpenTelemetry z eksportem spanów z PHP oraz pozwala każdemu wątkowi workera dyspozytora HTTP lub gRPC obsługiwać do 128 współbieżnych jednostek z PHP Fibers. Usuwa również wsparcie dla niewspółbieżnego wątkowo (NTS) PHP, usuwa Onigurumę (`--disable-mbregex`), przyjmuje standard C23, ogranicza pamięć dekodowania Connect JSON i przyspiesza chybienia pamięci podręcznej plików statycznych.
+
+### Zmiany niezgodne wstecz i aktualizacja {#v0-11-0-breaking-changes icon="warning" badge="breaking"}
+
+#### 1. Wymagane ZTS PHP (usunięto NTS) {icon="warning"}
+
+Rapira usuwa ścieżki awaryjne NTS PHP oraz cele kompilacji NTS. Własne kompilacje muszą linkować bezpieczne wątkowo (ZTS) PHP z `--enable-zts --disable-zend-signals` i odrzucają nagłówki NTS w czasie kompilacji. Zobacz [Budowanie ze źródeł](/pl/docs/intro/build-from-source/) oraz [Instalacja](/pl/docs/intro/installation/).
+
+#### 2. Usunięto `mbregex` i Onigurumę {icon="warning"}
+
+Archiwa wydań dla Linuksa i macOS, flagi kompilacji PHP oraz obrazy Docker dla PHP 8.6 budują `mbstring` z `--disable-mbregex` i pomijają Onigurumę. Zastąp wywołania `mb_ereg*()` i `mb_split()` funkcjami PCRE z modyfikatorem `/u` po uprzedniej konwersji ciągów spoza UTF-8 na UTF-8. Zobacz [Instalacja](/pl/docs/intro/installation/).
+
+#### 3. Kompilator C23 i `libclang` 18 wymagane do kompilacji ze źródeł {icon="warning"}
+
+Źródła C SAPI oraz Bindgen przekazują teraz `-std=gnu23`. Kompilacja ze źródeł na Linuksie wymaga GCC 14 lub nowszego (albo Clanga 18 lub nowszego) oraz `libclang` 18 lub nowszego (`LIBCLANG_PATH`, gdy systemowy pakiet `libclang-dev` jest starszy). Zobacz [Budowanie ze źródeł](/pl/docs/intro/build-from-source/).
+
+---
+
+### Natywne śledzenie OpenTelemetry i eksport spanów PHP {#v0-11-0-otel icon="layers" badge="major"}
+
+Rapira dodaje wbudowany eksport śladów OpenTelemetry konfigurowany przez `[otel]` lub standardowe zmienne środowiskowe `OTEL_*` przez OTLP (`http/protobuf`, `http/json` lub `grpc`, z wyłączonym TLS dla gniazd `unix:`). Serwer emituje spany hosta HTTP i gRPC, wyodrębnia i zastępuje przychodzące nagłówki W3C `traceparent` z zachowaniem `tracestate` i `baggage` oraz udostępnia licznik `rapira_otel_spans_dropped_total` pod `/metrics`.
+
+Aplikacje PHP mogą wysyłać spany podrzędne przez [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php) lub wbudowane API uruchomieniowe `Rapira\OpenTelemetry\export_span()`. W trybie Worker wywołaj `\OpenTelemetry\API\Globals::tracerProvider()` przed pętlą `handle_request()`, aby funkcja shutdown SDK nie zatrzymała eksportu po pierwszym żądaniu. Zobacz [OpenTelemetry](/pl/docs/opentelemetry/) oraz [Funkcje shutdown](/pl/docs/worker/#shutdown-functions).
+
+### Współbieżne jednostki dyspozytora z PHP Fibers {#v0-11-0-dispatcher icon="bolt" badge="major"}
+
+Każdy wątek workera dyspozytora HTTP i gRPC może utrzymywać jednocześnie do 128 niezakończonych jednostek, pozwalając pętlom zdarzeń na PHP Fibers multipleksować zadania ograniczone przez I/O przez `tryReceive()`. Rapira rezerwuje budżet treści żądania dla każdej jednostki do odczytania danych przez PHP, natychmiast zwalnia bufory treści i multipart po stronie Rusta po memoizacji, przedłuża `max_execution_time` oraz aktywność watchdoga przy zamykaniu współbieżnych jednostek i odzyskuje wyciekłe stosy C Fiberów podczas nieczystego zamykania żądania.
+
+Zobacz [Tryb Dispatcher](/pl/docs/dispatcher/) oraz [gRPC](/pl/docs/grpc/).
+
+### Limity Connect JSON, szybkość plików statycznych i poprawki runtime {#v0-11-0-fixes icon="package"}
+
+- **Precyzja liczb zmiennoprzecinkowych i limity dekodowania Connect JSON:** zachowuje 17-cyfrowe liczby `double` i `FLT_MAX` przez `float_roundtrip` w `serde_json` oraz ogranicza dekodowanie żądań Connect JSON do 32 MiB na pole i głębokości zagnieżdżenia protobuf 100 w jednym przebiegu strumieniowym.
+- **Ochrona refleksji `ErrorDetail` i bezpieczeństwo strumieniowania na Fiberach:** blokuje `ReflectionClass::newInstanceWithoutConstructor()` na `ErrorDetail` i uniemożliwia `ServerStreamingCall::respond()` wznowienie generatora działającego już na innym Fiberze.
+- **Wydajność chybień plików statycznych:** sprawdza metadane przed kanonizacją ścieżki, pomija blokady zapisu przy chybieniach, wcześnie odrzuca żądania z końcowym ukośnikiem i buforuje kanoniczny katalog główny według `(dev, ino)` oraz TTL.
+- **Stabilność VFS i środowiska wykonawczego:** rozwiązuje wiszące dowiązania symboliczne przed sprawdzaniem `open_basedir` w VFS `/app`, ustawia uprawnienia gniazda Unix przed `listen()`, przekazuje zakolejkowane jednostki wolnym workerom podczas blokującego zajętego odbioru i wcześnie przerywa zapisy odpowiedzi po przekroczeniu limitu czasu.
+
 ## v0.10.0 {#v0-10-0}
 
 Rapira v0.10.0 przechodzi na jednoprocesowe środowisko uruchomieniowe wątków roboczych ZTS oraz dodaje strumieniowanie z serwera w gRPC i zdalne adresy URL dla zestawów deskryptorów. Dodaje też `rapira pack` z systemem plików VFS `/app` w pamięci, wbudowane middleware kompresji HTTP, PHP 8.6, statyczne binarki dla Linuksa i obrazy kontenerów Distroless.

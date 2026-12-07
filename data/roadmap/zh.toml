@@ -19,14 +19,6 @@ future_sub = "计划于 v0.14.0 之后"
 shipped_heading = "近期已发布"
 shipped_all = "所有版本"
 
-[items.otel]
-title = "OpenTelemetry 链路追踪"
-description = "在 Rapira 宿主中内置 OpenTelemetry，在插件与 PHP 之间自动传播链路上下文。提供 PHP 宿主 API 以发送自定义 span。"
-
-[items.async_try_receive]
-title = "异步 `tryReceive()`"
-description = "替换阻塞式任务接收逻辑，使单个 ZTS worker 线程能够借助 PHP Fibers 同时处理多个并发请求和调用。"
-
 [items.client_kv]
 title = "客户端插件 API 与 KV 插件"
 description = "在所有执行模式下通过 `Rapira\\get_client()` 支持无池客户端插件。提供键值存储插件，内置内存驱动并支持外部存储后端。"
@@ -62,6 +54,10 @@ description = "在 Rust 中直接管理 WebSocket 连接，并新增用于实时
 [items.nonblocking_io]
 title = "非阻塞 PHP I/O"
 description = "通过宿主 I/O 钩子在数据库和网络等待期间挂起 PHP Fibers，让单个 worker 线程继续处理其他任务。"
+
+[shipped.v0_11_0]
+title = "原生 OpenTelemetry 追踪与基于 Fiber 的并发 Dispatcher"
+description = "内置 OTLP 链路导出和 PHP span 上报、每个 worker 线程借助 PHP Fibers 最多同时处理 128 个并发 dispatcher 工作单元、纯 ZTS PHP 运行时、Connect JSON 浮点精度与解码内存限制，以及更快的静态文件缓存未命中路径。"
 
 [shipped.v0_10_0]
 title = "单进程 ZTS 运行时、`rapira pack` 与 gRPC 流式传输"

@@ -19,14 +19,6 @@ future_sub = "Planowane po v0.14.0"
 shipped_heading = "Ostatnio wydane"
 shipped_all = "Wszystkie wydania"
 
-[items.otel]
-title = "Śledzenie OpenTelemetry"
-description = "Wbudować OpenTelemetry w host Rapiry z automatyczną propagacją śladów między wtyczkami a PHP. Dodać API hosta PHP do wysyłania własnych spanów."
-
-[items.async_try_receive]
-title = "Asynchroniczne `tryReceive()`"
-description = "Zastąpić blokujący odbiór zadań, aby jeden wątek roboczy ZTS obsługiwał wiele współbieżnych żądań i wywołań przy użyciu PHP Fibers."
-
 [items.client_kv]
 title = "API wtyczek klienckich i wtyczka KV"
 description = "Dodać bezpulowe wtyczki klienckie przez `Rapira\\get_client()` we wszystkich trybach wykonania. Dostarczyć wtyczkę klucz-wartość ze sterownikiem w pamięci i obsługą zewnętrznych magazynów."
@@ -62,6 +54,10 @@ description = "Zarządzać połączeniami WebSocket bezpośrednio w Ruście oraz
 [items.nonblocking_io]
 title = "Nieblokujące operacje I/O w PHP"
 description = "Wstrzymywać PHP Fibers podczas oczekiwania na bazę danych i sieć przez haki I/O hosta, aby ten sam wątek roboczy obsługiwał inne zadania."
+
+[shipped.v0_11_0]
+title = "Natywne śledzenie OpenTelemetry i współbieżne dyspozytory z Fibers"
+description = "Wbudowany eksport śladów OTLP z wysyłaniem spanów z PHP, do 128 współbieżnych jednostek dyspozytora na wątek roboczy z PHP Fibers, środowisko wykonawcze wyłącznie ZTS, precyzja liczb zmiennoprzecinkowych i limity dekodowania Connect JSON oraz szybsza ścieżka chybień pamięci podręcznej plików statycznych."
 
 [shipped.v0_10_0]
 title = "Jednoprocesowy runtime ZTS, `rapira pack` i strumieniowanie gRPC"

@@ -66,26 +66,30 @@ Wszystkie klucze puli opisuje [Konfiguracja](/pl/docs/configuration#http-pool).
 | Metoda | Zachowanie |
 | --- | --- |
 | `receive(int $timeout = -1): Exchange` | Czeka na następne żądanie. Limit czasu jest w mikrosekundach (`-1` czeka bez końca, `0` zwraca natychmiast). Rzuca `Rapira\Exception\TimeoutException` po przekroczeniu limitu czasu. |
-| `tryReceive(): ?Exchange` | Zwraca następne żądanie albo `null` bez czekania. |
-| `getInfo(): HttpDispatcherInfo` | Zwraca `pendingCount()` (zakolejkowane żądania dla tego workera) oraz `activeCount()` (`0` lub `1`). |
+| `tryReceive(): ?Exchange` | Zwraca następne żądanie albo `null` bez czekania (w tym gdy ten worker utrzymuje już `128` niezakończonych wymian). |
+| `getInfo(): HttpDispatcherInfo` | Zwraca `pendingCount()` (zakolejkowane żądania dla tego workera) oraz `activeCount()` (`0` do `128` niezakończonych wymian). |
 | `name(): string` | Zwraca `"http"`. |
 
-`receive()` blokuje wątek PHP bez zużycia CPU podczas oczekiwania i pomija zakolejkowane żądania, których klienci już się rozłączyli. `max_execution_time` w PHP zatrzymuje się podczas oczekiwania w `receive()` lub oczekiwania na miejsce w strumieniu odpowiedzi i resetuje się dla każdego żądania. Zobacz [Zarządzanie pulą](/pl/docs/process-model#pool-management), aby poznać `execution_clock` oraz działanie timera przy wielu workerach.
+`receive()` blokuje wątek workera PHP bez zużycia CPU podczas oczekiwania i pomija zakolejkowane żądania, których klienci już się rozłączyli. `max_execution_time` w PHP zatrzymuje się podczas bezczynnego oczekiwania w `receive()` lub oczekiwania na miejsce w strumieniu odpowiedzi i resetuje się, gdy bezczynny worker przyjmie żądanie. Gdy kilka wymian działa współbieżnie i jedna z nich się zakończy przy innych wciąż otwartych, Rapira wydłuża `max_execution_time` na podstawie bieżącego limitu PHP bez nadpisywania `set_time_limit()`. Zobacz [Zarządzanie pulą](/pl/docs/process-model#pool-management), aby poznać `execution_clock` oraz działanie timera przy wielu workerach.
 
-## Jedna wymiana naraz
+## Współbieżne wymiany
 
-Każdy worker obsługuje jedną wymianę naraz. Sfinalizuj bieżącą wymianę przed kolejnym wywołaniem `receive()` lub `tryReceive()`, w przeciwnym razie wywołanie rzuca `\Error`. Fibery nie zmieniają tej reguły; zwiększ `http.pool.workers`, aby uzyskać większą współbieżność.
+Każdy wątek workera może utrzymywać jednocześnie do `128` niezakończonych wymian, dzięki czemu pętla zdarzeń na PHP Fibers może multipleksować żądania ograniczone przez I/O. Wywołuj `tryReceive()` wewnątrz pętli Fiberów, aby pobierać kolejne żądania bez blokowania wątku workera.
+
+Po osiągnięciu limitu `128` wymian `tryReceive()` zwraca `null`, `receive(0)` rzuca `Rapira\Exception\TimeoutException`, a `receive()` z dowolnym innym limitem czasu rzuca `\Error`. Zdarzenia sterujące (przeładowanie, zamknięcie i zaplanowane restarty OPcache) wyprzedzają sprawdzanie limitu i dostarczane są natychmiast.
+
+Rapira utrzymuje rezerwację budżetu treści żądania dla każdej jednostki, dopóki `$exchange->getRequest()` nie skopiuje danych do PHP lub wymiana nie zostanie zwolniona, i od razu zwalnia bufory treści oraz multipart po stronie Rusta po ich odczytaniu przez PHP.
 
 Te wywołania finalizują wymianę:
 
 - `writeBody()` lub `sendFile()` z `$eos = true` (domyślnie).
 - `writeTrailers()`.
 
-Jeśli Rapira wykryje anulowanie otwartej wymiany, `receive()` i `tryReceive()` odrzucają ją zamiast rzucać `\Error`. Usunięcie ostatniej referencji do otwartej wymiany (na przykład przez `unset($exchange)`) kończy odpowiedź. Jeśli PHP nie wysłał nagłówka, Rapira wysyła `500` z pustą treścią. Jeśli PHP już wysłał nagłówek, Rapira ucina odpowiedź.
+Usunięcie ostatniej referencji do otwartej wymiany (na przykład przez `unset($exchange)`) kończy odpowiedź. Jeśli PHP nie wysłał nagłówka, Rapira wysyła `500` z pustą treścią. Jeśli PHP już wysłał nagłówek, Rapira ucina odpowiedź. Jeśli błąd lub zamknięcie awaryjne pozostawi zawieszone Fibery, Rapira odzyskuje ich wyciekłe stosy C podczas nieczystego zamykania żądania.
 
-Wysłanie wszystkich zadeklarowanych bajtów `Content-Length` z `$eos = false` nie finalizuje wymiany; sfinalizuj ją przed następnym wywołaniem odbioru. Zamknięcie połączenia po całkowitym dostarczeniu odpowiedzi nie anuluje wymiany, podczas gdy wcześniejsze rozłączenie może ją anulować.
+Wysłanie wszystkich zadeklarowanych bajtów `Content-Length` z `$eos = false` nie finalizuje wymiany; sfinalizuj ją, aby zwolnić miejsce i rezerwację budżetu. Zamknięcie połączenia po całkowitym dostarczeniu odpowiedzi nie anuluje wymiany, podczas gdy wcześniejsze rozłączenie może ją anulować.
 
-`http.pool.request_terminate_timeout_secs` zaczyna odliczanie po powrocie z `receive()` lub `tryReceive()`, a watchdog wybudza zablokowane zapisy odpowiedzi po osiągnięciu limitu. Zobacz [Zarządzanie pulą](/pl/docs/process-model#pool-management).
+`http.pool.request_terminate_timeout_secs` zaczyna odliczanie po powrocie z `receive()` lub `tryReceive()`. Watchdog odświeża aktywność, gdy współbieżne jednostki się kończą, i wybudza zablokowane zapisy odpowiedzi po osiągnięciu limitu. Zobacz [Zarządzanie pulą](/pl/docs/process-model#pool-management).
 
 ## Koniec pętli
 
@@ -144,7 +148,7 @@ Ustaw `content-length` w `writeHead()`, gdy znasz całkowity rozmiar. Zapis powy
 
 Aby strumieniować odpowiedź, wywołuj `writeBody()` z `$eos = false` dla każdego fragmentu. Następnie wywołaj `writeBody('')`, aby zakończyć odpowiedź.
 
-Jeśli wolny klient zapełni kanał odpowiedzi, zapisy blokują wątek PHP do chwili zwolnienia miejsca lub zamknięcia kanału. Blokuje to również Fibery w tym workerze.
+Jeśli wolny klient zapełni kanał odpowiedzi, zapisy blokują wątek workera PHP do chwili zwolnienia miejsca lub zamknięcia kanału. Blokuje to wszystkie Fibery w tym wątku workera.
 
 ## Przesyłane pliki
 
@@ -194,7 +198,7 @@ Wszystkie klasy wyjątków `Rapira\*` implementują `Rapira\Exception\RapiraThro
 | Wyjątek | Rzucany przez | Przyczyna |
 | --- | --- | --- |
 | `Rapira\Exception\ClosedException` | `receive()`, `tryReceive()` | Rapira zamknęła dyspozytora; do tej instancji aplikacji nie dotrą już żądania. |
-| `Rapira\Exception\TimeoutException` | `receive()` | Żadne żądanie nie nadeszło przed upływem limitu czasu. |
+| `Rapira\Exception\TimeoutException` | `receive()` | Żadne żądanie nie nadeszło przed upływem limitu czasu (lub wywołano `receive(0)` przy limicie `128` wymian). |
 | `Rapira\Exception\NoDispatcherError` | `\Rapira\get_dispatcher()` | Pula nie działa w trybie Dispatcher. |
 | `Rapira\Exception\WorkDiscardedException` | Metody zapisu | Rapira anulowała wymianę, zanim PHP ją sfinalizował. |
 | `Rapira\Exception\AlreadyFinalizedError` | `writeBody()`, `sendFile()`, `writeTrailers()`, `flush()` | Odpowiedź już się zakończyła. |
@@ -202,7 +206,7 @@ Wszystkie klasy wyjątków `Rapira\*` implementują `Rapira\Exception\RapiraThro
 | `Rapira\Http\Exception\HeadNotWrittenError` | `writeTrailers()` | Nie zapisano jeszcze ani nagłówka, ani treści. |
 | `Rapira\Http\Exception\ContentLengthExceededError` | `writeBody()`, `sendFile()` | Zapis przekracza zadeklarowaną wartość `content-length`. |
 | `Rapira\Http\Exception\FileNotSendableException` | `sendFile()` | Pliku brakuje, leży poza katalogiem głównym, nie jest zwykłym plikiem albo jest krótszy niż żądano. |
-| `\Error` | `receive()`, `tryReceive()` | Poprzednia wymiana jest nadal otwarta. |
+| `\Error` | `receive()` | Worker utrzymuje już `128` niezakończonych wymian. |
 | `\Error` | `rapira_finish_request()` | Niedostępne w trybie Dispatcher; zamiast tego sfinalizuj wymianę. |
 | `\ValueError` | Różne metody | Nieprawidłowy argument: status spoza `100..599`, powtórzony lub nieprawidłowy `content-length`, nieprawidłowe pole nagłówka lub trailera (np. `content-type` w trailerach) albo nieprawidłowe `$offset`/`$length`/`$path` w `sendFile()`. |
 

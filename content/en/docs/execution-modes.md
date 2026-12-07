@@ -29,7 +29,7 @@ In Dispatcher mode, the entry script receives each work unit through `\Rapira\ge
 
 Rapira does not populate superglobals in this mode. Code that reads superglobals requires Worker mode or an adapter. PHP output from `echo` goes to the `php` log target at `info` level instead of the client.
 
-Finalize the current work unit before you call `receive()` again. Increase `http.pool.workers` or `grpc.pool.workers` to serve more concurrent units. See [Dispatcher mode](/docs/dispatcher) and [gRPC](/docs/grpc).
+A dispatcher worker thread can hold up to 128 concurrent work units across PHP Fibers when you pull work with `tryReceive()`. Calling `receive()` blocks the worker thread while waiting and throws `\Error` once 128 units are open. Increase `http.pool.workers` or `grpc.pool.workers` to add parallel worker threads. See [Dispatcher mode](/docs/dispatcher) and [gRPC](/docs/grpc).
 
 ## `$_SERVER` before the first request {#server-before-the-first-request}
 

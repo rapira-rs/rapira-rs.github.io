@@ -1,4 +1,4 @@
-current_release = "v0.10.0"
+current_release = "v0.11.0"
 milestones_url = "https://github.com/rapira-rs/rapira/milestones"
 issues_url = "https://github.com/rapira-rs/rapira/issues"
 
@@ -9,13 +9,13 @@ href = "#shipped"
 
 [[rail]]
 version = "v0.11.0"
-status = "in_progress"
-href = "#active"
+status = "shipped"
+href = "#shipped"
 
 [[rail]]
 version = "v0.12.0"
-status = "planned"
-href = "#planned"
+status = "in_progress"
+href = "#active"
 
 [[rail]]
 version = "v0.13.0"
@@ -33,32 +33,18 @@ status = "future"
 href = "#future"
 
 [active]
-version = "v0.11.0"
-milestone_url = "https://github.com/rapira-rs/rapira/milestone/6"
+version = "v0.12.0"
+milestone_url = "https://github.com/rapira-rs/rapira/milestone/7"
 
   [[active.items]]
-  id = "otel"
-  status = "in_progress"
-  version = "v0.11.0"
-  milestone_url = "https://github.com/rapira-rs/rapira/milestone/6"
-  issues = [53]
-
-  [[active.items]]
-  id = "async_try_receive"
-  status = "in_progress"
-  version = "v0.11.0"
-  milestone_url = "https://github.com/rapira-rs/rapira/milestone/6"
-  issues = [364]
-
-[planned]
-range = "v0.12.0 - v0.14.0"
-
-  [[planned.items]]
   id = "client_kv"
-  status = "planned"
+  status = "in_progress"
   version = "v0.12.0"
   milestone_url = "https://github.com/rapira-rs/rapira/milestone/7"
   issues = [365]
+
+[planned]
+range = "v0.13.0 - v0.14.0"
 
   [[planned.items]]
   id = "lock_plugin"
@@ -97,6 +83,13 @@ issues = [66, 163]
 [[future]]
 id = "nonblocking_io"
 issues = [375]
+
+[[shipped]]
+id = "v0_11_0"
+version = "v0.11.0"
+date = "2026-12"
+release_doc = "/docs/releases"
+release_anchor = "v0-11-0"
 
 [[shipped]]
 id = "v0_10_0"

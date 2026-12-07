@@ -5,6 +5,45 @@ description: "Rapira 各版本的重要变更、破坏性变更、升级指南�
 
 打开[下载页](/zh/download/)获取 Linux、macOS 和 Windows 的二进制文件、软件包和 SHA-256 校验和。
 
+## v0.11.0 {#v0-11-0}
+
+Rapira v0.11.0 新增原生 OpenTelemetry 追踪及 PHP span 导出，并允许每个 HTTP 或 gRPC dispatcher worker 线程借助 PHP Fibers 同时处理最多 128 个并发工作单元。该版本还移除了非线程安全（NTS）PHP 支持、移除 Oniguruma（`--disable-mbregex`）、采用 C23、限制 Connect JSON 解码内存并提升了静态文件缓存未命中的吞吐量。
+
+### 破坏性变更与升级指南 {#v0-11-0-breaking-changes icon="warning" badge="breaking"}
+
+#### 1. 必须使用 ZTS PHP（已移除 NTS） {icon="warning"}
+
+Rapira 移除了 NTS PHP 回退路径与 NTS 构建目标。自建版本必须使用 `--enable-zts --disable-zend-signals` 链接线程安全（ZTS）PHP，且编译时会拒绝 NTS 头文件。请参阅[从源码构建](/zh/docs/intro/build-from-source/)和[安装](/zh/docs/intro/installation/)。
+
+#### 2. 移除 `mbregex` 和 Oniguruma {icon="warning"}
+
+Linux 和 macOS 发布压缩包、PHP 构建标志以及 PHP 8.6 Docker 镜像均使用 `--disable-mbregex` 构建 `mbstring` 并移除了 Oniguruma。请先将非 UTF-8 字符串转换为 UTF-8，再改用带 `/u` 修饰符的 PCRE 函数替代 `mb_ereg*()` 和 `mb_split()`。请参阅[安装](/zh/docs/intro/installation/)。
+
+#### 3. 源码构建需要 C23 编译器与 `libclang` 18 {icon="warning"}
+
+C SAPI 源码与 Bindgen 现已传入 `-std=gnu23`。在 Linux 上从源码构建需要 GCC 14 或更高版本（或 Clang 18 或更高版本）以及 `libclang` 18 或更高版本（如果系统 `libclang-dev` 软件包较旧，请设置 `LIBCLANG_PATH`）。请参阅[从源码构建](/zh/docs/intro/build-from-source/)。
+
+---
+
+### 原生 OpenTelemetry 追踪与 PHP span 导出 {#v0-11-0-otel icon="layers" badge="major"}
+
+Rapira 新增内置 OpenTelemetry 链路追踪导出，可通过 `[otel]` 或标准 `OTEL_*` 环境变量配置 OTLP（`http/protobuf`、`http/json` 或 `grpc`，对 `unix:` 套接字端点自动禁用 TLS）。服务器会生成 HTTP 和 gRPC 宿主 span，提取并替换传入的 W3C `traceparent` 请求头同时保留 `tracestate` 和 `baggage`，并在 `/metrics` 中暴露 `rapira_otel_spans_dropped_total`。
+
+PHP 应用可通过 [`rapira/opentelemetry`](https://github.com/rapira-rs/sdk-php) 或内置运行时 API `Rapira\OpenTelemetry\export_span()` 发送子 span。在 Worker 模式下，请在 `handle_request()` 循环前调用 `\OpenTelemetry\API\Globals::tracerProvider()`，以免 SDK 的 shutdown 回调在第一个请求结束后停止导出。请参阅 [OpenTelemetry](/zh/docs/opentelemetry/) 和 [shutdown 函数](/zh/docs/worker/#shutdown-functions)。
+
+### 基于 PHP Fibers 的并发 dispatcher 工作单元 {#v0-11-0-dispatcher icon="bolt" badge="major"}
+
+每个 HTTP 和 gRPC dispatcher worker 线程最多可同时持有 128 个未终结工作单元，使 PHP Fiber 事件循环能够通过 `tryReceive()` 多路复用 I/O 密集型任务。Rapira 会为每个单元保留请求体预算租约直至 PHP 读取负载，在缓存后立即释放 Rust 端请求体和 multipart 缓冲区，在并发单元完成时延长 `max_execution_time` 与看门狗活动时间，并在非正常请求关闭期间回收泄漏的 Fiber C 栈。
+
+请参阅 [Dispatcher 模式](/zh/docs/dispatcher/)和 [gRPC](/zh/docs/grpc/)。
+
+### Connect JSON 限制、静态文件性能与运行时修复 {#v0-11-0-fixes icon="package"}
+
+- **Connect JSON 浮点往返精度与解码限制：** 通过 `serde_json` 的 `float_roundtrip` 精确保留 17 位浮点数与 `FLT_MAX`，并在单次流式解析中将 Connect JSON 请求解码限制为每字段 32 MiB 和嵌套深度 100。
+- **`ErrorDetail` 反射防护与流式 Fiber 安全：** 阻止在 `ErrorDetail` 上调用 `ReflectionClass::newInstanceWithoutConstructor()`，并防止 `ServerStreamingCall::respond()` 恢复已在另一个 Fiber 上运行的生成器。
+- **静态文件未命中吞吐量：** 规范化路径前先检查文件元数据、缓存未命中时跳过写锁、提前拒绝尾部斜杠请求，并按 `(dev, ino)` 与 TTL 缓存规范化静态根目录。
+- **VFS 与运行时稳定性：** 在 `/app` VFS 打开器中先解析悬空符号链接再检查 `open_basedir`，在 `listen()` 前应用 Unix 套接字权限，在阻塞繁忙接收期间将排队单元让渡给空闲 worker，并在超时后提前中止响应写入。
+
 ## v0.10.0 {#v0-10-0}
 
 Rapira v0.10.0 迁移到单进程 ZTS worker 线程运行时，并增加了 gRPC 服务端流式传输和远程描述符 URL 支持。它还引入了带有内存 `/app` VFS 的 `rapira pack`、内置 HTTP 压缩中间件、PHP 8.6、静态 Linux 二进制文件以及 Distroless 容器镜像。

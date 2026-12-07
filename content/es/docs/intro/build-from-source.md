@@ -25,17 +25,9 @@ Compila PHP thread-safe (ZTS) 8.4, 8.5 u 8.6 con `--enable-zts --enable-embed=sh
 OPcache con múltiples workers requiere PHP 8.4.29, 8.5.14, 8.6.1 o posterior. Consulta [Elegir la versión de PHP](/es/docs/intro/installation#choosing-a-php-version) para conocer los detalles y alternativas.
 
 > [!NOTE]
-> **Alternativa con PHP NTS (solo Linux y macOS)**
+> **PHP ZTS obligatorio**
 >
-> Los paquetes embed de las distribuciones suelen ser non-thread-safe (NTS). Una compilación NTS ejecuta un pool con un solo worker, avisa si `workers` supera `1` y rechaza un segundo pool de PHP. Las compilaciones de Windows requieren ZTS y rechazan cabeceras NTS en tiempo de compilación.
-
-Instala un paquete embed NTS de una distribución Linux solo si te basta un único worker en un único pool:
-
-```bash
-sudo apt install php8.4-dev libphp8.4-embed   # Debian/Ubuntu (deb.sury.org / ppa:ondrej)
-sudo dnf install php-devel php-embedded       # Fedora
-sudo pacman -S php php-embed                  # Arch
-```
+> Rapira requiere PHP thread-safe (ZTS) en Linux, macOS y Windows y rechaza cabeceras non-thread-safe (NTS) en tiempo de compilación. La mayoría de los paquetes embed de las distribuciones Linux son NTS, así que compila PHP ZTS desde el código fuente.
 
 > [!WARNING]
 > **macOS no tiene un SAPI embed empaquetado**

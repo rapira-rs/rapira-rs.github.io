@@ -25,17 +25,9 @@ Zbuduj bezpieczne wątkowo (ZTS) PHP 8.4, 8.5 lub 8.6 z flagami `--enable-zts --
 Wieloworkerowy OPcache wymaga PHP 8.4.29, 8.5.14, 8.6.1 lub nowszego. Szczegóły i obejścia opisuje sekcja [Wybór wersji PHP](/pl/docs/intro/installation#choosing-a-php-version).
 
 > [!NOTE]
-> **Tryb awaryjny z PHP NTS (tylko Linux i macOS)**
+> **Wymagane ZTS PHP**
 >
-> Pakiety embed z dystrybucji są zazwyczaj niewspółbieżne wątkowo (NTS). Kompilacja NTS uruchamia jedną pulę z jednym workerem, ostrzega gdy `workers` przekracza `1` i odrzuca drugą pulę PHP. Kompilacje dla Windowsa wymagają ZTS i odrzucają nagłówki NTS w czasie kompilacji.
-
-Zainstaluj pakiet dystrybucyjny NTS embed tylko wtedy, gdy wystarczy jeden worker w jednej puli:
-
-```bash
-sudo apt install php8.4-dev libphp8.4-embed   # Debian/Ubuntu (deb.sury.org / ppa:ondrej)
-sudo dnf install php-devel php-embedded       # Fedora
-sudo pacman -S php php-embed                  # Arch
-```
+> Rapira wymaga bezpiecznego wątkowo (ZTS) PHP na Linuksie, macOS i Windowsie oraz odrzuca nagłówki niewspółbieżne wątkowo (NTS) w czasie kompilacji. Większość pakietów embed w dystrybucjach Linuksa to kompilacje NTS, więc zbuduj ZTS PHP ze źródeł.
 
 > [!WARNING]
 > **macOS nie ma pakietu z SAPI embed**

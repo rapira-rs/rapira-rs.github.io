@@ -5,7 +5,7 @@ description: Jednoprocesowa architektura Rapiry, wątki workerów ZTS PHP, rozmi
 
 Rapira uruchamia jeden proces serwera dla wszystkich włączonych protokołów. Proces zarządza nasłuchami, zainicjalizowanym silnikiem PHP, plikiem pidfile i jedną bezpieczną wątkowo (ZTS) pulą workerów PHP dla każdego włączonego protokołu. Każda pula ma ograniczoną kolejkę i stałą liczbę wątków workerów.
 
-HTTP i [gRPC](/pl/docs/grpc) uruchamiają osobne nasłuchy, skrypty wejściowe, kolejki i pule (`[http.pool]` oraz `[grpc.pool]`). Pula gRPC używa trybu Dispatcher i obsługuje jedno aktywne wywołanie na workera.
+HTTP i [gRPC](/pl/docs/grpc) uruchamiają osobne nasłuchy, skrypty wejściowe, kolejki i pule (`[http.pool]` oraz `[grpc.pool]`). Pula gRPC używa trybu Dispatcher i obsługuje do 128 współbieżnych wywołań na wątek workera.
 
 Gdy skonfigurowano `[observability]`, Rapira uruchamia dedykowany wątek bez PHP (`rapira-obs`) wewnątrz tego samego procesu. Przeładowania na niego nie wpływają. Zobacz [Metryki i kontrole stanu](/pl/docs/observability).
 
@@ -26,9 +26,6 @@ Wtyczka HTTP uruchamia dedykowane jednowątkowe shardy I/O (po jednym na CPU, og
 
 Każdy wątek workera PHP ma własny katalog roboczy oraz lokalną dla wątku warstwę `putenv()`. Wszystkie wątki współdzielą identyfikator procesu, `umask()` i `setlocale()`. Przy zamykaniu wątek główny wykonuje zamykanie modułów PHP (`MSHUTDOWN`) po zakończeniu wszystkich wątków workerów.
 
-> [!NOTE]
-> Własne kompilacje ze źródeł zlinkowane z niewspółbieżnym wątkowo (NTS) PHP na Linuksie lub macOS uruchamiają najwyżej jedną pulę z jednym workerem. Ostrzegają, gdy `workers` przekracza `1`, i odrzucają drugą pulę.
-
 ## Zarządzanie pulą {#pool-management}
 
 - **Nieudane rozruchy:** w trybach Worker i Dispatcher zakończenie pracy przed przyjęciem jednostki liczy się jako nieudany rozruch. Opóźnienie ponownej próby zaczyna się od `500` ms, podwaja przy każdym kolejnym błędzie i zatrzymuje na `5` sekundach. Przychodzące jednostki w czasie opóźnienia nie wywołują wcześniejszego rozruchu. Dopóki żaden worker w puli nie jest gotowy, zakolejkowane jednostki otrzymują HTTP `503` lub gRPC `UNAVAILABLE`. Każdy udany rozruch zeruje licznik i opóźnienie.
@@ -40,7 +37,7 @@ Każdy wątek workera PHP ma własny katalog roboczy oraz lokalną dla wątku wa
 
 ## Rozmiar puli
 
-Zarówno `http.pool.workers`, jak i `grpc.pool.workers` przyjmują domyślnie jeden wątek workera na dostępny rdzeń CPU (respektując limity CPU kontenera). Ponieważ PHP jest synchroniczny, każdy worker obsługuje jedną jednostkę naraz. Obciążenia ograniczone przez I/O często zyskują na większej liczbie workerów niż rdzeni CPU, podczas gdy obciążenia ograniczone przez CPU zwykle nie.
+Zarówno `http.pool.workers`, jak i `grpc.pool.workers` przyjmują domyślnie jeden wątek workera na dostępny rdzeń CPU (respektując limity CPU kontenera). W trybach Classic i Worker każdy worker obsługuje jedno żądanie naraz. W trybie Dispatcher jeden wątek workera może utrzymywać do 128 współbieżnych jednostek przez PHP Fibers. Obciążenia ograniczone przez I/O często zyskują na większej liczbie workerów niż rdzeni CPU, podczas gdy obciążenia ograniczone przez CPU zwykle nie.
 
 Liczby workerów pozostają stałe podczas działania serwera. Skaluj wydajność poziomo, uruchamiając więcej instancji Rapiry. Zobacz [Konfiguracja](/pl/docs/configuration#http-pool).
 

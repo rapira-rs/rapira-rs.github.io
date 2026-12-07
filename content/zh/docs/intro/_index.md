@@ -12,7 +12,7 @@ RoadRunner 维护者设计并实现了用 Rust 编写的 PHP 应用服务器 Rap
 
 Rapira 内置基于 [hyper](https://hyper.rs) 的 HTTP 服务器，使用专用的单线程 I/O 分片。它接受明文 HTTP/1.1 和 HTTP/1.0 连接，不终结 TLS。请在 Rapira 前部署 [TLS 终止代理](/zh/docs/deployment)以处理 HTTPS。
 
-Rapira 支持三种 [PHP 执行模式](/zh/docs/execution-modes)。在每种模式下，每个 worker 线程一次只处理一个请求：
+Rapira 支持三种 [PHP 执行模式](/zh/docs/execution-modes)。Classic 和 Worker 模式下每个 worker 线程一次处理一个请求，而 Dispatcher 模式下每个 worker 线程可通过 PHP Fibers 同时处理最多 128 个并发请求：
 
 - **Classic：**Rapira 为每个请求在全新的 PHP 请求上下文中运行入口脚本，与 php-fpm 相同。
 - **Worker：**Rapira 初始化应用一次，并在循环中处理请求，同时重新填充 PHP 超全局变量。

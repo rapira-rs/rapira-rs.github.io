@@ -5,7 +5,7 @@ description: Rapira 的单进程架构、ZTS PHP worker 线程、线程池大小
 
 Rapira 为所有启用的协议运行单个服务器进程。该进程持有监听器、已初始化的 PHP 引擎、pidfile，以及每个启用协议对应的一个线程安全（ZTS）PHP worker 线程池。每个线程池都有一个有界队列和固定数量的 worker 线程。
 
-HTTP 和 [gRPC](/zh/docs/grpc) 各自运行独立的监听器、入口脚本、队列和线程池（`[http.pool]` 和 `[grpc.pool]`）。gRPC 线程池使用 Dispatcher 模式，每个 worker 同时处理一个活动调用。
+HTTP 和 [gRPC](/zh/docs/grpc) 各自运行独立的监听器、入口脚本、队列和线程池（`[http.pool]` 和 `[grpc.pool]`）。gRPC 线程池使用 Dispatcher 模式，每个 worker 线程最多同时处理 128 个并发调用。
 
 当配置了 `[observability]` 时，Rapira 会在同一进程内启动一个专用的非 PHP 线程（`rapira-obs`）。重载不会影响该线程。请参阅[指标和健康检查](/zh/docs/observability)。
 
@@ -26,9 +26,6 @@ HTTP 插件运行专用的单线程 I/O 分片（每个 CPU 一个，限制在 `
 
 每个 PHP worker 线程都有独立的工作目录和线程本地 `putenv()` 层。所有线程共享进程 ID、`umask()` 和 `setlocale()`。停机时，主线程在所有 worker 线程汇合（join）后运行 PHP 模块关闭（`MSHUTDOWN`）。
 
-> [!NOTE]
-> 在 Linux 或 macOS 上链接到非线程安全（NTS）PHP 的自定义源码构建最多只能运行一个带单个 worker 的线程池。如果 `workers` 超过 `1`，它会发出警告并拒绝第二个线程池。
-
 ## 线程池管理 {#pool-management}
 
 - **启动失败：**在 Worker 和 Dispatcher 模式下，在接收工作单元前退出会记为一次启动失败。重试延迟从 `500` ms 开始，每次连续失败后翻倍，上限为 `5` 秒。退避期间到达的工作单元不会提前触发启动。当线程池中没有就绪的 worker 时，排队的工作单元会收到 HTTP `503` 或 gRPC `UNAVAILABLE`。任何一次成功启动都会重置失败计数和延迟。
@@ -40,7 +37,7 @@ HTTP 插件运行专用的单线程 I/O 分片（每个 CPU 一个，限制在 `
 
 ## 线程池大小
 
-`http.pool.workers` 和 `grpc.pool.workers` 默认均为每个可用 CPU 一个 worker 线程（遵循容器 CPU 限制）。由于 PHP 是同步的，每个 worker 一次处理一个工作单元。I/O 密集型负载通常能从多于 CPU 核心数的 worker 中受益，而 CPU 密集型负载通常不能。
+`http.pool.workers` 和 `grpc.pool.workers` 默认均为每个可用 CPU 一个 worker 线程（遵循容器 CPU 限制）。在 Classic 和 Worker 模式下，每个 worker 一次处理一个请求。在 Dispatcher 模式下，每个 worker 线程可通过 PHP Fibers 持有最多 128 个并发工作单元。I/O 密集型负载通常能从多于 CPU 核心数的 worker 中受益，而 CPU 密集型负载通常不能。
 
 服务器运行期间 worker 数量保持固定。请通过运行更多 Rapira 实例来水平扩展容量。请参阅[配置](/zh/docs/configuration#http-pool)。
 

@@ -19,14 +19,6 @@ future_sub = "Planned after v0.14.0"
 shipped_heading = "Recently shipped"
 shipped_all = "All releases"
 
-[items.otel]
-title = "OpenTelemetry tracing"
-description = "Bundle OpenTelemetry in the Rapira host with automatic trace propagation across plugins and PHP. Add a PHP host API to send custom spans."
-
-[items.async_try_receive]
-title = "Async `tryReceive()`"
-description = "Replace blocking work intake so one ZTS worker thread can run multiple concurrent requests and calls with PHP Fibers."
-
 [items.client_kv]
 title = "Client plugin API and KV plugin"
 description = "Add pool-less client plugins through `Rapira\\get_client()` across all execution modes. Ship a key-value plugin with an in-memory driver and external backend support."
@@ -62,6 +54,10 @@ description = "Manage WebSocket connections directly in Rust and add a pub/sub b
 [items.nonblocking_io]
 title = "Non-blocking PHP I/O"
 description = "Suspend PHP Fibers during database and network waits through host I/O hooks so one worker thread serves other work."
+
+[shipped.v0_11_0]
+title = "Native OpenTelemetry tracing and concurrent Fiber dispatchers"
+description = "Built-in OTLP trace export with PHP span reporting, up to 128 concurrent dispatcher units per worker thread with PHP Fibers, ZTS-only PHP runtime, Connect JSON float precision and memory bounds, and faster static-file cache misses."
 
 [shipped.v0_10_0]
 title = "Single-process ZTS runtime, `rapira pack`, and gRPC streaming"

@@ -129,6 +129,20 @@ OTEL_LOGS_EXPORTER = "none"
 
 Las variables del grupo de workers se aplican solo a los workers de PHP y no sobrescriben `OTEL_TRACES_EXPORTER` en el proceso Rust principal. La autocarga del SDK inicializa únicamente el SDK de OpenTelemetry. Para obtener spans automáticos de frameworks o bases de datos, instala la extensión ZTS `opentelemetry` (consulta [Extensiones de PHP](/es/docs/php-extensions/)) y los paquetes `open-telemetry/opentelemetry-auto-*` correspondientes.
 
+> [!WARNING]
+> **Modo Worker: crea los proveedores del SDK antes del bucle de peticiones**
+>
+> El SDK crea sus proveedores en el primer uso y registra una función de shutdown que los detiene. En modo Worker, Rapira ejecuta una función de shutdown registrada dentro del handler al final de esa petición. Si el SDK se usa por primera vez en el handler, PHP deja de exportar spans después de la primera petición. Llama a `Globals::tracerProvider()` antes del bucle:
+>
+> ```php
+> \OpenTelemetry\API\Globals::tracerProvider();
+>
+> while (\Rapira\handle_request($handler)) {
+> }
+> ```
+>
+> Consulta [Funciones de shutdown](/es/docs/worker/#shutdown-functions).
+
 Cuando crees spans manualmente, configura `SimpleSpanProcessor` con `RapiraSpanExporter` y `ParentBased`. Extrae el contexto W3C entrante con `HeadersGetter::instance()`, compatible con `$_SERVER` (Classic y Worker), `$exchange->getRequest()->headers` (HTTP Dispatcher) y `$call->getContext()->metadata` (gRPC):
 
 ```php

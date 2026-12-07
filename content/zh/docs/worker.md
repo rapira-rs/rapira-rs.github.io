@@ -83,7 +83,7 @@ while (\Rapira\handle_request($web)) {
 > [!WARNING]
 > 静态属性、单例、注册表和 `ini_set()` 更改会在请求之间保留。在应用能够彻底重置全局状态之前，请使用 [Classic 模式](/zh/docs/classic)。
 
-## shutdown 函数
+## shutdown 函数 {#shutdown-functions}
 
 worker 周期从入口脚本启动运行到退出。PHP 会在周期结束时执行一次在循环之前注册的 shutdown 函数，并在每次请求结束时于应用当前目录中执行该次请求在处理函数内注册的 shutdown 函数。
 

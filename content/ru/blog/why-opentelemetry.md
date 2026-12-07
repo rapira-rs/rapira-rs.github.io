@@ -129,6 +129,18 @@ OTEL_LOGS_EXPORTER = "none"
 
 Переменные окружения пула воркеров действуют только внутри PHP и не перезаписывают `OTEL_TRACES_EXPORTER` для самого Rust-хоста. Автозагрузчик SDK инициализирует только OpenTelemetry SDK. Для автоматического создания спанов фреймворков или баз данных установите ZTS-расширение `opentelemetry` (см. [Расширения PHP](/ru/docs/php-extensions/)) и соответствующие пакеты `open-telemetry/opentelemetry-auto-*`.
 
+> [!WARNING]
+> **Режим Worker: создайте провайдеры SDK до цикла запросов**
+>
+> SDK создаёт свои провайдеры при первом использовании и регистрирует shutdown-функцию, которая их останавливает. В режиме Worker Rapira выполняет [shutdown-функцию](/ru/docs/worker/#shutdown-functions), зарегистрированную внутри обработчика, в конце этого запроса. Если SDK впервые используется в обработчике, PHP перестаёт экспортировать спаны после первого запроса. Вызовите `Globals::tracerProvider()` до цикла:
+>
+> ```php
+> \OpenTelemetry\API\Globals::tracerProvider();
+>
+> while (\Rapira\handle_request($handler)) {
+> }
+> ```
+
 При ручном создании спанов настройте `SimpleSpanProcessor` с `RapiraSpanExporter` и семплером `ParentBased`. Извлекайте входящий W3C-контекст с помощью `HeadersGetter::instance()`, который поддерживает `$_SERVER` (Classic и Worker), `$exchange->getRequest()->headers` (HTTP Dispatcher) и `$call->getContext()->metadata` (gRPC):
 
 ```php

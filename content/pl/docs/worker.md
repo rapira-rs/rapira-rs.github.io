@@ -83,7 +83,7 @@ Otwieraj `php://input` wewnątrz handlera dla każdego żądania. Ponowne użyci
 > [!WARNING]
 > Właściwości statyczne, singletony, rejestry i zmiany `ini_set()` utrzymują się między żądaniami. Używaj [trybu Classic](/pl/docs/classic), dopóki aplikacja nie resetuje czysto stanu globalnego.
 
-## Funkcje shutdown
+## Funkcje shutdown {#shutdown-functions}
 
 Cykl workera trwa od uruchomienia skryptu wejściowego do jego zakończenia. PHP uruchamia funkcje shutdown zarejestrowane przed pętlą raz na końcu cyklu. PHP uruchamia funkcje shutdown zarejestrowane wewnątrz handlera na końcu tego żądania w bieżącym katalogu aplikacji.
 

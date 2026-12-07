@@ -93,205 +93,86 @@ Rapira 会保留每个单元的请求体预算租约，直到 `$exchange->getReq
 
 ### Fiber 事件循环示例 {#fiber-example}
 
-本示例在一个 worker 线程上并发处理最多 `64` 个 HTTP 请求。它复用固定数量的 PHP Fiber 池，并通过 `stream_select()` 重叠非阻塞上游 TCP 读取。
+本示例在一个 worker 线程上并发处理最多 `64` 个 HTTP 请求。它在空闲时调用 `receive()`，在 Fiber 运行期间调用 `tryReceive()`，并在收到 `ClosedException` 后排空未完成的 Fiber。
 
 ```php
 <?php
-
-declare(strict_types=1);
-
 // worker.php
 use Rapira\Exception\ClosedException;
-use Rapira\Exception\RapiraThrowable;
 use Rapira\Exception\WorkDiscardedException;
 use Rapira\Http\Exchange;
-use Rapira\Http\HttpDispatcher;
 use Rapira\LogLevel;
 
-const MAX_CONCURRENT = 64; // 每个 worker 线程不得超过 128。
-const POLL_TIMEOUT_US = 1_000; // 每 1 毫秒唤醒一次 stream_select() 以轮询 tryReceive()。
+const MAX_CONCURRENT = 64; // 每个 worker 线程最多 128 个。
 
-function fetchUpstream(string $addr, string $path): string
-{
-    $sock = @stream_socket_client(
-        $addr,
-        $errno,
-        $errstr,
-        0,
-        STREAM_CLIENT_CONNECT | STREAM_CLIENT_ASYNC_CONNECT,
-    );
-    if ($sock === false) {
-        throw new \RuntimeException("upstream connect failed: {$errstr} ({$errno})");
-    }
-    stream_set_blocking($sock, false);
-
-    try {
-        $req = "GET {$path} HTTP/1.1\r\nHost: upstream\r\nConnection: close\r\n\r\n";
-        $offset = 0;
-        $len = strlen($req);
-        while ($offset < $len) {
-            \Fiber::suspend(['w', $sock]);
-            $written = @fwrite($sock, substr($req, $offset));
-            if ($written === false || $written === 0) {
-                throw new \RuntimeException('upstream write failed');
-            }
-            $offset += $written;
-        }
-
-        $response = '';
-        while (!feof($sock)) {
-            \Fiber::suspend(['r', $sock]);
-            $chunk = @fread($sock, 8192);
-            if ($chunk === false) {
-                throw new \RuntimeException('upstream read failed');
-            }
-            $response .= $chunk;
-        }
-
-        return explode("\r\n\r\n", $response, 2)[1] ?? $response;
-    } finally {
-        fclose($sock);
-    }
-}
-
-/** @var HttpDispatcher $dispatcher */
 $dispatcher = \Rapira\get_dispatcher();
-$upstream = 'tcp://127.0.0.1:9001';
+$fibers = [];
 
-// 预先创建可复用 Fiber，避免每个请求都分配和释放 2 MiB C 栈。
-$idle = [];
-for ($i = 0; $i < MAX_CONCURRENT; $i++) {
-    $fiber = new \Fiber(static function () use ($upstream): void {
-        while (true) {
-            /** @var Exchange $exchange */
-            $exchange = \Fiber::suspend();
-            try {
-                $body = fetchUpstream($upstream, $exchange->getRequest()->target);
-                if (!$exchange->isCancelled()) {
-                    $exchange->writeHead(200, ['content-type' => ['text/plain']]);
-                    $exchange->writeBody($body);
-                }
-            } catch (WorkDiscardedException) {
-                // 客户端在响应完成前已断开连接。
-            } catch (\Throwable $e) {
-                \Rapira\log('request failed', LogLevel::Error, ['exception' => $e]);
-                if (!$exchange->isFinalized()) {
-                    try {
-                        $exchange->writeHead(500, ['content-type' => ['text/plain']]);
-                        $exchange->writeBody("internal error\n");
-                    } catch (RapiraThrowable) {
-                    }
-                }
-            } finally {
-                // 在挂起 Fiber 前清空引用，使 Rapira 立即释放槽位。
-                $exchange = null;
-            }
+$handle = static function (Exchange $exchange): void {
+    try {
+        $request = $exchange->getRequest();
+
+        // 在等待非阻塞 I/O 或分块发送之间挂起当前 Fiber。
+        \Fiber::suspend();
+
+        if (!$exchange->isCancelled()) {
+            $exchange->writeHead(200, ['content-type' => ['text/plain']]);
+            $exchange->writeBody("handled {$request->target}\n");
         }
-    });
-    $fiber->start();
-    $idle[] = $fiber;
-}
-
-$reads = [];
-$writes = [];
-$waiters = [];
-$active = 0;
-$closed = false;
-
-$step = static function (\Fiber $fiber, mixed $value = null) use (&$active, &$idle, &$reads, &$writes, &$waiters): void {
-    $wait = $fiber->resume($value);
-    if ($wait === null) {
-        $active--;
-        $idle[] = $fiber;
-        return;
+    } catch (WorkDiscardedException) {
+        // 客户端在响应结束前已断开连接。
+    } catch (\Throwable $e) {
+        \Rapira\log('request failed', LogLevel::Error, ['exception' => $e]);
     }
-    [$op, $stream] = $wait;
-    $id = (int) $stream;
-    if ($op === 'r') {
-        $reads[$id] = $stream;
-    } else {
-        $writes[$id] = $stream;
-    }
-    $waiters[$id] = $fiber;
 };
 
-$dispatch = static function (Exchange $exchange) use (&$active, &$idle, $step): void {
-    $active++;
-    $step(array_pop($idle), $exchange);
-};
+try {
+    while (true) {
+        $exchange = match (count($fibers)) {
+            MAX_CONCURRENT => null,
+            0 => $dispatcher->receive(),
+            default => $dispatcher->tryReceive(),
+        };
 
-while (true) {
-    if ($active === 0) {
-        if ($closed) {
-            break;
-        }
-        try {
-            $dispatch($dispatcher->receive()); // 空闲时阻塞等待，零 CPU 占用。
-        } catch (ClosedException) {
-            break;
-        }
-    }
-
-    if (!$closed) {
-        try {
-            while ($idle !== [] && ($exchange = $dispatcher->tryReceive()) !== null) {
-                $dispatch($exchange);
-                $exchange = null; // 清除循环中的临时引用，仅由 Fiber 持有 exchange。
+        if ($exchange !== null) {
+            $fiber = new \Fiber($handle);
+            $fiber->start($exchange);
+            if (!$fiber->isTerminated()) {
+                $fibers[] = $fiber;
             }
-        } catch (ClosedException) {
-            // 停止接收新请求，并在下方排空所有运行中的 Fiber。
-            $closed = true;
+            unset($exchange);
+        }
+
+        foreach ($fibers as $i => $fiber) {
+            $fiber->resume();
+            if ($fiber->isTerminated()) {
+                unset($fibers[$i]);
+            }
         }
     }
-
-    if ($active === 0) {
-        continue;
-    }
-
-    $r = $reads;
-    $w = $writes;
-    $e = [];
-    $block = $closed || $idle === [];
-    error_clear_last();
-    $ready = @stream_select($r, $w, $e, $block ? null : 0, $block ? null : POLL_TIMEOUT_US);
-    if ($ready === false) {
-        $err = error_get_last();
-        error_clear_last();
-        if ($err !== null && str_contains($err['message'], '[4]')) {
-            continue; // 重载或停止信号触发 EINTR 时直接重试。
+} catch (ClosedException) {
+    // 退出脚本前先排空运行中的 Fiber。
+    while ($fibers !== []) {
+        foreach ($fibers as $i => $fiber) {
+            $fiber->resume();
+            if ($fiber->isTerminated()) {
+                unset($fibers[$i]);
+            }
         }
-        throw new \RuntimeException($err['message'] ?? 'stream_select failed');
-    }
-    if ($ready === 0) {
-        continue;
-    }
-
-    foreach ($r as $stream) {
-        $id = (int) $stream;
-        $fiber = $waiters[$id];
-        unset($reads[$id], $waiters[$id]);
-        $step($fiber);
-    }
-    foreach ($w as $stream) {
-        $id = (int) $stream;
-        $fiber = $waiters[$id];
-        unset($writes[$id], $waiters[$id]);
-        $step($fiber);
     }
 }
 ```
 
 编写并发 Fiber 循环时请遵守以下规则：
 
-- **复用 Fiber 池：** 每次请求新建 `\Fiber` 都会分配并释放 2 MiB C 栈。使用不超过 `128` 的固定池可消除这部分开销。
-- **空闲时阻塞，忙碌时轮询：** 当没有活跃 Fiber 时调用 `receive()`，以零 CPU 占用休眠。当 Fiber 等待套接字时，为 `stream_select()` 设置短超时以继续轮询 `tryReceive()`。排空期间或达到池上限时传入 `null` 超时。遇到 `EINTR` 时重试 `stream_select()`。
-- **在挂起前清除引用：** 在 Fiber 的 `finally` 块与接收循环中设置 `$exchange = null`。当最后一个引用释放后，Rapira 会立即释放槽位和上传临时文件。
+- **空闲时阻塞，忙碌时轮询：** 没有活跃 Fiber 时调用 `receive()`，以零 CPU 占用等待。在 Fiber 运行期间使用 `tryReceive()`，避免新请求阻塞活跃任务。
+- **为 I/O 接入非阻塞事件循环：** 将示例中的 `\Fiber::suspend()` 替换为 `stream_select()` 或 `revolt/event-loop` 等非阻塞 I/O 等待。
 - **在 `ClosedException` 后排空活跃 Fiber：** 捕获 `ClosedException` 后停止调用 `tryReceive()`。在退出循环前完成所有进行中的 Fiber。
 - **CPU 密集型与阻塞型处理器保持顺序执行：** 阻塞驱动（例如标准 PDO）与 CPU 密集型任务无法在 Fiber 中重叠执行。此类负载请继续使用顺序 `receive()` 循环，并通过 `http.pool.workers` 扩展并发度。
 
 > [!TIP]
-> **使用 `revolt/event-loop` 或 Amphp**
-> 基于 `revolt/event-loop` 的非阻塞 PHP 库遵循相同的生命周期。无活跃请求时阻塞在 `receive()`。有请求运行时通过短周期定时器轮询 `tryReceive()`。捕获 `ClosedException` 后排空活跃 Fiber。
+> **高吞吐量场景**
+> 复用固定大小的 Fiber 池，避免每个请求都分配 2 MiB C 栈。
 
 ## 循环如何结束
 

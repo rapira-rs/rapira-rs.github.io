@@ -314,226 +314,95 @@ Enruta servicios con múltiples métodos mediante `$call->getContext()->method`.
 
 Cada hilo worker puede mantener hasta `128` llamadas sin finalizar de forma concurrente para manejadores con Fibers. A capacidad `128`, `tryReceive()` devuelve `null`, `receive(0)` lanza `Rapira\Exception\TimeoutException` y `receive()` bloqueante lanza `\Error`.
 
-Este ejemplo atiende peticiones `UnaryCall` y `ServerStreamingCall` de forma concurrente en Fibers reutilizables usando sockets no bloqueantes y `stream_select()`:
+Este ejemplo ejecuta manejadores `UnaryCall` y `ServerStreamingCall` de forma concurrente en PHP Fibers usando `receive()` y `tryReceive()`:
 
 ```php
 <?php
-
-declare(strict_types=1);
-
 // grpc-concurrent.php
 use Rapira\Exception\ClosedException;
-use Rapira\Exception\RapiraThrowable;
 use Rapira\Exception\WorkDiscardedException;
-use Rapira\Grpc\GrpcDispatcher;
 use Rapira\Grpc\Responder;
 use Rapira\Grpc\ServerStreamingCall;
-use Rapira\Grpc\Status;
-use Rapira\Grpc\StatusCode;
 use Rapira\Grpc\UnaryCall;
 use Rapira\LogLevel;
 
-const MAX_CONCURRENT = 64; // Debe ser menor o igual que 128 por hilo worker.
-const POLL_TIMEOUT_US = 1_000;
+const MAX_CONCURRENT = 64; // Hasta 128 por hilo worker.
 
-function fetchBackend(string $addr, string $payload): string
-{
-    $sock = @stream_socket_client(
-        $addr,
-        $errno,
-        $errstr,
-        0,
-        STREAM_CLIENT_CONNECT | STREAM_CLIENT_ASYNC_CONNECT,
-    );
-    if ($sock === false) {
-        throw new \RuntimeException("backend connect failed: {$errstr} ({$errno})");
-    }
-    stream_set_blocking($sock, false);
+$dispatcher = \Rapira\get_dispatcher();
+$fibers = [];
 
-    try {
-        $len = strlen($payload);
-        if ($len === 0) {
-            \Fiber::suspend(['w', $sock]); // Espera a que termine la conexión asíncrona.
-        } else {
-            $offset = 0;
-            while ($offset < $len) {
-                \Fiber::suspend(['w', $sock]);
-                $written = @fwrite($sock, substr($payload, $offset));
-                if ($written === false || $written === 0) {
-                    throw new \RuntimeException('backend write failed');
-                }
-                $offset += $written;
-            }
-        }
-        @stream_socket_shutdown($sock, STREAM_SHUT_WR);
-
-        $reply = '';
-        while (!feof($sock)) {
-            \Fiber::suspend(['r', $sock]);
-            $chunk = @fread($sock, 8192);
-            if ($chunk === false) {
-                throw new \RuntimeException('backend read failed');
-            }
-            $reply .= $chunk;
-        }
-        return $reply;
-    } finally {
-        fclose($sock);
-    }
-}
-
-function handleCall(Responder $call, string $backend): void
-{
+$handle = static function (Responder $call): void {
     try {
         if ($call instanceof ServerStreamingCall) {
             $request = $call->getMessage();
             // Crea un generador nuevo por llamada; nunca compartas uno entre Fibers.
-            $call->respond((static function () use ($call, $backend, $request): \Generator {
+            $call->respond((static function () use ($call, $request): \Generator {
                 for ($i = 0; $i < 3; $i++) {
-                    $reply = fetchBackend($backend, $request);
+                    \Fiber::suspend();
                     if ($call->isCancelled()) {
                         return;
                     }
-                    yield $reply;
+                    yield $request;
                 }
             })());
         } elseif ($call instanceof UnaryCall) {
-            $reply = fetchBackend($backend, $call->getMessage());
+            $request = $call->getMessage();
+            \Fiber::suspend();
             if (!$call->isCancelled()) {
-                $call->respond($reply);
+                $call->respond($request);
             }
         }
     } catch (WorkDiscardedException) {
         // El cliente canceló la llamada o venció su plazo.
     } catch (\Throwable $e) {
         \Rapira\log('gRPC call failed', LogLevel::Error, ['exception' => $e]);
-        if (!$call->isFinalized()) {
-            try {
-                $call->fail(new Status(StatusCode::Internal, 'internal error'));
-            } catch (RapiraThrowable) {
-            }
-        }
     }
-}
-
-/** @var GrpcDispatcher $dispatcher */
-$dispatcher = \Rapira\get_dispatcher();
-$backend = 'tcp://127.0.0.1:9002';
-
-$idle = [];
-for ($i = 0; $i < MAX_CONCURRENT; $i++) {
-    $fiber = new \Fiber(static function () use ($backend): void {
-        while (true) {
-            /** @var Responder $call */
-            $call = \Fiber::suspend();
-            try {
-                handleCall($call, $backend);
-            } finally {
-                // Limpia la referencia a la llamada antes de suspender el Fiber para liberar el espacio al instante.
-                $call = null;
-            }
-        }
-    });
-    $fiber->start();
-    $idle[] = $fiber;
-}
-
-$reads = [];
-$writes = [];
-$waiters = [];
-$active = 0;
-$closed = false;
-
-$step = static function (\Fiber $fiber, mixed $value = null) use (&$active, &$idle, &$reads, &$writes, &$waiters): void {
-    $wait = $fiber->resume($value);
-    if ($wait === null) {
-        $active--;
-        $idle[] = $fiber;
-        return;
-    }
-    [$op, $stream] = $wait;
-    $id = (int) $stream;
-    if ($op === 'r') {
-        $reads[$id] = $stream;
-    } else {
-        $writes[$id] = $stream;
-    }
-    $waiters[$id] = $fiber;
 };
 
-$dispatch = static function (Responder $call) use (&$active, &$idle, $step): void {
-    $active++;
-    $step(array_pop($idle), $call);
-};
+try {
+    while (true) {
+        $call = match (count($fibers)) {
+            MAX_CONCURRENT => null,
+            0 => $dispatcher->receive(),
+            default => $dispatcher->tryReceive(),
+        };
 
-while (true) {
-    if ($active === 0) {
-        if ($closed) {
-            break;
-        }
-        try {
-            $dispatch($dispatcher->receive());
-        } catch (ClosedException) {
-            break;
-        }
-    }
-
-    if (!$closed) {
-        try {
-            while ($idle !== [] && ($call = $dispatcher->tryReceive()) !== null) {
-                $dispatch($call);
-                $call = null;
+        if ($call !== null) {
+            $fiber = new \Fiber($handle);
+            $fiber->start($call);
+            if (!$fiber->isTerminated()) {
+                $fibers[] = $fiber;
             }
-        } catch (ClosedException) {
-            $closed = true;
+            unset($call);
+        }
+
+        foreach ($fibers as $i => $fiber) {
+            $fiber->resume();
+            if ($fiber->isTerminated()) {
+                unset($fibers[$i]);
+            }
         }
     }
-
-    if ($active === 0) {
-        continue;
-    }
-
-    $r = $reads;
-    $w = $writes;
-    $e = [];
-    $block = $closed || $idle === [];
-    error_clear_last();
-    $ready = @stream_select($r, $w, $e, $block ? null : 0, $block ? null : POLL_TIMEOUT_US);
-    if ($ready === false) {
-        $err = error_get_last();
-        error_clear_last();
-        if ($err !== null && str_contains($err['message'], '[4]')) {
-            continue;
+} catch (ClosedException) {
+    while ($fibers !== []) {
+        foreach ($fibers as $i => $fiber) {
+            $fiber->resume();
+            if ($fiber->isTerminated()) {
+                unset($fibers[$i]);
+            }
         }
-        throw new \RuntimeException($err['message'] ?? 'stream_select failed');
-    }
-    if ($ready === 0) {
-        continue;
-    }
-
-    foreach ($r as $stream) {
-        $id = (int) $stream;
-        $fiber = $waiters[$id];
-        unset($reads[$id], $waiters[$id]);
-        $step($fiber);
-    }
-    foreach ($w as $stream) {
-        $id = (int) $stream;
-        $fiber = $waiters[$id];
-        unset($writes[$id], $waiters[$id]);
-        $step($fiber);
     }
 }
 ```
 
 Sigue estas reglas de gRPC en manejadores concurrentes con Fibers:
 
-- **Suelta las referencias de llamada y metadatos antes de aparcar:** asigna `$call = null` en el bloque `finally` del Fiber. Limpia también cualquier variable que guarde `$call->getResponseMetadata()` porque devuelve el mismo objeto `$call`.
+- **No retengas metadatos de respuesta tras la finalización:** `$call->getResponseMetadata()` devuelve el propio objeto `$call`. Conservar esa referencia mantiene ocupado el espacio de la llamada.
 - **Crea un generador nuevo para cada flujo:** nunca compartas un mismo `\Generator` entre Fibers. Pasar un generador que ya se ejecuta en otro Fiber lanza `\Error`.
-- **Comprueba la cancelación tras esperas asíncronas:** llama a `$call->isCancelled()` después de cada espera de E/S para evitar trabajo si el plazo ya venció. Captura `WorkDiscardedException` alrededor de `respond()` y `fail()`.
+- **Comprueba la cancelación después de suspender:** llama a `$call->isCancelled()` tras esperas asíncronas para evitar trabajo si el plazo ya venció. Captura `WorkDiscardedException` alrededor de `respond()` y `fail()`.
 - **Ten en cuenta la contrapresión en streaming:** si un cliente lento deja de leer, `ServerStreamingCall::respond()` bloquea el hilo worker y pausa los demás Fibers de ese hilo.
 
-Consulta [Exchanges concurrentes](/es/docs/dispatcher/#concurrent-exchanges) para ver los detalles del pool de Fibers, el manejo de `EINTR` y cuándo conviene mantener un bucle secuencial con `receive()`.
+Consulta [Exchanges concurrentes](/es/docs/dispatcher/#concurrent-exchanges) para integrar un bucle de eventos y ver cuándo conviene mantener un bucle secuencial con `receive()`.
 
 ## Devolver errores y detalles
 

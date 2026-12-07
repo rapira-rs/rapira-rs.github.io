@@ -123,11 +123,13 @@ composer require rapira/opentelemetry
 OTEL_PHP_AUTOLOAD_ENABLED = "true"
 OTEL_TRACES_EXPORTER = "rapira"
 OTEL_PHP_TRACES_PROCESSOR = "simple"
+OTEL_PROPAGATORS = "tracecontext,baggage"
+OTEL_TRACES_SAMPLER = "parentbased_always_on"
 OTEL_METRICS_EXPORTER = "none"
 OTEL_LOGS_EXPORTER = "none"
 ```
 
-Переменные окружения пула воркеров действуют только внутри PHP и не перезаписывают `OTEL_TRACES_EXPORTER` для самого Rust-хоста. Автозагрузчик SDK инициализирует только OpenTelemetry SDK. Для автоматического создания спанов фреймворков или баз данных установите ZTS-расширение `opentelemetry` (см. [Расширения PHP](/ru/docs/php-extensions/)) и соответствующие пакеты `open-telemetry/opentelemetry-auto-*`.
+Переменные окружения пула воркеров действуют только внутри PHP и не перезаписывают `OTEL_TRACES_EXPORTER` для самого Rust-хоста. Закрепите `OTEL_PROPAGATORS` и `OTEL_TRACES_SAMPLER`, чтобы PHP читал `traceparent` от хоста и не семплировал трейсы повторно, когда хост использует `traceidratio`. Автозагрузчик SDK инициализирует только OpenTelemetry SDK. Для автоматического создания спанов фреймворков или баз данных установите ZTS-расширение `opentelemetry` (см. [Расширения PHP](/ru/docs/php-extensions/)) и соответствующие пакеты `open-telemetry/opentelemetry-auto-*`.
 
 > [!WARNING]
 > **Режим Worker: создайте провайдеры SDK до цикла запросов**

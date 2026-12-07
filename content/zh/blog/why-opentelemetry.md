@@ -123,11 +123,13 @@ composer require rapira/opentelemetry
 OTEL_PHP_AUTOLOAD_ENABLED = "true"
 OTEL_TRACES_EXPORTER = "rapira"
 OTEL_PHP_TRACES_PROCESSOR = "simple"
+OTEL_PROPAGATORS = "tracecontext,baggage"
+OTEL_TRACES_SAMPLER = "parentbased_always_on"
 OTEL_METRICS_EXPORTER = "none"
 OTEL_LOGS_EXPORTER = "none"
 ```
 
-Worker 进程池环境变量仅作用于 PHP worker，不会覆盖 Rust 宿主进程上的 `OTEL_TRACES_EXPORTER`。SDK 自动加载仅初始化 OpenTelemetry SDK。若需自动生成框架或数据库 span，请安装 `opentelemetry` ZTS 扩展（请参阅 [PHP 扩展](/zh/docs/php-extensions/)）及对应的 `open-telemetry/opentelemetry-auto-*` 软件包。
+Worker 进程池环境变量仅作用于 PHP worker，不会覆盖 Rust 宿主进程上的 `OTEL_TRACES_EXPORTER`。请固定 `OTEL_PROPAGATORS` 和 `OTEL_TRACES_SAMPLER`，使 PHP 读取宿主的 `traceparent`，并在宿主使用 `traceidratio` 时避免对链路进行二次采样。SDK 自动加载仅初始化 OpenTelemetry SDK。若需自动生成框架或数据库 span，请安装 `opentelemetry` ZTS 扩展（请参阅 [PHP 扩展](/zh/docs/php-extensions/)）及对应的 `open-telemetry/opentelemetry-auto-*` 软件包。
 
 > [!WARNING]
 > **Worker 模式：在请求循环之前创建 SDK provider**

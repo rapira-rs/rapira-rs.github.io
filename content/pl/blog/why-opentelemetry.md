@@ -123,11 +123,13 @@ Aby automatycznie skonfigurować OpenTelemetry PHP SDK przez zmienne środowisko
 OTEL_PHP_AUTOLOAD_ENABLED = "true"
 OTEL_TRACES_EXPORTER = "rapira"
 OTEL_PHP_TRACES_PROCESSOR = "simple"
+OTEL_PROPAGATORS = "tracecontext,baggage"
+OTEL_TRACES_SAMPLER = "parentbased_always_on"
 OTEL_METRICS_EXPORTER = "none"
 OTEL_LOGS_EXPORTER = "none"
 ```
 
-Zmienne puli workerów dotyczą wyłącznie PHP i nie nadpisują `OTEL_TRACES_EXPORTER` w procesie Rusta. Automatyczne ładowanie SDK inicjalizuje wyłącznie OpenTelemetry SDK. Aby uzyskać automatyczne spany frameworków lub baz danych, zainstaluj rozszerzenie ZTS `opentelemetry` (zobacz [Rozszerzenia PHP](/pl/docs/php-extensions/)) oraz odpowiednie pakiety `open-telemetry/opentelemetry-auto-*`.
+Zmienne puli workerów dotyczą wyłącznie PHP i nie nadpisują `OTEL_TRACES_EXPORTER` w procesie Rusta. Przypnij `OTEL_PROPAGATORS` i `OTEL_TRACES_SAMPLER`, aby PHP czytało nagłówek `traceparent` z hosta i nie próbkowało śladów podwójnie, gdy host używa `traceidratio`. Automatyczne ładowanie SDK inicjalizuje wyłącznie OpenTelemetry SDK. Aby uzyskać automatyczne spany frameworków lub baz danych, zainstaluj rozszerzenie ZTS `opentelemetry` (zobacz [Rozszerzenia PHP](/pl/docs/php-extensions/)) oraz odpowiednie pakiety `open-telemetry/opentelemetry-auto-*`.
 
 > [!WARNING]
 > **Tryb Worker: utwórz providery SDK przed pętlą żądań**

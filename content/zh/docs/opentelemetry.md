@@ -48,7 +48,7 @@ Rapira 在启动时按以下规则启用或禁用 OpenTelemetry：
 
 当未设置 `otel.endpoint` 时，`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 原样使用其完整 URL，而 `OTEL_EXPORTER_OTLP_ENDPOINT` 在使用 HTTP 协议时会追加 `/v1/traces`。当未配置任何端点时，SDK 对 HTTP 默认使用 `http://localhost:4318/v1/traces`，对 gRPC 默认使用 `http://localhost:4317`。
 
-HTTP 导出器使用系统证书存储对 `https://` 端点启用 TLS，并对 `http://` 端点使用明文 TCP。对于 `grpc`，Rapira 始终使用系统证书存储对 `https://` 端点启用 TLS。对于无协议方案的环境变量端点，除非设置了 `OTEL_EXPORTER_OTLP_TRACES_INSECURE=true` 或 `OTEL_EXPORTER_OTLP_INSECURE=true`，否则 Rapira 会启用 TLS。明文 `http://` gRPC 端点和默认的 `http://localhost:4317` 不使用 TLS。Rapira 不读取 `OTEL_EXPORTER_OTLP_CERTIFICATE`、`OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` 或 `OTEL_EXPORTER_OTLP_CLIENT_KEY`；请将私有根 CA 添加到操作系统信任存储中。
+HTTP 导出器使用系统证书存储对 `https://` 端点启用 TLS，并对 `http://` 端点使用明文 TCP。对于 `grpc`，Rapira 始终使用系统证书存储对 `https://` 端点启用 TLS。对于无协议方案的环境变量端点，除非设置了 `OTEL_EXPORTER_OTLP_TRACES_INSECURE=true` 或 `OTEL_EXPORTER_OTLP_INSECURE=true`，否则 Rapira 会启用 TLS。明文 `http://` gRPC 端点、`unix:` 或 `unix://` 环境变量端点以及默认的 `http://localhost:4317` 不使用 TLS。Rapira 不读取 `OTEL_EXPORTER_OTLP_CERTIFICATE`、`OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` 或 `OTEL_EXPORTER_OTLP_CLIENT_KEY`；请将私有根 CA 添加到操作系统信任存储中。
 
 特定于信号的 `OTEL_EXPORTER_OTLP_TRACES_*` 变量会覆盖通用的 `OTEL_EXPORTER_OTLP_*` 变量：
 

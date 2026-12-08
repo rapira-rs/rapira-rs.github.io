@@ -13,7 +13,7 @@ description: Запуск Laravel в режимах Classic, Worker и Dispatche
 - Laravel 11, 12 или 13.
 - Rapira 0.9 или новее. См. [Установка](/ru/docs/intro/installation/).
 
-Для обслуживания HTTP не требуется бинарник `php` на хосте. В Rapira пока нет подкоманды PHP CLI. Запускайте Composer и `artisan` в стандартном образе Docker или с помощью бинарника `php` на хосте. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
+Для обслуживания HTTP не требуется бинарник `php` на хосте. Запускайте `artisan` командой `rapira php artisan`, доступной в Rapira v0.12.0 и новее. Запускайте Composer в стандартном образе Docker или с помощью бинарника `php` на хосте. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
 
 Новому приложению `laravel/laravel` требуется `pdo_sqlite` (включён во все релизы Rapira). Если вы [собираете из исходников](/ru/docs/intro/build-from-source/), включите расширения, необходимые вашим драйверам.
 

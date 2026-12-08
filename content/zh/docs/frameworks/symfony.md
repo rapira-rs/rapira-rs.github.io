@@ -13,7 +13,7 @@ worker 脚本在循环外引导内核一次。自动加载器、容器、路由�
 
 ## 前置条件
 
-安装 [Rapira](/zh/docs/intro/installation)，并将 `worker.php` 放在 `composer.json` 旁。提供 HTTP 服务无需主机 `php` 二进制文件。Rapira 目前没有 PHP CLI 子命令。请使用标准 Docker 镜像或主机 `php` 二进制文件运行 Composer 和 `bin/console`。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
+安装 [Rapira](/zh/docs/intro/installation)，并将 `worker.php` 放在 `composer.json` 旁。提供 HTTP 服务无需主机 `php` 二进制文件。请使用 `rapira php bin/console` 运行 `bin/console`（在 Rapira v0.12.0 及更高版本中可用）。请使用标准 Docker 镜像或主机 `php` 二进制文件运行 Composer。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
 
 Symfony 需要原生 `ctype` 和 `iconv` 扩展（所有 Rapira 发布版本均已包含）。请在主机 PHP CLI 上以及[从源码构建](/zh/docs/intro/build-from-source)时启用这两个扩展。
 

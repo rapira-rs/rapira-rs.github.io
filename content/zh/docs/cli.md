@@ -1,20 +1,23 @@
 ---
 title: 命令行
-description: "rapira serve 和 rapira pack 命令、--extract-dir、相对路径、停止信号与退出码。"
+description: "rapira serve、rapira pack 和 rapira php 命令、--extract-dir、相对路径、停止信号与退出码。"
 ---
 
-`rapira` 可执行文件提供两个子命令：
+`rapira` 可执行文件提供三个子命令：
 
 ```sh
 rapira serve <CONFIG>
 rapira pack <APP_DIR> -o <PATH>
+rapira php [-c PATH] [-n] [-d KEY[=VAL]] <SCRIPT> [ARGS]...
 ```
 
 `rapira serve` 加载 `CONFIG`、准备插件、启动 PHP 并在前台处理请求。`CONFIG` 是必填的配置文件路径（任意文件名均可；本文档均使用 `rapira.toml`）。
 
 `rapira pack` 将 PHP 应用目录及其 `rapira.toml` 嵌入到单个独立可执行文件中。不带参数运行打包后的可执行文件会从内存中的 `/app` VFS 提供该应用包服务；传入 `--extract-dir <DIR>` 或设置 `RAPIRA_EXTRACT_DIR` 则将其提取到磁盘并运行。请参阅[打包应用](/zh/docs/packing)。
 
-不带参数运行未打包的 `rapira` 二进制文件可打印用法帮助。运行 `rapira serve --help` 或 `rapira pack --help` 可查看子命令帮助，运行 `rapira --version` 可查看已安装版本。
+`rapira php` 以 CLI 模式（`PHP_SAPI === "cli"`）运行 PHP 脚本，该命令在 Rapira v0.12.0 及更高版本中可用。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
+
+不带参数运行未打包的 `rapira` 二进制文件可打印用法帮助。运行 `rapira serve --help`、`rapira pack --help` 或 `rapira php --help` 可查看子命令帮助。运行 `rapira --version` 可查看已安装版本。
 
 `rapira serve` 不接受配置标志；请在 `rapira.toml` 中设置执行模式、worker 数量和监听地址。`RUST_LOG` 和 `NO_COLOR` 会覆盖 stderr 日志设置，`PHPRC` 和 `PHP_INI_SCAN_DIR` 控制 `php.ini` 查找，而 `OTEL_*` 变量用于配置 [OpenTelemetry](/zh/docs/opentelemetry/#configuration)。请参阅[配置](/zh/docs/configuration)。
 
@@ -22,12 +25,25 @@ rapira pack <APP_DIR> -o <PATH>
 
 使用 Rapira 提供 HTTP 和 gRPC 服务无需在主机上安装 `php` 二进制文件。Rapira 在静态二进制文件中嵌入 `libphp`，或在软件包、归档文件和 Docker 镜像中随附它。
 
-目前 `rapira` 仅提供 `rapira serve` 和 `rapira pack`，尚未提供 PHP CLI 运行子命令（在 [rapira#374](https://github.com/rapira-rs/rapira/issues/374) 中跟踪）。软件包（`.deb`、`.rpm`）、归档文件（`.tar.gz`、`.zip`）、静态 Linux 二进制文件以及 `-distroless` Docker 镜像都不包含 `php` CLI 二进制文件。
+`rapira php` 在 Rapira v0.12.0 及更高版本中可用，直接通过 `libphp` 运行 Symfony `bin/console`、Laravel `artisan` 和 PHP 脚本。它将 `PHP_SAPI` 设为 `"cli"`、转发 `$argv` 和 `$argc`、保持工作目录不变，并跳过 `#!` shebang 行。它还会启用 `opcache.enable_cli=1`，并将错误和无缓冲输出写入 `stderr` 和 `stdout`。
 
-可通过以下方式之一运行 Symfony `bin/console`、Laravel `artisan`、Composer、数据库迁移或单个 PHP 脚本：
+请将 `-c`、`-n` 和 `-d` 选项放在 `<SCRIPT>` 之前。`<SCRIPT>` 之后的参数会原样传递给 PHP 的 `$argv`。
 
-- **标准 Docker 镜像：**`ghcr.io/rapira-rs/rapira` 包含与服务器相同 PHP 版本和随附扩展的 `/usr/local/bin/php`，但不包含 Composer。需要时请将 Composer 复制到镜像中（`COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`）。在 Distroless 部署中，请在 builder 阶段运行构建命令（`composer install`、`cache:warmup`、`config:cache`）。请在基于标准镜像并包含相同扩展和应用文件构建的容器中运行迁移等运行时任务。
-- **主机 PHP CLI：**在主机上单独安装 `php` CLI 二进制文件。Rapira 不会读取主机安装的 `php`，也不会与其冲突。
+```sh
+rapira php bin/console cache:warmup
+rapira php artisan migrate --force
+rapira php -n -d memory_limit=512M script.php --flag
+```
+
+`rapira php` 支持以下选项：
+
+- `-c <PATH>`：`php.ini` 文件或目录的路径。
+- `-n`：忽略 `php.ini` 文件和额外的 `.ini` 扫描目录。
+- `-d <KEY[=VAL]>`：设置 INI 指令（`key=val`，或仅传 `key` 表示 `1`）。
+
+stderr 日志默认级别为 `warn`，并遵循 `RUST_LOG`。CLI 运行中默认禁用 OpenTelemetry 追踪，因此主机的 `OTEL_*` 变量不会阻塞启动。对 `\Rapira\OpenTelemetry\export_span()` 的调用为空操作。发送 `SIGINT` 或 `SIGTERM` 会以退出码 `128 + signal` 立即终止普通 CLI 脚本。
+
+像 Composer 这类从 `PATH` 启动独立 `php` 二进制文件的工具，可在标准 Docker 镜像中使用 `/usr/local/bin/php`，或使用主机 `php` 二进制文件。在 Distroless 构建中，请在 builder 阶段运行 Composer。在运行时镜像中，请使用 `rapira php` 运行迁移和控制台任务。
 
 ## 相对路径
 
@@ -80,10 +96,13 @@ Classic 和 Worker 入口脚本请参阅[快速开始](/zh/docs/intro/quickstart
 
 | 退出码 | 含义 |
 | --- | --- |
-| `0` | 正常停止。`--help`、`--version` 以及不带参数的未打包 `rapira` 也以 `0` 退出。 |
-| `1` | 启动或运行时故障，输出到 stderr。示例：配置无效、文件不可读、绑定错误、PHP 或 `SIGRTMAX` 设置错误、监听器故障、无效的 `--extract-dir`，或在 PHP 8.4 上不带 `--extract-dir` 使用 VFS。 |
-| `2` | 无效的命令行参数，例如未知选项或缺少 `CONFIG`。 |
+| `0` | 正常停止，或 `rapira php` 脚本以 `0` 退出。`--help`、`--version` 以及不带参数的未打包 `rapira` 也以 `0` 退出。 |
+| `1` | 启动或运行时故障，输出到 stderr。示例：`rapira.toml` 或 PHP 脚本不可读、配置无效、绑定错误、PHP 或 `SIGRTMAX` 设置错误、监听器故障、无效的 `--extract-dir`，或在 PHP 8.4 上不带 `--extract-dir` 使用 VFS。 |
+| `2` | 无效的命令行参数，例如未知选项或缺少 `CONFIG` 或 `SCRIPT`。 |
 | `70` | 常驻 worker 在其线程池服务任何工作单元前达到 `max_boot_failures`。 |
 | `101` | PHP worker 线程发生 panic。 |
 | `124` | 某个线程池中的所有 worker 在超过 `request_terminate_timeout_secs` 后的 5 秒看门狗宽限期过后仍处于阻塞状态。 |
 | `130` | 停机期间收到第二个 `SIGTERM` 或 `SIGINT`（或 Windows 上的 `Ctrl-C` / `Ctrl-Break`），强制退出。 |
+| `255` | 在 `rapira php` 中，未捕获的 PHP 异常、致命错误、解析错误，或在已关闭的输出管道上中止写入。 |
+
+`rapira php` 命令返回其显式 PHP 退出状态的低字节（`0` 到 `255`），或在 `SIGINT`、`SIGTERM`、`SIGQUIT` 或 `SIGHUP` 停止执行时返回 `128 + signal`。

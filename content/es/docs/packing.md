@@ -145,7 +145,7 @@ RAPIRA_EXTRACT_DIR=/var/cache/my-app ./my-app
 
 Rapira extrae atómicamente en `<DIR>/<first-16-hex-of-manifest-sha256>/`. Reutiliza ese directorio si el archivo de configuración del paquete (`rapira.toml` o la ruta `--config`) ya está presente. Las versiones nuevas del paquete se extraen en un directorio de hash nuevo.
 
-`--extract-dir` funciona en PHP 8.4, PHP 8.5 y PHP 8.6, y se aplica solo al ejecutar un ejecutable empaquetado sin subcomando. Pasar `--extract-dir` con `serve`, `pack` o un binario sin empaquetar sale con código `1`.
+`--extract-dir` funciona en PHP 8.4, PHP 8.5 y PHP 8.6, y se aplica solo al ejecutar un ejecutable empaquetado sin subcomando. Pasar `--extract-dir` con `serve`, `pack`, `php` o un binario sin empaquetar sale con código `1`.
 
 ## Ejecutar un binario empaquetado en un contenedor
 

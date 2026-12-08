@@ -13,7 +13,7 @@ description: 使用基于 Laravel Octane 的 rapira/laravel 桥接包，在 Clas
 - Laravel 11、12 或 13。
 - Rapira 0.9 或更高版本。请参阅[安装](/zh/docs/intro/installation)。
 
-提供 HTTP 服务无需主机 `php` 二进制文件。Rapira 目前没有 PHP CLI 子命令。请使用标准 Docker 镜像或主机 `php` 二进制文件运行 Composer 和 `artisan`。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
+提供 HTTP 服务无需主机 `php` 二进制文件。请使用 `rapira php artisan` 运行 `artisan`（在 Rapira v0.12.0 及更高版本中可用）。请使用标准 Docker 镜像或主机 `php` 二进制文件运行 Composer。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
 
 全新的 `laravel/laravel` 应用需要 `pdo_sqlite`（所有 Rapira 发布均已包含）。如果[从源码构建](/zh/docs/intro/build-from-source)，请启用驱动所需的扩展。
 

@@ -1,20 +1,23 @@
 ---
 title: Wiersz poleceń
-description: Polecenia rapira serve i rapira pack, --extract-dir, ścieżki względne, sygnały zatrzymania i kody wyjścia.
+description: Polecenia rapira serve, rapira pack i rapira php, --extract-dir, ścieżki względne, sygnały zatrzymania i kody wyjścia.
 ---
 
-Plik wykonywalny `rapira` udostępnia dwa podpolecenia:
+Plik wykonywalny `rapira` udostępnia trzy podpolecenia:
 
 ```sh
 rapira serve <CONFIG>
 rapira pack <APP_DIR> -o <PATH>
+rapira php [-c PATH] [-n] [-d KEY[=VAL]] <SCRIPT> [ARGS]...
 ```
 
 `rapira serve` wczytuje `CONFIG`, przygotowuje wtyczki, uruchamia PHP i obsługuje żądania na pierwszym planie. `CONFIG` to wymagana ścieżka do pliku konfiguracyjnego (działa dowolna nazwa pliku; ta dokumentacja używa `rapira.toml`).
 
 `rapira pack` osadza katalog aplikacji PHP wraz z jego plikiem `rapira.toml` w samodzielnym pliku wykonywalnym. Uruchomienie spakowanego pliku wykonywalnego bez argumentów serwuje jego paczkę z VFS `/app` w pamięci. Przekaż `--extract-dir <DIR>` lub ustaw `RAPIRA_EXTRACT_DIR`, aby rozpakować i serwować paczkę z dysku. Zobacz [Pakowanie aplikacji](/pl/docs/packing).
 
-Uruchom niespakowany plik binarny `rapira` bez argumentów, aby wypisać pomoc użycia. Uruchom `rapira serve --help` lub `rapira pack --help`, aby uzyskać pomoc podpolecenia, oraz `rapira --version`, aby wyświetlić zainstalowaną wersję.
+Polecenie `rapira php`, dostępne w wersji Rapira v0.12.0 i nowszych, uruchamia skrypt PHP w trybie CLI (`PHP_SAPI === "cli"`). Zobacz [Uruchamianie poleceń PHP CLI](/pl/docs/cli/#php-cli).
+
+Uruchom niespakowany plik binarny `rapira` bez argumentów, aby wypisać pomoc użycia. Uruchom `rapira serve --help`, `rapira pack --help` lub `rapira php --help`, aby uzyskać pomoc podpolecenia. Uruchom `rapira --version`, aby wyświetlić zainstalowaną wersję.
 
 `rapira serve` nie przyjmuje flag konfiguracyjnych; ustawiaj tryby, liczbę workerów i adresy nasłuchu w `rapira.toml`. `RUST_LOG` i `NO_COLOR` nadpisują logowanie na stderr, `PHPRC` i `PHP_INI_SCAN_DIR` kontrolują wyszukiwanie `php.ini`, a zmienne `OTEL_*` konfigurują [OpenTelemetry](/pl/docs/opentelemetry/#configuration). Zobacz [Konfiguracja](/pl/docs/configuration).
 
@@ -22,12 +25,25 @@ Uruchom niespakowany plik binarny `rapira` bez argumentów, aby wypisać pomoc u
 
 Obsługa HTTP i gRPC za pomocą Rapiry nie wymaga pliku binarnego `php` na hoście. Rapira osadza `libphp` w statycznych binarkach lub dołącza ją w pakietach, archiwach i obrazach Docker.
 
-Obecnie `rapira` udostępnia wyłącznie `rapira serve` i `rapira pack`. Nie ma jeszcze podpolecenia do uruchamiania PHP CLI ([rapira#374](https://github.com/rapira-rs/rapira/issues/374)). Pakiety (`.deb`, `.rpm`), archiwa (`.tar.gz`, `.zip`), statyczne binarki dla Linuksa oraz obrazy Docker `-distroless` nie zawierają pliku binarnego `php` CLI.
+Dostępne w wersji Rapira v0.12.0 i nowszych polecenie `rapira php` uruchamia `bin/console` Symfony, `artisan` Laravela oraz skrypty PHP bezpośrednio przez `libphp`. Ustawia `PHP_SAPI` na `"cli"`, przekazuje `$argv` i `$argc`, zachowuje katalog roboczy bez zmian oraz pomija wiersze shebang `#!`. Włącza również `opcache.enable_cli=1` i zapisuje błędy oraz niebuforowane wyjście na `stderr` i `stdout`.
 
-Uruchamiaj `bin/console` Symfony, `artisan` Laravela, Composera, migracje lub pojedyncze skrypty PHP na jeden z poniższych sposobów:
+Przekazuj opcje `-c`, `-n` oraz `-d` przed `<SCRIPT>`. Argumenty po `<SCRIPT>` trafiają bez zmian do PHP w `$argv`.
 
-- **Standardowy obraz Docker:** `ghcr.io/rapira-rs/rapira` zawiera `/usr/local/bin/php` z tą samą wersją PHP i dołączonymi rozszerzeniami, ale nie zawiera Composera. W razie potrzeby skopiuj Composera do obrazu (`COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`). We wdrożeniach Distroless uruchamiaj polecenia budowania (`composer install`, `cache:warmup`, `config:cache`) w etapie budującym. Zadania czasu działania, takie jak migracje, uruchamiaj w kontenerze ze standardowym obrazem zbudowanym z tymi samymi rozszerzeniami i plikami aplikacji.
-- **PHP CLI na hoście:** zainstaluj osobny plik binarny `php` CLI na maszynie hosta. Rapira nie odczytuje instalacji `php` na hoście ani z nią nie koliduje.
+```sh
+rapira php bin/console cache:warmup
+rapira php artisan migrate --force
+rapira php -n -d memory_limit=512M script.php --flag
+```
+
+Polecenie `rapira php` obsługuje następujące opcje:
+
+- `-c <PATH>`: Ścieżka do pliku lub katalogu `php.ini`.
+- `-n`: Ignoruj pliki `php.ini` i dodatkowe katalogi skanowania `.ini`.
+- `-d <KEY[=VAL]>`: Ustaw dyrektywę INI (`key=val` lub `key` dla `1`).
+
+Logowanie na stderr przyjmuje domyślnie poziom `warn` i respektuje `RUST_LOG`. Śledzenie OpenTelemetry pozostaje domyślnie wyłączone w uruchomieniach CLI, więc zmienne `OTEL_*` hosta nie blokują startu. Wywołania `\Rapira\OpenTelemetry\export_span()` działają jako no-op. Wysłanie `SIGINT` lub `SIGTERM` natychmiast kończy zwykły skrypt CLI z kodem wyjścia `128 + numer sygnału`.
+
+Narzędzia uruchamiające osobny plik binarny `php` z `PATH`, takie jak Composer, używają `/usr/local/bin/php` w standardowych obrazach Docker lub pliku binarnego `php` na hoście. W kompilacjach Distroless uruchamiaj Composera w etapie budującym. Migracje i zadania konsolowe uruchamiaj przez `rapira php` w obrazie uruchomieniowym.
 
 ## Ścieżki względne
 
@@ -80,10 +96,13 @@ Drugi sygnał `SIGTERM` lub `SIGINT` (albo drugie `Ctrl-C` / `Ctrl-Break` na Win
 
 | Kod | Znaczenie |
 | --- | --- |
-| `0` | Czyste zatrzymanie. `--help`, `--version` oraz niespakowany `rapira` bez argumentów również kończą się kodem `0`. |
-| `1` | Błąd uruchomienia lub działania wypisany na stderr. Przykłady: nieprawidłowa konfiguracja, nieczytelny plik, błąd bindowania, błąd konfiguracji PHP lub `SIGRTMAX`, awaria nasłuchu, nieprawidłowy `--extract-dir` albo VFS w PHP 8.4 bez `--extract-dir`. |
-| `2` | Nieprawidłowe argumenty wiersza poleceń, na przykład nieznana opcja lub brakujący `CONFIG`. |
+| `0` | Czyste zatrzymanie lub zakończenie skryptu `rapira php` kodem `0`. `--help`, `--version` oraz niespakowany `rapira` bez argumentów również kończą się kodem `0`. |
+| `1` | Błąd uruchomienia lub działania wypisany na stderr. Przykłady: nieczytelny `rapira.toml` lub skrypt PHP, nieprawidłowa konfiguracja, błąd bindowania, błąd konfiguracji PHP lub `SIGRTMAX`, awaria nasłuchu, nieprawidłowy `--extract-dir` albo VFS w PHP 8.4 bez `--extract-dir`. |
+| `2` | Nieprawidłowe argumenty wiersza poleceń, na przykład nieznana opcja albo brakujący `CONFIG` lub `SCRIPT`. |
 | `70` | Rezydentny worker osiągnął `max_boot_failures`, zanim jego pula obsłużyła jednostkę pracy. |
 | `101` | Wątek workera PHP wywołał panikę. |
 | `124` | Każdy worker w jednej puli pozostał zablokowany po 5-sekundowym okresie dodatkowym watchdoga po upływie `request_terminate_timeout_secs`. |
 | `130` | Drugi sygnał `SIGTERM` lub `SIGINT` (albo `Ctrl-C` / `Ctrl-Break` na Windowsie) nadszedł podczas zatrzymywania i wymusił wyjście. |
+| `255` | W `rapira php`: nieprzechwycony wyjątek PHP, błąd krytyczny, błąd składni lub przerwany zapis do zamkniętego potoku wyjściowego. |
+
+Polecenie `rapira php` zwraca młodszy bajt jawnego statusu wyjścia PHP (od `0` do `255`) albo `128 + numer sygnału`, gdy wykonanie przerwie `SIGINT`, `SIGTERM`, `SIGQUIT` lub `SIGHUP`.

@@ -3,7 +3,7 @@ title: Instalación
 description: Instala Rapira en Linux, macOS, Windows o Docker. Comprueba las sumas de verificación y configura php.ini.
 ---
 
-Cada paquete o archivo de Rapira incluye el ejecutable `rapira` y un runtime de PHP thread-safe (ZTS) integrado. Atender HTTP y gRPC no requiere un binario `php` independiente en el host. Los paquetes, los archivos comprimidos y las imágenes Distroless no incluyen el comando CLI `php` ni `php-fpm`. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
+Cada paquete o archivo de Rapira incluye el ejecutable `rapira` y un runtime de PHP thread-safe (ZTS) integrado. Atender HTTP y gRPC no requiere un binario `php` independiente en el host. Los paquetes, los archivos comprimidos y las imágenes Distroless omiten `php-fpm`, y ejecutan scripts PHP mediante `rapira php` en Rapira v0.12.0 y versiones posteriores. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
 
 <section class="faq-section">
 <details class="faq-item">
@@ -28,7 +28,7 @@ Ejecutar múltiples workers con OPcache activado requiere la [corrección de blo
 - Establece el total de workers entre todos los pools en `1`.
 - Define `opcache.enable = 0` en `php.ini`.
 
-Rapira no usa ni modifica ninguna instalación existente de PHP en el sistema, `php-fpm` ni PHP de Homebrew. Composer, `bin/console` y `artisan` requieren un binario `php` del host o la imagen Docker estándar. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
+Rapira no usa ni modifica ninguna instalación existente de PHP en el sistema, `php-fpm` ni PHP de Homebrew. Ejecuta `bin/console` y `artisan` con `rapira php`, o usa un binario `php` del host o la imagen Docker estándar para Composer. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
 
 <section class="faq-section">
 <details class="faq-item">
@@ -259,7 +259,7 @@ entrypoint = "/app/public/index.php"
 mode = "classic"
 ```
 
-La imagen contiene `/usr/local/bin/rapira`, PHP en `/usr/local` y `/usr/local/lib/libphp.so`. `PHP_VERSION` contiene la versión de parche exacta de PHP. En PHP 8.4, OPcache se distribuye como `opcache.so` con un archivo INI que lo activa; en PHP 8.5 y PHP 8.6, OPcache está compilado dentro de `libphp.so`. La imagen estándar conserva `/usr/local/bin/php` para comandos CLI como `bin/console` y `artisan`, pero omite Composer. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
+La imagen contiene `/usr/local/bin/rapira`, PHP en `/usr/local` y `/usr/local/lib/libphp.so`. `PHP_VERSION` contiene la versión de parche exacta de PHP. En PHP 8.4, OPcache se distribuye como `opcache.so` con un archivo INI que lo activa; en PHP 8.5 y PHP 8.6, OPcache está compilado dentro de `libphp.so`. Tanto las imágenes estándar como las Distroless admiten `rapira php` para scripts, `bin/console` y `artisan`, y la imagen estándar conserva `/usr/local/bin/php` para Composer. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
 
 Todas las imágenes incluyen `bcmath`, `intl`, `mbstring`, `pdo_pgsql`, `pgsql` y `sodium`. Las imágenes de PHP 8.6 compilan `mbstring` con `--disable-mbregex` (sin Oniguruma). Las imágenes de PHP 8.4 y PHP 8.5 también incluyen `igbinary`. Rapira no incluye la extensión `redis`.
 

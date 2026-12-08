@@ -13,7 +13,7 @@ En los modos Worker y Dispatcher, la aplicación arranca una vez y permanece en 
 - Laravel 11, 12 o 13.
 - Rapira 0.9 o posterior. Consulta [Instalación](/es/docs/intro/installation).
 
-Atender HTTP no requiere un binario `php` en el host. Rapira actualmente no tiene un subcomando PHP CLI. Ejecuta Composer y `artisan` con la imagen Docker estándar o con un binario `php` del host. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
+Atender HTTP no requiere un binario `php` en el host. Ejecuta `artisan` con `rapira php artisan`, disponible en Rapira v0.12.0 y versiones posteriores. Ejecuta Composer con la imagen Docker estándar o con un binario `php` del host. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
 
 Una aplicación nueva de `laravel/laravel` requiere `pdo_sqlite` (incluida en todas las versiones de Rapira). Si [compilas desde el código](/es/docs/intro/build-from-source), activa las extensiones que necesiten tus drivers.
 

@@ -1,0 +1,103 @@
+{{- $title := .Get "title" | default "PR #355 flamegraph: GET /?name=you (32,603 samples, cores 0-7)" -}}
+{{- $yAxis := .Get "y_axis" | default "Stack depth" -}}
+{{- $xAxis := .Get "x_axis" | default "Share of total CPU samples (not wall-clock time)" -}}
+{{- $allLabel := .Get "all_label" | default "all (32,603 samples, cores 0-7)" -}}
+{{- $ioLabel := .Get "io_label" | default "rapira-io-* (HTTP I/O shards, ~78%)" -}}
+{{- $phpLabel := .Get "php_label" | default "rapira-http-* (~22%)" -}}
+{{- $tcpLabel := .Get "tcp_label" | default "hyper / tokio / kernel TCP (~33%)" -}}
+{{- $plateauTitle := .Get "plateau_title" | default "Wide top plateau = leaf hotspot" -}}
+{{- $plateauSub := .Get "plateau_sub" | default "18 readlink() syscalls per miss" -}}
+{{- $sideTitle := .Get "side_title" | default "Secondary miss costs" -}}
+{{- $sideSub := .Get "side_sub" | default "statx (2.5%) + RwLock::write (1.2%)" -}}
+<figure class="diagram-frame">
+  <svg class="rapira-diagram" viewBox="0 0 760 368" role="img" aria-label="{{ $title }}">
+    <defs>
+      <marker id="fg-arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1 1.5L8.5 5L1 8.5Z" fill="var(--danger)"/>
+      </marker>
+      <marker id="fg-arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1 1.5L8.5 5L1 8.5Z" fill="var(--text-muted)"/>
+      </marker>
+    </defs>
+
+    <!-- Header -->
+    <text x="396" y="22" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="600">{{ $title }}</text>
+
+    <!-- Y axis -->
+    <text x="20" y="198" text-anchor="middle" fill="var(--text-muted)" font-size="11" transform="rotate(-90 20 198)">{{ $yAxis }}</text>
+    <line x1="40" y1="296" x2="40" y2="86" stroke="var(--border-strong)" stroke-width="1.2" marker-end="url(#fg-arrow-muted)"/>
+
+    <!-- Annotations -->
+    <rect x="56" y="34" width="272" height="42" rx="3" fill="var(--surface)" stroke="var(--danger)" stroke-width="1.2"/>
+    <text x="192" y="51" text-anchor="middle" fill="var(--danger)" font-size="11" font-weight="600">{{ $plateauTitle }}</text>
+    <text x="192" y="67" text-anchor="middle" fill="var(--text-muted)" font-size="10.5">{{ $plateauSub }}</text>
+    <line x1="138" y1="76" x2="138" y2="90" stroke="var(--danger)" stroke-width="1.3" marker-end="url(#fg-arrow-red)"/>
+
+    <rect x="436" y="114" width="272" height="42" rx="3" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.2"/>
+    <text x="572" y="131" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="600">{{ $sideTitle }}</text>
+    <text x="572" y="147" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-family="var(--font-mono)">{{ $sideSub }}</text>
+    <path d="M436 144 L341 174" fill="none" stroke="var(--text-muted)" stroke-width="1.2" marker-end="url(#fg-arrow-muted)"/>
+
+    <!-- Level 8 (leaf plateau): [kernel] __x64_sys_readlink (24.17%) -->
+    <rect x="56" y="94" width="164" height="23" rx="2" fill="var(--danger-bg)" stroke="var(--danger)" stroke-width="1.4"/>
+    <text x="138" y="109" text-anchor="middle" fill="var(--danger)" font-size="10" font-weight="600">__x64_sys_readlink (24.2%)</text>
+
+    <!-- Level 7: libc::__readlink (34.19%) -->
+    <rect x="56" y="119" width="232" height="23" rx="2" fill="var(--warn-bg)" stroke="var(--warn)" stroke-width="1.1"/>
+    <text x="172" y="134" text-anchor="middle" fill="var(--text)" font-size="10.5">libc::__readlink (34.2%)</text>
+
+    <!-- Level 6: std::fs::canonicalize (36.19%) -->
+    <rect x="56" y="144" width="246" height="23" rx="2" fill="var(--warn-bg)" stroke="var(--warn)" stroke-width="1.1"/>
+    <text x="179" y="159" text-anchor="middle" fill="var(--text)" font-size="10.5">std::fs::canonicalize (36.2%)</text>
+
+    <!-- Level 5: resolve_allowed (38.13%) + statx (2.51%) + RwLock::write (1.16%) -->
+    <rect x="56" y="169" width="259" height="23" rx="2" fill="var(--warn-bg)" stroke="var(--warn)" stroke-width="1.2"/>
+    <text x="185.5" y="184" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="600">resolve_allowed (38.1%)</text>
+    <rect x="317" y="169" width="17" height="23" rx="2" fill="var(--accent-soft)" stroke="var(--border-strong)" stroke-width="1"/>
+    <rect x="336" y="169" width="8" height="23" rx="1.5" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1"/>
+
+    <!-- Level 4: CachingBackend::stat (42.17%) -->
+    <rect x="56" y="194" width="288" height="23" rx="2" fill="var(--warn-bg)" stroke="var(--border-strong)" stroke-width="1.1"/>
+    <text x="200" y="209" text-anchor="middle" fill="var(--text)" font-size="10.5">CachingBackend::stat (42.2%)</text>
+
+    <!-- Level 3: CachingBackend::metadata (42.31%) + hyper leaves + PHP dispatcher -->
+    <rect x="56" y="219" width="289" height="23" rx="2" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.1"/>
+    <text x="200.5" y="234" text-anchor="middle" fill="var(--text)" font-size="10.5">CachingBackend::metadata (42.3%)</text>
+
+    <rect x="363" y="219" width="130" height="23" rx="2" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
+    <text x="428" y="234" text-anchor="middle" fill="var(--text-muted)" font-size="10">recv / writev _[k]</text>
+    <rect x="495" y="219" width="91" height="23" rx="2" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
+    <text x="540.5" y="234" text-anchor="middle" fill="var(--text-muted)" font-size="10">epoll / I/O</text>
+
+    <rect x="588" y="219" width="118" height="23" rx="2" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1"/>
+    <text x="647" y="234" text-anchor="middle" fill="var(--text)" font-size="10">dispatcher.php</text>
+
+    <!-- Level 2: StaticFiles::on_request (44.86%) + hyper + execute_ex -->
+    <rect x="56" y="244" width="305" height="23" rx="2" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.2"/>
+    <text x="208.5" y="259" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="600">StaticFiles::on_request (44.9%)</text>
+
+    <rect x="363" y="244" width="223" height="23" rx="2" fill="var(--surface)" stroke="var(--border)" stroke-width="1.1"/>
+    <text x="474.5" y="259" text-anchor="middle" fill="var(--text-muted)" font-size="10">{{ $tcpLabel }}</text>
+
+    <rect x="588" y="244" width="148" height="23" rx="2" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1"/>
+    <text x="662" y="259" text-anchor="middle" fill="var(--text)" font-size="10">execute_ex (PHP)</text>
+
+    <!-- Level 1: thread split -->
+    <rect x="56" y="269" width="530" height="23" rx="2" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.2"/>
+    <text x="321" y="284" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="500">{{ $ioLabel }}</text>
+
+    <rect x="588" y="269" width="148" height="23" rx="2" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.2"/>
+    <text x="662" y="284" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="500">{{ $phpLabel }}</text>
+
+    <!-- Level 0: root -->
+    <rect x="56" y="294" width="680" height="23" rx="2" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.3"/>
+    <text x="396" y="309" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="600">{{ $allLabel }}</text>
+
+    <!-- X axis -->
+    <line x1="56" y1="326" x2="736" y2="326" stroke="var(--border-strong)" stroke-width="1"/>
+    <text x="56" y="340" text-anchor="start" fill="var(--text-subtle)" font-size="10" font-family="var(--font-mono)">0%</text>
+    <text x="396" y="340" text-anchor="middle" fill="var(--text-subtle)" font-size="10" font-family="var(--font-mono)">50%</text>
+    <text x="736" y="340" text-anchor="end" fill="var(--text-subtle)" font-size="10" font-family="var(--font-mono)">100%</text>
+    <text x="396" y="357" text-anchor="middle" fill="var(--text-muted)" font-size="11">{{ $xAxis }}</text>
+  </svg>
+</figure>

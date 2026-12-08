@@ -1,0 +1,88 @@
+{{- $title := .Get "title" | default "hello-rapira-dispatcher-static capacity vs 2aa0751" -}}
+{{- $yAxis := .Get "y_axis" | default "Capacity delta (%)" -}}
+{{- $noiseLabel := .Get "noise_label" | default "A/A noise band (+-2.5%)" -}}
+{{- $regTitle := .Get "reg_title" | default "PR #355 (-36.15%)" -}}
+{{- $regSub := .Get "reg_sub" | default "canonicalize() on every miss" -}}
+{{- $fixTitle := .Get "fix_title" | default "PR #415 (+22.44%)" -}}
+{{- $fixSub := .Get "fix_sub" | default "metadata probe + root cache" -}}
+<figure class="diagram-frame">
+  <svg class="rapira-diagram" viewBox="0 0 720 310" role="img" aria-label="{{ $title }}">
+    <defs>
+      <marker id="src-arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1 1.5L8.5 5L1 8.5Z" fill="var(--danger)"/>
+      </marker>
+      <marker id="src-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1 1.5L8.5 5L1 8.5Z" fill="var(--syn-ins)"/>
+      </marker>
+    </defs>
+
+    <!-- Title -->
+    <text x="360" y="24" text-anchor="middle" fill="var(--text)" font-size="13.5" font-weight="600">{{ $title }}</text>
+
+    <!-- Y axis label -->
+    <text x="18" y="158" text-anchor="middle" fill="var(--text-muted)" font-size="11" transform="rotate(-90 18 158)">{{ $yAxis }}</text>
+
+    <!-- Horizontal gridlines: +30%=46, +25%=61, +10%=106, 0%=136, -15%=181, -30%=226, -45%=271 -->
+    <line x1="68" y1="61" x2="686" y2="61" stroke="var(--border)" stroke-width="1"/>
+    <text x="60" y="65" text-anchor="end" fill="var(--text-subtle)" font-size="10.5" font-family="var(--font-mono)">+25%</text>
+
+    <line x1="68" y1="106" x2="686" y2="106" stroke="var(--border)" stroke-width="1"/>
+    <text x="60" y="110" text-anchor="end" fill="var(--text-subtle)" font-size="10.5" font-family="var(--font-mono)">+10%</text>
+
+    <!-- A/A noise floor band (+-2.5%) -->
+    <rect x="68" y="128.5" width="618" height="15" fill="var(--accent-soft)"/>
+    <line x1="68" y1="136" x2="686" y2="136" stroke="var(--border-strong)" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <text x="60" y="140" text-anchor="end" fill="var(--text-muted)" font-size="10.5" font-weight="600" font-family="var(--font-mono)">0%</text>
+    <text x="682" y="124" text-anchor="end" fill="var(--text-subtle)" font-size="10">{{ $noiseLabel }}</text>
+
+    <line x1="68" y1="181" x2="686" y2="181" stroke="var(--border)" stroke-width="1"/>
+    <text x="60" y="185" text-anchor="end" fill="var(--text-subtle)" font-size="10.5" font-family="var(--font-mono)">-15%</text>
+
+    <line x1="68" y1="226" x2="686" y2="226" stroke="var(--border)" stroke-width="1"/>
+    <text x="60" y="230" text-anchor="end" fill="var(--text-subtle)" font-size="10.5" font-family="var(--font-mono)">-30%</text>
+
+    <line x1="68" y1="271" x2="686" y2="271" stroke="var(--border)" stroke-width="1"/>
+    <text x="60" y="275" text-anchor="end" fill="var(--text-subtle)" font-size="10.5" font-family="var(--font-mono)">-45%</text>
+
+    <!-- Left axis -->
+    <line x1="68" y1="46" x2="68" y2="271" stroke="var(--border-strong)" stroke-width="1.2"/>
+
+    <!-- Line segments -->
+    <polyline points="104,140.6 196,244.5 288,247.4 380,244.4 472,245.4 564,68.7 656,68.7"
+              fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+
+    <!-- Data points -->
+    <circle cx="104" cy="140.6" r="4.5" fill="var(--text-subtle)" stroke="var(--bg)" stroke-width="1.5"/>
+    <circle cx="196" cy="244.5" r="5" fill="var(--danger)" stroke="var(--bg)" stroke-width="1.5"/>
+    <circle cx="288" cy="247.4" r="4.5" fill="var(--danger)" stroke="var(--bg)" stroke-width="1.5"/>
+    <circle cx="380" cy="244.4" r="4.5" fill="var(--danger)" stroke="var(--bg)" stroke-width="1.5"/>
+    <circle cx="472" cy="245.4" r="4.5" fill="var(--danger)" stroke="var(--bg)" stroke-width="1.5"/>
+    <circle cx="564" cy="68.7" r="5" fill="var(--syn-ins)" stroke="var(--bg)" stroke-width="1.5"/>
+    <circle cx="656" cy="68.7" r="4.5" fill="var(--syn-ins)" stroke="var(--bg)" stroke-width="1.5"/>
+
+    <!-- Point value labels -->
+    <text x="104" y="121" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-family="var(--font-mono)">-1.53%</text>
+    <text x="656" y="56" text-anchor="middle" fill="var(--syn-ins)" font-size="10.5" font-weight="600" font-family="var(--font-mono)">+22.44%</text>
+
+    <!-- PR #355 callout -->
+    <rect x="220" y="166" width="232" height="44" rx="3" fill="var(--surface)" stroke="var(--danger)" stroke-width="1.2"/>
+    <text x="336" y="184" text-anchor="middle" fill="var(--danger)" font-size="11.5" font-weight="600">{{ $regTitle }}</text>
+    <text x="336" y="201" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-family="var(--font-mono)">{{ $regSub }}</text>
+    <path d="M220 202 L201 238" fill="none" stroke="var(--danger)" stroke-width="1.3" marker-end="url(#src-arrow-red)"/>
+
+    <!-- PR #415 callout -->
+    <rect x="282" y="54" width="228" height="44" rx="3" fill="var(--surface)" stroke="var(--syn-ins)" stroke-width="1.2"/>
+    <text x="396" y="72" text-anchor="middle" fill="var(--syn-ins)" font-size="11.5" font-weight="600">{{ $fixTitle }}</text>
+    <text x="396" y="89" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-family="var(--font-mono)">{{ $fixSub }}</text>
+    <path d="M510 73 L555 69" fill="none" stroke="var(--syn-ins)" stroke-width="1.3" marker-end="url(#src-arrow-green)"/>
+
+    <!-- X axis labels -->
+    <text x="104" y="292" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">#354</text>
+    <text x="196" y="292" text-anchor="middle" fill="var(--danger)" font-size="11" font-weight="600" font-family="var(--font-mono)">#355</text>
+    <text x="288" y="292" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">9f44b15</text>
+    <text x="380" y="292" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">#390</text>
+    <text x="472" y="292" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">#391</text>
+    <text x="564" y="292" text-anchor="middle" fill="var(--syn-ins)" font-size="11" font-weight="600" font-family="var(--font-mono)">#415</text>
+    <text x="656" y="292" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-family="var(--font-mono)">#416</text>
+  </svg>
+</figure>

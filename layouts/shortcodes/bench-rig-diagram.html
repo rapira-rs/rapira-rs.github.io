@@ -1,0 +1,75 @@
+{{- $title := .Get "title" | default "GCE COLLOCATED rig (europe-west4, gVNIC, SMT off)" -}}
+{{- $loader1Title := .Get "loader1_title" | default "loader-1" -}}
+{{- $loader2Title := .Get "loader2_title" | default "loader-2" -}}
+{{- $loaderSpec := .Get "loader_spec" | default "c3d-highcpu-8 (4 cores)" -}}
+{{- $loaderTools := .Get "loader_tools" | default "wrk2 / h2load" -}}
+{{- $trafficLabel := .Get "traffic_label" | default "HTTP / gRPC" -}}
+{{- $serverTitle := .Get "server_title" | default "server" -}}
+{{- $serverSpec := .Get "server_spec" | default "c3d-highcpu-16 (8 cores)" -}}
+{{- $abLabel := .Get "ab_label" | default "base vs new (3 rounds)" -}}
+{{- $pgoLabel := .Get "pgo_label" | default "PGO (-Cprofile-generate)" -}}
+{{- $dbTitle := .Get "db_title" | default "db (optional)" -}}
+{{- $dbSpec := .Get "db_spec" | default "c3d-highcpu-8 (4 cores)" -}}
+{{- $rateStage := .Get "rate_stage" | default "rate (~50% CPU) -> p99, RSS, PSS" -}}
+{{- $capStage := .Get "cap_stage" | default "cap (saturation) -> successful_rps" -}}
+<figure class="diagram-frame">
+  <svg class="rapira-diagram" viewBox="0 0 760 314" role="img" aria-label="{{ $title }}">
+    <defs>
+      <marker id="rig-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1 1.5L8.5 5L1 8.5Z" fill="var(--accent)"/>
+      </marker>
+      <marker id="rig-arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M1 1.5L8.5 5L1 8.5Z" fill="var(--text-muted)"/>
+      </marker>
+    </defs>
+
+    <!-- Placement policy enclosure -->
+    <rect x="18" y="14" width="724" height="224" rx="4" fill="none" stroke="var(--border-strong)" stroke-width="1.3" stroke-dasharray="6 4"/>
+    <text x="380" y="34" text-anchor="middle" fill="var(--text-muted)" font-size="11.5" font-weight="600">{{ $title }}</text>
+
+    <!-- Loaders -->
+    <rect x="34" y="54" width="180" height="72" rx="3" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.4"/>
+    <text x="124" y="75" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="600">{{ $loader1Title }}</text>
+    <text x="124" y="94" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-family="var(--font-mono)">{{ $loaderSpec }}</text>
+    <text x="124" y="112" text-anchor="middle" fill="var(--text-subtle)" font-size="10.5" font-family="var(--font-mono)">{{ $loaderTools }}</text>
+
+    <rect x="34" y="144" width="180" height="72" rx="3" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.4"/>
+    <text x="124" y="165" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="600">{{ $loader2Title }}</text>
+    <text x="124" y="184" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-family="var(--font-mono)">{{ $loaderSpec }}</text>
+    <text x="124" y="202" text-anchor="middle" fill="var(--text-subtle)" font-size="10.5" font-family="var(--font-mono)">{{ $loaderTools }}</text>
+
+    <!-- Traffic paths -->
+    <path d="M214 90 L292 120" fill="none" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#rig-arrow)"/>
+    <path d="M214 180 L292 150" fill="none" stroke="var(--accent)" stroke-width="1.6" marker-end="url(#rig-arrow)"/>
+    <rect x="216" y="126" width="76" height="18" rx="2" fill="var(--bg-alt)"/>
+    <text x="254" y="139" text-anchor="middle" fill="var(--accent)" font-size="10.5" font-family="var(--font-mono)">{{ $trafficLabel }}</text>
+
+    <!-- Server VM -->
+    <rect x="296" y="54" width="200" height="162" rx="3" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6"/>
+    <text x="396" y="77" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="600">{{ $serverTitle }}</text>
+    <text x="396" y="96" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-family="var(--font-mono)">{{ $serverSpec }}</text>
+
+    <rect x="308" y="112" width="176" height="36" rx="2" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1"/>
+    <text x="396" y="134" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="500">{{ $abLabel }}</text>
+
+    <rect x="308" y="160" width="176" height="38" rx="2" fill="var(--bg-alt)" stroke="var(--border-strong)" stroke-width="1"/>
+    <text x="396" y="183" text-anchor="middle" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)">{{ $pgoLabel }}</text>
+
+    <!-- DB link and VM -->
+    <line x1="496" y1="135" x2="556" y2="135" stroke="var(--text-muted)" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#rig-arrow-muted)"/>
+    <rect x="498" y="112" width="56" height="16" rx="2" fill="var(--bg-alt)"/>
+    <text x="526" y="124" text-anchor="middle" fill="var(--text-muted)" font-size="9.5" font-family="var(--font-mono)">pdo_pgsql</text>
+
+    <rect x="560" y="78" width="166" height="114" rx="3" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.4" stroke-dasharray="4 3"/>
+    <text x="643" y="106" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="600">{{ $dbTitle }}</text>
+    <text x="643" y="130" text-anchor="middle" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)">{{ $dbSpec }}</text>
+    <text x="643" y="154" text-anchor="middle" fill="var(--text-subtle)" font-size="10.5" font-family="var(--font-mono)">PostgreSQL 18.6</text>
+
+    <!-- Stage summary bars -->
+    <rect x="18" y="254" width="354" height="42" rx="3" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.2"/>
+    <text x="195" y="279" text-anchor="middle" fill="var(--text)" font-size="11.5" font-family="var(--font-mono)">{{ $rateStage }}</text>
+
+    <rect x="388" y="254" width="354" height="42" rx="3" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.2"/>
+    <text x="565" y="279" text-anchor="middle" fill="var(--text)" font-size="11.5" font-family="var(--font-mono)">{{ $capStage }}</text>
+  </svg>
+</figure>

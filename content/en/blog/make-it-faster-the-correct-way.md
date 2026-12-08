@@ -51,7 +51,7 @@ On `GET /?name=you`, throughput fell from `578,608 req/s` (`#354`) to `316,165 r
 
 Never optimize from an unoptimized `-O0` debug build. Debug builds omit function inlining, keep iterator state machines unrolled, and add integer overflow checks. Hotspots in a debug binary often vanish in release mode, while real bottlenecks stay hidden.
 
-Instead, build the exact release profile (`lto = "thin"`, `codegen-units = 1` in `Cargo.toml`) with DWARF debug info and frame pointers enabled:
+Instead, build your exact release profile with DWARF debug info and frame pointers enabled. For Rapira (`lto = "thin"`, `codegen-units = 1` in `Cargo.toml`), run:
 
 ```bash
 CARGO_PROFILE_RELEASE_DEBUG=true \
@@ -64,7 +64,9 @@ cargo build --release --bin rapira
 >
 > `--cfg tokio_unstable` is not a profiling or test flag. It is Rapira's standard build flag across local builds, CI, and release binaries. Rapira enables Tokio's `io-uring` feature in `Cargo.toml` so `tokio::fs` file reads can use `io_uring` on Linux when the kernel allows it. Tokio requires `--cfg tokio_unstable` for `io-uring`, so keep it when you set custom `RUSTFLAGS`. Only `CARGO_PROFILE_RELEASE_DEBUG=true` and `-C force-frame-pointers=yes` are profiling flags here. See [Build from source](/docs/intro/build-from-source/) for standard build flags.
 
-If you profile through `rapira-rs/benchmarks`, pass `FRAME_POINTERS=1` to add `-C force-frame-pointers=yes` to server builds. Ensure `libphp.so` also keeps symbols and frame pointers (`-O2 -g -fno-omit-frame-pointer` or Fedora `debuginfod`). Without them, PHP worker call stacks stop at unknown frames. Verify frame pointers in `libphp.so` by disassembling `execute_ex` and checking for `push %rbp; mov %rsp,%rbp`.
+The same rule applies to every native shared library (`.so`) that your process links or loads at runtime. If any `.so` library omits debug symbols or frame pointers, call stacks stop at unknown frames when execution enters it. Native `.so` dependencies need `-O2 -g -fno-omit-frame-pointer`, or matching `debuginfod` symbols on distributions that preserve frame pointers. On `x86_64`, confirm frame pointers in any `.so` by checking a disassembled function prologue for `push %rbp; mov %rsp,%rbp`.
+
+In Rapira, `libphp.so` is our concrete case of this rule, so we inspect `execute_ex` to keep PHP worker stacks complete. When you profile through `rapira-rs/benchmarks`, pass `FRAME_POINTERS=1` to add `-C force-frame-pointers=yes` to server builds.
 
 Frame pointers solve two common profiling traps we observed on thin-LTO Rust binaries:
 
@@ -128,9 +130,9 @@ difffolded.pl pre-static.folded pr355.folded | flamegraph.pl > diff.svg
 Read a flamegraph with four rules:
 
 - **Width shows CPU share, not time:** The X axis sorts sibling frames alphabetically and scales width by sample count. A wider box consumes more CPU.
-- **Height shows stack depth:** Bottom boxes are thread roots (`rapira-io-*` and `rapira-http-*`), and upward stacks lead to active leaf code.
+- **Height shows stack depth:** Bottom boxes are thread roots (such as `rapira-io-*` and `rapira-http-*` in Rapira), and upward stacks lead to active leaf code.
 - **Hunt for wide top plateaus:** A wide top bar like `__x64_sys_readlink` burns CPU directly. Trace down to see why the caller runs it.
-- **Separate thread groups and compare diffs:** Inspect `rapira-io-*` shards separately from `rapira-http-*` PHP workers. Differential flamegraphs highlight regressions in red and speedups in blue.
+- **Separate thread groups and compare diffs:** Inspect I/O threads separately from worker threads (in Rapira, `rapira-io-*` shards versus `rapira-http-*` PHP workers). Differential flamegraphs highlight regressions in red and speedups in blue.
 
 Reading the whole width of `StaticFiles::on_request` also exposed three secondary miss costs that guesswork never finds:
 
@@ -219,7 +221,7 @@ cargo build --release --locked --bin rapira
 
 1. **Define the target:** Pick one endpoint, one metric (`p99`, `successful_rps`, or RSS), and a measurable goal.
 2. **Pin cores and check the client:** Pin disjoint cores with `taskset -c`. Exclude busy host CPUs and check client headroom.
-3. **Build release with symbols:** Add `CARGO_PROFILE_RELEASE_DEBUG=true` and `-C force-frame-pointers=yes` while keeping release optimizations.
+3. **Build release with symbols:** Keep release optimizations, debug info, and frame pointers in both your binary and linked `.so` libraries.
 4. **Profile counters and stacks:** Divide `perf stat` totals by completed requests (`-C` on pinned KVM cores). Then inspect `perf record` and flamegraphs.
 5. **Fix only proven hotspots:** Remove syscalls, locks, and allocations shown in wide plateaus. Verify gains on an uninstrumented release build.
 6. **Validate on real traffic:** Confirm gains across alternating A/B rounds above your A/A noise floor. Apply PGO last to tune compiler layout.

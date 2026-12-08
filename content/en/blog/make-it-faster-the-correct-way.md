@@ -226,4 +226,26 @@ cargo build --release --locked --bin rapira
 5. **Fix only proven hotspots:** Remove syscalls, locks, and allocations shown in wide plateaus. Verify gains on an uninstrumented release build.
 6. **Validate on real traffic:** Confirm gains across alternating A/B rounds above your A/A noise floor. Apply PGO last to tune compiler layout.
 
+## Further reading
+
+### Books
+
+- **[Systems Performance: Enterprise and the Cloud (2nd Edition, 2020)](https://www.brendangregg.com/systems-performance-2nd-edition-book.html)** by Brendan Gregg. This classic reference covers Linux performance methodology, hardware observability, `perf`, and BPF profiling.
+- **[Understanding Software Dynamics (2021)](https://www.informit.com/store/understanding-software-dynamics-9780137589838)** by Richard L. Sites. This modern book examines CPU pipelines, caches, lock contention, and tail-latency measurement.
+- **[Performance Analysis and Tuning on Modern CPUs (2nd Edition, 2024)](https://github.com/dendibakh/perf-book)** by Denis Bakhvalov. This open book covers PMU counters, top-down microarchitecture analysis, branch prediction, and PGO on x86 and ARM.
+- **[Algorithms for Modern Hardware](https://en.algorithmica.org/hpc/)** by Sergey Slotin. This modern online book connects CPU pipelining, cache hierarchies, branchless code, and SIMD to hardware measurements.
+- **[The Rust Performance Book](https://nnethercote.github.io/perf-book/)** by Nicholas Nethercote. This actively maintained handbook covers profiling, benchmarking, allocations, build profiles, LTO, and PGO in Rust.
+- **[Is Parallel Programming Hard, And, If So, What Can You Do About It?](https://www.kernel.org/pub/linux/kernel/people/paulmck/perfbook/perfbook.html)** by Paul E. McKenney. This classic open book explains multicore scaling, cache coherence, lock contention, and lock-free synchronization.
+
+### Articles and papers
+
+- **[What Every Programmer Should Know About Memory (2007)](https://www.akkadia.org/drepper/cpumemory.pdf)** by Ulrich Drepper. This classic paper explains CPU caches, virtual memory, TLBs, NUMA topology, and false sharing.
+- **[Producing Wrong Data Without Doing Anything Obviously Wrong! (2009)](https://users.cs.northwestern.edu/~robby/courses/322-2013-spring/mytkowicz-wrong-data.pdf)** by Todd Mytkowicz et al. This classic ASPLOS paper shows how measurement bias and memory layout skew uncalibrated benchmarks.
+- **[Gallery of Processor Cache Effects (2010)](https://igoro.com/archive/gallery-of-processor-cache-effects/)** by Igor Ostrovsky. These classic experiments demonstrate cache lines, associativity, hardware prefetching, and false sharing.
+- **[Systems Benchmarking Crimes](https://gernot-heiser.org/benchmarking-crimes.html)** by Gernot Heiser. This concise guide lists common benchmarking flaws, unfair baselines, and invalid statistics.
+- **[Flame Graphs](https://www.brendangregg.com/flamegraphs.html)** and **[Linux perf Examples](https://www.brendangregg.com/perf.html)** by Brendan Gregg. These practical references explain `perf` commands, stack sampling, and flamegraph reading.
+- **[Performance Hints](https://abseil.io/fast/hints.html)** by Jeffrey Dean and Sanjay Ghemawat. This modern Abseil guide covers latency estimates, work reduction, memory layout, and disciplined profiling.
+- **[The Return of the Frame Pointers (2024)](https://www.brendangregg.com/blog/2024-03-17/the-return-of-the-frame-pointers.html)** by Brendan Gregg. This recent article explains why Linux distributions restore `-fno-omit-frame-pointer` for reliable stack profiling.
+- **[Profile-guided Optimization](https://doc.rust-lang.org/rustc/profile-guided-optimization.html)** in *The rustc Book*. The official compiler guide explains `-Cprofile-generate`, `llvm-profdata merge`, and `-Cprofile-use`.
+
 Explore live results on [rapira.rs/benchmarks](https://rapira.rs/benchmarks/), inspect [`rapira-rs/benchmarks`](https://github.com/rapira-rs/benchmarks), read the [build from source](/docs/intro/build-from-source/) and [process model](/docs/process-model/) docs, or review [PR #415](https://github.com/rapira-rs/rapira/pull/415).

@@ -59,6 +59,11 @@ RUSTFLAGS="--cfg tokio_unstable -C force-frame-pointers=yes" \
 cargo build --release --bin rapira
 ```
 
+> [!NOTE]
+> **Why `--cfg tokio_unstable` is in `RUSTFLAGS`**
+>
+> `--cfg tokio_unstable` is not a profiling or test flag. It is Rapira's standard build flag across local builds, CI, and release binaries. Rapira enables Tokio's `io-uring` feature in `Cargo.toml` so `tokio::fs` file reads can use `io_uring` on Linux when the kernel allows it. Tokio requires `--cfg tokio_unstable` for `io-uring`, so keep it when you set custom `RUSTFLAGS`. Only `CARGO_PROFILE_RELEASE_DEBUG=true` and `-C force-frame-pointers=yes` are profiling flags here. See [Build from source](/docs/intro/build-from-source/) for standard build flags.
+
 If you profile through `rapira-rs/benchmarks`, pass `FRAME_POINTERS=1` to add `-C force-frame-pointers=yes` to server builds. Ensure `libphp.so` also keeps symbols and frame pointers (`-O2 -g -fno-omit-frame-pointer` or Fedora `debuginfod`). Without them, PHP worker call stacks stop at unknown frames. Verify frame pointers in `libphp.so` by disassembling `execute_ex` and checking for `push %rbp; mov %rsp,%rbp`.
 
 Frame pointers solve two common profiling traps we observed on thin-LTO Rust binaries:

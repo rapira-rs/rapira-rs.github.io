@@ -129,8 +129,8 @@ Laravel session 和 CSRF 令牌通过已配置的 session 驱动正常工作，�
 在启动 Rapira 前预热 Laravel 缓存：
 
 ```sh
-php artisan config:cache
-php artisan route:cache
+rapira php artisan config:cache
+rapira php artisan route:cache
 ```
 
 在 `rapira.toml` 中配置 worker 数量和回收策略：
@@ -147,7 +147,7 @@ max_requests = 500
 
 部署后发送 `SIGUSR2` 重载应用并重置 OPcache。有关 `opcache.file_cache`、`opcache.restrict_api` 和 `opcache.preload` 的重启规则，请参阅[零停机部署](/zh/docs/deployment#zero-downtime-deploys)。
 
-在只读的 [Distroless 容器](/zh/docs/intro/installation#distroless)中，请在运行 `php artisan config:cache` 前设置 `LOG_CHANNEL=stderr`，并运行 `php artisan view:cache`。请使用外部 session、cache 和 queue 驱动（或可写的外部数据库）代替 SQLite，并在运行时以可写方式挂载 `/tmp`。
+在只读的 [Distroless 容器](/zh/docs/intro/installation#distroless)中，请在运行 `rapira php artisan config:cache` 前设置 `LOG_CHANNEL=stderr`，并运行 `rapira php artisan view:cache`。请使用外部 session、cache 和 queue 驱动（或可写的外部数据库）代替 SQLite，并在运行时以可写方式挂载 `/tmp`。
 
 Laravel 的 `/up` 健康检查会使用 `tempnam()` 编译未缓存的 vendor Blade 视图，这需要可写的 `/app/storage/framework/views` 挂载。由于空 `tmpfs` 会遮蔽构建期已编译的视图，请使用 Rapira 的 `/livez` 和 `/readyz` 探针或非 Blade 健康检查路由以保持视图目录只读。如果使用基于文件的 session 或 cache 驱动，请以可写方式挂载 `/app/storage`。
 

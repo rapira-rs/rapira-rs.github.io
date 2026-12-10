@@ -115,7 +115,7 @@ rapira serve rapira.toml
 
 ```sh
 composer install --no-dev --optimize-autoloader
-APP_ENV=prod php bin/console cache:warmup
+APP_ENV=prod rapira php bin/console cache:warmup
 ```
 
 将 `DEFAULT_URI` 设为你的应用源站（Symfony 默认将 `router.default_uri` 设为 `http://localhost` 用于控制台和邮件 URL）。

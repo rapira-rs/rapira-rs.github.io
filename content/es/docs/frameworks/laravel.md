@@ -129,8 +129,8 @@ Las excepciones de ruta devuelven la respuesta `500` de Laravel y mantienen el w
 Precalienta las cachés de Laravel antes de iniciar Rapira:
 
 ```sh
-php artisan config:cache
-php artisan route:cache
+rapira php artisan config:cache
+rapira php artisan route:cache
 ```
 
 Configura el número de workers y el reciclaje en `rapira.toml`:
@@ -147,7 +147,7 @@ max_requests = 500
 
 Tras un despliegue, envía `SIGUSR2` para recargar las aplicaciones y reiniciar OPcache. Consulta [Despliegues sin cortes](/es/docs/deployment#zero-downtime-deploys) para ver las reglas de reinicio con `opcache.file_cache`, `opcache.restrict_api` y `opcache.preload`.
 
-En un [contenedor Distroless](/es/docs/intro/installation#distroless) de solo lectura, define `LOG_CHANNEL=stderr` antes de ejecutar `php artisan config:cache`. Ejecuta también `php artisan view:cache`. Usa drivers externos de sesión, caché y colas (o una base de datos externa con permisos de escritura) en lugar de SQLite. Monta `/tmp` con permisos de escritura en ejecución.
+En un [contenedor Distroless](/es/docs/intro/installation#distroless) de solo lectura, define `LOG_CHANNEL=stderr` antes de ejecutar `rapira php artisan config:cache`. Ejecuta también `rapira php artisan view:cache`. Usa drivers externos de sesión, caché y colas (o una base de datos externa con permisos de escritura) en lugar de SQLite. Monta `/tmp` con permisos de escritura en ejecución.
 
 La comprobación de estado `/up` de Laravel compila una vista Blade de `vendor` sin caché usando `tempnam()`, lo que requiere un montaje `/app/storage/framework/views` con permiso de escritura. Como un `tmpfs` vacío oculta las vistas compiladas en compilación, usa las sondas `/livez` y `/readyz` de Rapira o una ruta de estado sin Blade para mantener las vistas en solo lectura. Si usas drivers de sesión o caché en archivos, monta `/app/storage` con permisos de escritura.
 

@@ -115,7 +115,7 @@ Instala dependencias de producción y precalienta la caché antes de iniciar Rap
 
 ```sh
 composer install --no-dev --optimize-autoloader
-APP_ENV=prod php bin/console cache:warmup
+APP_ENV=prod rapira php bin/console cache:warmup
 ```
 
 Define `DEFAULT_URI` con el origen de tu aplicación (Symfony fija `router.default_uri` en `http://localhost` por defecto para URLs de consola y correo).

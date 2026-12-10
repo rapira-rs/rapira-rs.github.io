@@ -145,7 +145,7 @@ RAPIRA_EXTRACT_DIR=/var/cache/my-app ./my-app
 
 Rapira rozpakowuje atomowo do `<DIR>/<first-16-hex-of-manifest-sha256>/`. Ponownie używa tego katalogu, jeśli plik konfiguracyjny paczki (`rapira.toml` lub ścieżka `--config`) już w nim jest. Nowe wersje paczki rozpakowują się do nowego katalogu ze skrótem.
 
-`--extract-dir` działa w PHP 8.4, PHP 8.5 i PHP 8.6 oraz dotyczy wyłącznie uruchamiania spakowanego pliku wykonywalnego bez podpolecenia. Przekazanie `--extract-dir` z `serve`, `pack`, `php` lub niespakowanym plikiem binarnym kończy się kodem `1`.
+`--extract-dir` działa w PHP 8.4, PHP 8.5 i PHP 8.6 oraz dotyczy wyłącznie uruchamiania spakowanego pliku wykonywalnego bez podpolecenia. Przekazanie `--extract-dir` z `serve`, `pack`, niespakowanym plikiem binarnym albo przed `<SCRIPT>` w `rapira php` kończy się kodem `1`. Argumenty po `<SCRIPT>` w `rapira php` trafiają bez zmian do PHP w `$argv`.
 
 ## Uruchamianie spakowanego pliku binarnego w kontenerze
 

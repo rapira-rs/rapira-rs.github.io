@@ -25,7 +25,7 @@ Uruchom niespakowany plik binarny `rapira` bez argumentów, aby wypisać pomoc u
 
 Obsługa HTTP i gRPC za pomocą Rapiry nie wymaga pliku binarnego `php` na hoście. Rapira osadza `libphp` w statycznych binarkach lub dołącza ją w pakietach, archiwach i obrazach Docker.
 
-Dostępne w wersji Rapira v0.12.0 i nowszych polecenie `rapira php` uruchamia `bin/console` Symfony, `artisan` Laravela oraz skrypty PHP bezpośrednio przez `libphp`. Ustawia `PHP_SAPI` na `"cli"`, przekazuje `$argv` i `$argc`, zachowuje katalog roboczy bez zmian oraz pomija wiersze shebang `#!`. Włącza również `opcache.enable_cli=1` i zapisuje błędy oraz niebuforowane wyjście na `stderr` i `stdout`.
+Dostępne w wersji Rapira v0.12.0 i nowszych polecenie `rapira php` uruchamia `bin/console` Symfony, `artisan` Laravela oraz skrypty PHP bezpośrednio przez `libphp`. Ustawia `PHP_SAPI` na `"cli"`, przekazuje `$argv` i `$argc`, zachowuje katalog roboczy bez zmian oraz pomija wiersze shebang `#!`. Ustawia również `max_execution_time=0`, włącza `opcache.enable_cli=1` i zapisuje błędy oraz niebuforowane wyjście na `stderr` i `stdout`.
 
 Przekazuj opcje `-c`, `-n` oraz `-d` przed `<SCRIPT>`. Argumenty po `<SCRIPT>` trafiają bez zmian do PHP w `$argv`.
 
@@ -41,9 +41,9 @@ Polecenie `rapira php` obsługuje następujące opcje:
 - `-n`: Ignoruj pliki `php.ini` i dodatkowe katalogi skanowania `.ini`.
 - `-d <KEY[=VAL]>`: Ustaw dyrektywę INI (`key=val` lub `key` dla `1`).
 
-Logowanie na stderr przyjmuje domyślnie poziom `warn` i respektuje `RUST_LOG`. Śledzenie OpenTelemetry pozostaje domyślnie wyłączone w uruchomieniach CLI, więc zmienne `OTEL_*` hosta nie blokują startu. Wywołania `\Rapira\OpenTelemetry\export_span()` działają jako no-op. Wysłanie `SIGINT` lub `SIGTERM` natychmiast kończy zwykły skrypt CLI z kodem wyjścia `128 + numer sygnału`.
+Logowanie na stderr przyjmuje domyślnie poziom `warn` i respektuje `RUST_LOG`. Śledzenie OpenTelemetry jest wyłączone w uruchomieniach CLI, więc Rapira ignoruje zmienne `OTEL_*` hosta, a `\Rapira\OpenTelemetry\export_span()` działa jako no-op. Wysłanie `SIGINT`, `SIGTERM`, `SIGQUIT` lub `SIGHUP` natychmiast kończy `rapira php` z kodem wyjścia `128 + numer sygnału`.
 
-Narzędzia uruchamiające osobny plik binarny `php` z `PATH`, takie jak Composer, używają `/usr/local/bin/php` w standardowych obrazach Docker lub pliku binarnego `php` na hoście. W kompilacjach Distroless uruchamiaj Composera w etapie budującym. Migracje i zadania konsolowe uruchamiaj przez `rapira php` w obrazie uruchomieniowym.
+Narzędzia uruchamiające osobny plik binarny `php` z `PATH`, takie jak Composer, używają `/usr/local/bin/php` w standardowych obrazach Docker lub pliku binarnego `php` na hoście. Standardowy obraz nie zawiera Composera. Skopiuj go do obrazu poleceniem `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`. W kompilacjach Distroless uruchamiaj Composera w etapie budującym. Migracje i zadania konsolowe uruchamiaj przez `rapira php` w obrazie uruchomieniowym.
 
 ## Ścieżki względne
 

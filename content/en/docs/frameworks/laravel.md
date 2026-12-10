@@ -129,8 +129,8 @@ Route exceptions return Laravel's `500` response and keep the worker running. If
 Warm Laravel caches before starting Rapira:
 
 ```sh
-php artisan config:cache
-php artisan route:cache
+rapira php artisan config:cache
+rapira php artisan route:cache
 ```
 
 Configure worker count and recycling in `rapira.toml`:
@@ -147,7 +147,7 @@ max_requests = 500
 
 After a deployment, send `SIGUSR2` to reload the apps and reset OPcache. See [Zero-downtime deploys](/docs/deployment#zero-downtime-deploys) for `opcache.file_cache`, `opcache.restrict_api`, and `opcache.preload` restart rules.
 
-In a read-only [Distroless container](/docs/intro/installation#distroless), set `LOG_CHANNEL=stderr` before running `php artisan config:cache`. Also run `php artisan view:cache`. Use external session, cache, and queue drivers (or a writable external database) instead of SQLite. Mount `/tmp` writable at runtime.
+In a read-only [Distroless container](/docs/intro/installation#distroless), set `LOG_CHANNEL=stderr` before running `rapira php artisan config:cache`. Also run `rapira php artisan view:cache`. Use external session, cache, and queue drivers (or a writable external database) instead of SQLite. Mount `/tmp` writable at runtime.
 
 Laravel's `/up` health check compiles an uncached vendor Blade view with `tempnam()`, which requires a writable `/app/storage/framework/views` mount. Because an empty `tmpfs` hides build-time compiled views, use Rapira's `/livez` and `/readyz` probes or a non-Blade health route to keep views read-only. If you use file-backed session or cache drivers, mount `/app/storage` writable.
 

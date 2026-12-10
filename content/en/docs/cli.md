@@ -25,7 +25,7 @@ Run an unpacked `rapira` binary with no arguments to print usage help. Run `rapi
 
 Serving HTTP and gRPC with Rapira does not require a `php` binary on the host. Rapira embeds `libphp` in static binaries or bundles it with packages, archives, and Docker images.
 
-Available in Rapira v0.12.0 and later, `rapira php` runs Symfony `bin/console`, Laravel `artisan`, and PHP scripts directly through `libphp`. It sets `PHP_SAPI` to `"cli"`, forwards `$argv` and `$argc`, keeps the working directory unchanged, and skips `#!` shebang lines. It also enables `opcache.enable_cli=1` and writes errors and unbuffered output to `stderr` and `stdout`.
+Available in Rapira v0.12.0 and later, `rapira php` runs Symfony `bin/console`, Laravel `artisan`, and PHP scripts directly through `libphp`. It sets `PHP_SAPI` to `"cli"`, forwards `$argv` and `$argc`, keeps the working directory unchanged, and skips `#!` shebang lines. It also sets `max_execution_time=0`, enables `opcache.enable_cli=1`, and writes errors and unbuffered output to `stderr` and `stdout`.
 
 Pass `-c`, `-n`, and `-d` options before `<SCRIPT>`. Arguments after `<SCRIPT>` pass verbatim to PHP in `$argv`.
 
@@ -41,9 +41,9 @@ rapira php -n -d memory_limit=512M script.php --flag
 - `-n`: Ignore `php.ini` files and additional `.ini` scan directories.
 - `-d <KEY[=VAL]>`: Set an INI directive (`key=val`, or `key` for `1`).
 
-Stderr logging defaults to `warn` and honors `RUST_LOG`. OpenTelemetry tracing stays disabled by default in CLI runs, so host `OTEL_*` variables do not block startup. Calls to `\Rapira\OpenTelemetry\export_span()` act as a no-op. Sending `SIGINT` or `SIGTERM` ends a plain CLI script immediately with exit code `128 + signal`.
+Stderr logging defaults to `warn` and honors `RUST_LOG`. OpenTelemetry tracing is disabled in CLI runs, so Rapira ignores host `OTEL_*` variables and `\Rapira\OpenTelemetry\export_span()` is a no-op. Sending `SIGINT`, `SIGTERM`, `SIGQUIT`, or `SIGHUP` ends `rapira php` immediately with exit code `128 + signal`.
 
-Tools that spawn a separate `php` binary from `PATH`, such as Composer, use `/usr/local/bin/php` in standard Docker images or a host `php` binary. In Distroless builds, run Composer in the builder stage. Run migrations and console tasks with `rapira php` in the runtime image.
+Tools that spawn a separate `php` binary from `PATH`, such as Composer, use `/usr/local/bin/php` in standard Docker images or a host `php` binary. The standard image omits Composer. Copy it into the image with `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`. In Distroless builds, run Composer in the builder stage. Run migrations and console tasks with `rapira php` in the runtime image.
 
 ## Relative paths
 

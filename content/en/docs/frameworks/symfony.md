@@ -115,7 +115,7 @@ Install production dependencies and warm the cache before starting Rapira:
 
 ```sh
 composer install --no-dev --optimize-autoloader
-APP_ENV=prod php bin/console cache:warmup
+APP_ENV=prod rapira php bin/console cache:warmup
 ```
 
 Set `DEFAULT_URI` to your application origin (Symfony defaults `router.default_uri` to `http://localhost` for console and email URLs).

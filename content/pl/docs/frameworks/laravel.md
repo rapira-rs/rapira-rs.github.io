@@ -129,8 +129,8 @@ Wyjątki tras zwracają odpowiedź `500` Laravela i utrzymują działanie worker
 Rozgrzej pamięci podręczne Laravela przed uruchomieniem Rapiry:
 
 ```sh
-php artisan config:cache
-php artisan route:cache
+rapira php artisan config:cache
+rapira php artisan route:cache
 ```
 
 Skonfiguruj liczbę workerów i recykling w `rapira.toml`:
@@ -147,7 +147,7 @@ max_requests = 500
 
 Po wdrożeniu wyślij `SIGUSR2`, aby przeładować aplikacje i zresetować OPcache. Reguły restartu dla `opcache.file_cache`, `opcache.restrict_api` i `opcache.preload` opisuje [Wdrożenia bez przestoju](/pl/docs/deployment#zero-downtime-deploys).
 
-W [kontenerze Distroless](/pl/docs/intro/installation#distroless) tylko do odczytu ustaw `LOG_CHANNEL=stderr` przed uruchomieniem `php artisan config:cache`. Uruchom także `php artisan view:cache`. Używaj zewnętrznych sterowników sesji, pamięci podręcznej i kolejek (lub zapisywalnej zewnętrznej bazy danych) zamiast SQLite. Zamontuj `/tmp` z prawem zapisu w czasie działania.
+W [kontenerze Distroless](/pl/docs/intro/installation#distroless) tylko do odczytu ustaw `LOG_CHANNEL=stderr` przed uruchomieniem `rapira php artisan config:cache`. Uruchom także `rapira php artisan view:cache`. Używaj zewnętrznych sterowników sesji, pamięci podręcznej i kolejek (lub zapisywalnej zewnętrznej bazy danych) zamiast SQLite. Zamontuj `/tmp` z prawem zapisu w czasie działania.
 
 Kontrola stanu `/up` Laravela kompiluje niescache'owany widok Blade z katalogu vendor za pomocą `tempnam()`, co wymaga zapisywalnego punktu montowania `/app/storage/framework/views`. Ponieważ pusty `tmpfs` ukrywa widoki skompilowane podczas budowania, użyj sond `/livez` i `/readyz` Rapiry albo trasy kontroli stanu bez Blade, aby zachować widoki tylko do odczytu. Jeśli używasz sterowników sesji lub pamięci podręcznej opartych na plikach, zamontuj `/app/storage` z prawem zapisu.
 

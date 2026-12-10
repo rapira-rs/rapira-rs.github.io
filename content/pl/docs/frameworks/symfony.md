@@ -115,7 +115,7 @@ Zainstaluj zależności produkcyjne i rozgrzej pamięć podręczną przed urucho
 
 ```sh
 composer install --no-dev --optimize-autoloader
-APP_ENV=prod php bin/console cache:warmup
+APP_ENV=prod rapira php bin/console cache:warmup
 ```
 
 Ustaw `DEFAULT_URI` na origin swojej aplikacji (Symfony przyjmuje domyślnie `http://localhost` dla `router.default_uri` w URL-ach konsoli i e-maili).

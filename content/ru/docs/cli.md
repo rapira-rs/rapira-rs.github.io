@@ -43,7 +43,7 @@ rapira php -n -d memory_limit=512M script.php --flag
 
 `rapira php` выполняет только классические PHP-скрипты и не регистрирует классы серверных плагинов, такие как `Rapira\Http\*` и `Rapira\Grpc\*`. Классы серверных плагинов доступны только в `rapira serve`. Логирование в stderr по умолчанию использует уровень `warn` и учитывает `RUST_LOG`. Трассировка OpenTelemetry в CLI-запусках отключена, поэтому Rapira игнорирует переменные `OTEL_*` на хосте, а вызовы `\Rapira\OpenTelemetry\export_span()` ничего не делают. После запуска скрипта отправка `SIGINT`, `SIGTERM`, `SIGQUIT` или `SIGHUP` немедленно завершает `rapira php` с кодом `128 + signal`.
 
-Инструменты, запускающие отдельный бинарник `php` из `PATH`, такие как Composer, используют `/usr/local/bin/php` в стандартных образах Docker или бинарник `php` на хосте. Стандартный образ не включает Composer. Скопируйте его в образ командой `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`. В сборках Distroless запускайте Composer на этапе сборки. Запускайте миграции и консольные задачи с помощью `rapira php` в образе времени выполнения.
+Инструменты, запускающие отдельный бинарник `php` из `PATH`, такие как Composer, используют `/usr/local/bin/php` в стандартных образах Docker или бинарник `php` на хосте. Стандартный образ не включает Composer, `unzip` и PHP-расширение `zip`. Установите `unzip` (или расширение `zip`), когда добавляете `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`. В сборках Distroless запускайте Composer на этапе сборки. Запускайте миграции и консольные задачи с помощью `rapira php` в образе времени выполнения.
 
 ## Относительные пути
 

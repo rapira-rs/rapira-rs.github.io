@@ -43,7 +43,7 @@ rapira php -n -d memory_limit=512M script.php --flag
 
 `rapira php` runs classic PHP scripts only and does not register server plugin classes such as `Rapira\Http\*` and `Rapira\Grpc\*`. Server plugin classes exist only in `rapira serve`. Stderr logging defaults to `warn` and honors `RUST_LOG`. CLI runs disable OpenTelemetry tracing, so Rapira ignores host `OTEL_*` variables and `\Rapira\OpenTelemetry\export_span()` does nothing. Once the script starts, sending `SIGINT`, `SIGTERM`, `SIGQUIT`, or `SIGHUP` ends `rapira php` immediately with exit code `128 + signal`.
 
-Tools that spawn a separate `php` binary from `PATH`, such as Composer, use `/usr/local/bin/php` in standard Docker images or a host `php` binary. The standard image omits Composer. Copy it into the image with `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`. In Distroless builds, run Composer in the builder stage. Run migrations and console tasks with `rapira php` in the runtime image.
+Tools that spawn a separate `php` binary from `PATH`, such as Composer, use `/usr/local/bin/php` in standard Docker images or a host `php` binary. The standard image omits Composer, `unzip`, and the PHP `zip` extension. Install `unzip` (or the `zip` extension) when you add `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`. In Distroless builds, run Composer in the builder stage. Run migrations and console tasks with `rapira php` in the runtime image.
 
 ## Relative paths
 

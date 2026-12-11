@@ -43,7 +43,7 @@ rapira php -n -d memory_limit=512M script.php --flag
 
 `rapira php` 仅运行经典 PHP 脚本，不会注册 `Rapira\Http\*` 和 `Rapira\Grpc\*` 等服务器插件类。服务器插件类仅在 `rapira serve` 中可用。stderr 日志默认级别为 `warn`，并遵循 `RUST_LOG`。CLI 运行禁用 OpenTelemetry 追踪，因此 Rapira 会忽略主机的 `OTEL_*` 变量，且 `\Rapira\OpenTelemetry\export_span()` 不执行任何操作。脚本启动后，发送 `SIGINT`、`SIGTERM`、`SIGQUIT` 或 `SIGHUP` 会以退出码 `128 + signal` 立即终止 `rapira php`。
 
-像 Composer 这类从 `PATH` 启动独立 `php` 二进制文件的工具，可在标准 Docker 镜像中使用 `/usr/local/bin/php`，或使用主机 `php` 二进制文件。标准镜像不包含 Composer。请使用 `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer` 将其复制到镜像中。在 Distroless 构建中，请在 builder 阶段运行 Composer。在运行时镜像中，请使用 `rapira php` 运行迁移和控制台任务。
+像 Composer 这类从 `PATH` 启动独立 `php` 二进制文件的工具，可在标准 Docker 镜像中使用 `/usr/local/bin/php`，或使用主机 `php` 二进制文件。标准镜像不包含 Composer、`unzip` 和 PHP `zip` 扩展。使用 `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer` 添加 Composer 时，请同时安装 `unzip`（或 `zip` 扩展）。在 Distroless 构建中，请在 builder 阶段运行 Composer。在运行时镜像中，请使用 `rapira php` 运行迁移和控制台任务。
 
 ## 相对路径
 

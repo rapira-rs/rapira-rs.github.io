@@ -43,7 +43,7 @@ Polecenie `rapira php` obsługuje następujące opcje:
 
 Polecenie `rapira php` uruchamia wyłącznie klasyczne skrypty PHP i nie rejestruje klas wtyczek serwerowych, takich jak `Rapira\Http\*` i `Rapira\Grpc\*`. Klasy wtyczek serwerowych istnieją tylko w `rapira serve`. Logowanie na stderr przyjmuje domyślnie poziom `warn` i respektuje `RUST_LOG`. Uruchomienia CLI wyłączają śledzenie OpenTelemetry, więc Rapira ignoruje zmienne `OTEL_*` hosta, a `\Rapira\OpenTelemetry\export_span()` nic nie robi. Po uruchomieniu skryptu wysłanie `SIGINT`, `SIGTERM`, `SIGQUIT` lub `SIGHUP` natychmiast kończy `rapira php` z kodem wyjścia `128 + numer sygnału`.
 
-Narzędzia uruchamiające osobny plik binarny `php` z `PATH`, takie jak Composer, używają `/usr/local/bin/php` w standardowych obrazach Docker lub pliku binarnego `php` na hoście. Standardowy obraz nie zawiera Composera. Skopiuj go do obrazu poleceniem `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`. W kompilacjach Distroless uruchamiaj Composera w etapie budującym. Migracje i zadania konsolowe uruchamiaj przez `rapira php` w obrazie uruchomieniowym.
+Narzędzia uruchamiające osobny plik binarny `php` z `PATH`, takie jak Composer, używają `/usr/local/bin/php` w standardowych obrazach Docker lub pliku binarnego `php` na hoście. Standardowy obraz nie zawiera Composera, narzędzia `unzip` ani rozszerzenia PHP `zip`. Zainstaluj `unzip` (lub rozszerzenie `zip`), gdy dodajesz `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`. W kompilacjach Distroless uruchamiaj Composera w etapie budującym. Migracje i zadania konsolowe uruchamiaj przez `rapira php` w obrazie uruchomieniowym.
 
 ## Ścieżki względne
 

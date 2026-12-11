@@ -259,7 +259,9 @@ entrypoint = "/app/public/index.php"
 mode = "classic"
 ```
 
-Образ содержит `/usr/local/bin/rapira`, PHP в `/usr/local` и `/usr/local/lib/libphp.so`. `PHP_VERSION` хранит точную патч-версию PHP. На PHP 8.4 OPcache поставляется в виде `opcache.so` с INI-файлом, который его включает; на PHP 8.5 и PHP 8.6 OPcache встроен в `libphp.so`. И стандартный образ, и Distroless поддерживают `rapira php` для скриптов, `bin/console` и `artisan`. Стандартный образ сохраняет `/usr/local/bin/php` для Composer, но не включает сам Composer. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
+Образ содержит `/usr/local/bin/rapira`, PHP в `/usr/local` и `/usr/local/lib/libphp.so`. `PHP_VERSION` хранит точную патч-версию PHP. На PHP 8.4 OPcache поставляется в виде `opcache.so` с INI-файлом, который его включает; на PHP 8.5 и PHP 8.6 OPcache встроен в `libphp.so`.
+
+И стандартный образ, и Distroless поддерживают `rapira php` для скриптов, `bin/console` и `artisan`. Стандартный образ сохраняет `/usr/local/bin/php` для Composer, но не включает сам Composer. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
 
 Все образы включают `bcmath`, `intl`, `mbstring`, `pdo_pgsql`, `pgsql` и `sodium`. Образы PHP 8.6 собирают `mbstring` с `--disable-mbregex` (без Oniguruma). Образы PHP 8.4 и PHP 8.5 также включают `igbinary`. Rapira не поставляет расширение `redis`.
 

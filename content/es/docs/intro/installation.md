@@ -259,7 +259,9 @@ entrypoint = "/app/public/index.php"
 mode = "classic"
 ```
 
-La imagen contiene `/usr/local/bin/rapira`, PHP en `/usr/local` y `/usr/local/lib/libphp.so`. `PHP_VERSION` contiene la versión de parche exacta de PHP. En PHP 8.4, OPcache se distribuye como `opcache.so` con un archivo INI que lo activa; en PHP 8.5 y PHP 8.6, OPcache está compilado dentro de `libphp.so`. Tanto las imágenes estándar como las Distroless admiten `rapira php` para scripts, `bin/console` y `artisan`. La imagen estándar conserva `/usr/local/bin/php` para Composer, pero no incluye Composer. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
+La imagen contiene `/usr/local/bin/rapira`, PHP en `/usr/local` y `/usr/local/lib/libphp.so`. `PHP_VERSION` contiene la versión de parche exacta de PHP. En PHP 8.4, OPcache se distribuye como `opcache.so` con un archivo INI que lo activa; en PHP 8.5 y PHP 8.6, OPcache está compilado dentro de `libphp.so`.
+
+Tanto las imágenes estándar como las Distroless admiten `rapira php` para scripts, `bin/console` y `artisan`. La imagen estándar conserva `/usr/local/bin/php` para Composer, pero no incluye Composer. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
 
 Todas las imágenes incluyen `bcmath`, `intl`, `mbstring`, `pdo_pgsql`, `pgsql` y `sodium`. Las imágenes de PHP 8.6 compilan `mbstring` con `--disable-mbregex` (sin Oniguruma). Las imágenes de PHP 8.4 y PHP 8.5 también incluyen `igbinary`. Rapira no incluye la extensión `redis`.
 

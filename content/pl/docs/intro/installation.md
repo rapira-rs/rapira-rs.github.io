@@ -259,7 +259,9 @@ entrypoint = "/app/public/index.php"
 mode = "classic"
 ```
 
-Obraz zawiera `/usr/local/bin/rapira`, PHP w `/usr/local` oraz `/usr/local/lib/libphp.so`. `PHP_VERSION` przechowuje dokładną wersję poprawkową PHP. W PHP 8.4 OPcache jest osobnym plikiem `opcache.so` z plikiem INI, który go włącza; w PHP 8.5 i PHP 8.6 OPcache jest wbudowany w `libphp.so`. Zarówno obrazy standardowe, jak i Distroless obsługują `rapira php` dla skryptów, `bin/console` i `artisan`. Standardowy obraz zachowuje `/usr/local/bin/php` dla Composera, ale nie zawiera samego Composera. Zobacz [Uruchamianie poleceń PHP CLI](/pl/docs/cli/#php-cli).
+Obraz zawiera `/usr/local/bin/rapira`, PHP w `/usr/local` oraz `/usr/local/lib/libphp.so`. `PHP_VERSION` przechowuje dokładną wersję poprawkową PHP. W PHP 8.4 OPcache jest osobnym plikiem `opcache.so` z plikiem INI, który go włącza; w PHP 8.5 i PHP 8.6 OPcache jest wbudowany w `libphp.so`.
+
+Zarówno obrazy standardowe, jak i Distroless obsługują `rapira php` dla skryptów, `bin/console` i `artisan`. Standardowy obraz zachowuje `/usr/local/bin/php` dla Composera, ale nie zawiera samego Composera. Zobacz [Uruchamianie poleceń PHP CLI](/pl/docs/cli/#php-cli).
 
 Wszystkie obrazy zawierają `bcmath`, `intl`, `mbstring`, `pdo_pgsql`, `pgsql` i `sodium`. Obrazy PHP 8.6 budują `mbstring` z `--disable-mbregex` (bez Onigurumy). Obrazy PHP 8.4 i PHP 8.5 zawierają również `igbinary`. Rapira nie dołącza rozszerzenia `redis`.
 

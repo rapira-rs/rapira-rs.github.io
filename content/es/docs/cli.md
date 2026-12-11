@@ -25,7 +25,7 @@ Ejecuta un binario `rapira` sin empaquetar sin argumentos para imprimir la ayuda
 
 Atender HTTP y gRPC con Rapira no requiere un binario `php` en el host. Rapira incrusta `libphp` en los binarios estáticos o lo incluye en paquetes, archivos comprimidos e imágenes Docker.
 
-Disponible en Rapira v0.12.0 y versiones posteriores, `rapira php` ejecuta `bin/console` de Symfony, `artisan` de Laravel y scripts PHP directamente mediante `libphp`. Fija `PHP_SAPI` en `"cli"`, reenvía `$argv` y `$argc`, mantiene sin cambios el directorio de trabajo y omite las líneas shebang `#!`. También fija `max_execution_time=0`, activa `opcache.enable_cli=1` y escribe errores y salida sin búfer en `stderr` y `stdout`.
+Disponible en Rapira v0.12.0 y versiones posteriores, `rapira php` ejecuta `bin/console` de Symfony, `artisan` de Laravel y scripts PHP directamente mediante `libphp`. Fija `PHP_SAPI` en `"cli"`, reenvía `$argv` y `$argc`, mantiene sin cambios el directorio de trabajo y omite las líneas shebang `#!`. Usa por defecto `max_execution_time=0` y `opcache.enable_cli=1`, y escribe errores y salida sin búfer en `stderr` y `stdout`.
 
 Pasa las opciones `-c`, `-n` y `-d` antes de `<SCRIPT>`. Los argumentos posteriores a `<SCRIPT>` pasan literalmente a PHP en `$argv`.
 
@@ -41,7 +41,7 @@ rapira php -n -d memory_limit=512M script.php --flag
 - `-n`: Ignora los archivos `php.ini` y los directorios adicionales de búsqueda de `.ini`.
 - `-d <KEY[=VAL]>`: Define una directiva INI (`key=val`, o `key` para `1`).
 
-El registro en stderr usa `warn` por defecto y respeta `RUST_LOG`. El trazado de OpenTelemetry está desactivado en las ejecuciones CLI, por lo que Rapira ignora las variables `OTEL_*` del host y `\Rapira\OpenTelemetry\export_span()` no tiene efecto (no-op). Enviar `SIGINT`, `SIGTERM`, `SIGQUIT` o `SIGHUP` finaliza `rapira php` de inmediato con el código de salida `128 + signal`.
+`rapira php` ejecuta solo scripts PHP clásicos y no registra clases de plugins de servidor como `Rapira\Http\*` y `Rapira\Grpc\*`. Las clases de plugins de servidor existen solo en `rapira serve`. El registro en stderr usa `warn` por defecto y respeta `RUST_LOG`. Las ejecuciones CLI desactivan el trazado de OpenTelemetry, por lo que Rapira ignora las variables `OTEL_*` del host y `\Rapira\OpenTelemetry\export_span()` no hace nada. Una vez iniciado el script, enviar `SIGINT`, `SIGTERM`, `SIGQUIT` o `SIGHUP` finaliza `rapira php` de inmediato con el código de salida `128 + signal`.
 
 Las herramientas que lanzan un binario `php` independiente desde `PATH`, como Composer, usan `/usr/local/bin/php` en las imágenes Docker estándar o un binario `php` del host. La imagen estándar no incluye Composer. Cópialo en la imagen con `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`. En compilaciones Distroless, ejecuta Composer en la etapa de compilación. Ejecuta las migraciones y tareas de consola con `rapira php` en la imagen de runtime.
 

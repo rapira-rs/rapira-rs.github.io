@@ -25,7 +25,7 @@ rapira php [-c PATH] [-n] [-d KEY[=VAL]] <SCRIPT> [ARGS]...
 
 使用 Rapira 提供 HTTP 和 gRPC 服务无需在主机上安装 `php` 二进制文件。Rapira 在静态二进制文件中嵌入 `libphp`，或在软件包、归档文件和 Docker 镜像中随附它。
 
-`rapira php` 在 Rapira v0.12.0 及更高版本中可用，直接通过 `libphp` 运行 Symfony `bin/console`、Laravel `artisan` 和 PHP 脚本。它将 `PHP_SAPI` 设为 `"cli"`、转发 `$argv` 和 `$argc`、保持工作目录不变，并跳过 `#!` shebang 行。它还会设置 `max_execution_time=0`、启用 `opcache.enable_cli=1`，并将错误和无缓冲输出写入 `stderr` 和 `stdout`。
+`rapira php` 在 Rapira v0.12.0 及更高版本中可用，直接通过 `libphp` 运行 Symfony `bin/console`、Laravel `artisan` 和 PHP 脚本。它将 `PHP_SAPI` 设为 `"cli"`、转发 `$argv` 和 `$argc`、保持工作目录不变，并跳过 `#!` shebang 行。它默认设置 `max_execution_time=0` 和 `opcache.enable_cli=1`，并将错误和无缓冲输出写入 `stderr` 和 `stdout`。
 
 请将 `-c`、`-n` 和 `-d` 选项放在 `<SCRIPT>` 之前。`<SCRIPT>` 之后的参数会原样传递给 PHP 的 `$argv`。
 
@@ -41,7 +41,7 @@ rapira php -n -d memory_limit=512M script.php --flag
 - `-n`：忽略 `php.ini` 文件和额外的 `.ini` 扫描目录。
 - `-d <KEY[=VAL]>`：设置 INI 指令（`key=val`，或仅传 `key` 表示 `1`）。
 
-stderr 日志默认级别为 `warn`，并遵循 `RUST_LOG`。CLI 运行中已禁用 OpenTelemetry 追踪，因此 Rapira 会忽略主机的 `OTEL_*` 变量，且 `\Rapira\OpenTelemetry\export_span()` 为空操作。发送 `SIGINT`、`SIGTERM`、`SIGQUIT` 或 `SIGHUP` 会以退出码 `128 + signal` 立即终止 `rapira php`。
+`rapira php` 仅运行经典 PHP 脚本，不会注册 `Rapira\Http\*` 和 `Rapira\Grpc\*` 等服务器插件类。服务器插件类仅在 `rapira serve` 中可用。stderr 日志默认级别为 `warn`，并遵循 `RUST_LOG`。CLI 运行禁用 OpenTelemetry 追踪，因此 Rapira 会忽略主机的 `OTEL_*` 变量，且 `\Rapira\OpenTelemetry\export_span()` 不执行任何操作。脚本启动后，发送 `SIGINT`、`SIGTERM`、`SIGQUIT` 或 `SIGHUP` 会以退出码 `128 + signal` 立即终止 `rapira php`。
 
 像 Composer 这类从 `PATH` 启动独立 `php` 二进制文件的工具，可在标准 Docker 镜像中使用 `/usr/local/bin/php`，或使用主机 `php` 二进制文件。标准镜像不包含 Composer。请使用 `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer` 将其复制到镜像中。在 Distroless 构建中，请在 builder 阶段运行 Composer。在运行时镜像中，请使用 `rapira php` 运行迁移和控制台任务。
 

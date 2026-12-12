@@ -12,7 +12,7 @@ Yii3 поддерживает постоянные воркеры с помощ�
 
 ## Предварительные требования
 
-Установите [Rapira](/ru/docs/intro/installation/). В этих примерах используется шаблон [`yiisoft/app`](https://github.com/yiisoft/app) с `worker.php` в корне проекта рядом с `composer.json`. Для обслуживания HTTP не требуется бинарник `php` на хосте. В Rapira пока нет подкоманды PHP CLI. Запускайте Composer в стандартном образе Docker или с помощью бинарника `php` на хосте. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
+Установите [Rapira](/ru/docs/intro/installation/). В этих примерах используется шаблон [`yiisoft/app`](https://github.com/yiisoft/app) с `worker.php` в корне проекта рядом с `composer.json`. Для обслуживания HTTP не требуется бинарник `php` на хосте. Запускайте PHP-скрипты и консольные команды через подкоманду `rapira php`, доступную в Rapira v0.12.0 и новее. Запускайте Composer в стандартном образе Docker или с помощью бинарника `php` на хосте. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
 
 ## Резидентный воркер
 

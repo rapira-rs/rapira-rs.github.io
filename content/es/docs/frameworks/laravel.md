@@ -13,7 +13,7 @@ En los modos Worker y Dispatcher, la aplicación arranca una vez y permanece en 
 - Laravel 11, 12 o 13.
 - Rapira 0.9 o posterior. Consulta [Instalación](/es/docs/intro/installation).
 
-Atender HTTP no requiere un binario `php` en el host. Rapira actualmente no tiene un subcomando PHP CLI. Ejecuta Composer y `artisan` con la imagen Docker estándar o con un binario `php` del host. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
+Atender HTTP no requiere un binario `php` en el host. Ejecuta `artisan` con `rapira php artisan`, disponible en Rapira v0.12.0 y versiones posteriores. Ejecuta Composer con la imagen Docker estándar o con un binario `php` del host. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
 
 Una aplicación nueva de `laravel/laravel` requiere `pdo_sqlite` (incluida en todas las versiones de Rapira). Si [compilas desde el código](/es/docs/intro/build-from-source), activa las extensiones que necesiten tus drivers.
 
@@ -129,8 +129,8 @@ Las excepciones de ruta devuelven la respuesta `500` de Laravel y mantienen el w
 Precalienta las cachés de Laravel antes de iniciar Rapira:
 
 ```sh
-php artisan config:cache
-php artisan route:cache
+rapira php artisan config:cache
+rapira php artisan route:cache
 ```
 
 Configura el número de workers y el reciclaje en `rapira.toml`:
@@ -147,7 +147,7 @@ max_requests = 500
 
 Tras un despliegue, envía `SIGUSR2` para recargar las aplicaciones y reiniciar OPcache. Consulta [Despliegues sin cortes](/es/docs/deployment#zero-downtime-deploys) para ver las reglas de reinicio con `opcache.file_cache`, `opcache.restrict_api` y `opcache.preload`.
 
-En un [contenedor Distroless](/es/docs/intro/installation#distroless) de solo lectura, define `LOG_CHANNEL=stderr` antes de ejecutar `php artisan config:cache`. Ejecuta también `php artisan view:cache`. Usa drivers externos de sesión, caché y colas (o una base de datos externa con permisos de escritura) en lugar de SQLite. Monta `/tmp` con permisos de escritura en ejecución.
+En un [contenedor Distroless](/es/docs/intro/installation#distroless) de solo lectura, define `LOG_CHANNEL=stderr` antes de ejecutar `rapira php artisan config:cache`. Ejecuta también `rapira php artisan view:cache`. Usa drivers externos de sesión, caché y colas (o una base de datos externa con permisos de escritura) en lugar de SQLite. Monta `/tmp` con permisos de escritura en ejecución.
 
 La comprobación de estado `/up` de Laravel compila una vista Blade de `vendor` sin caché usando `tempnam()`, lo que requiere un montaje `/app/storage/framework/views` con permiso de escritura. Como un `tmpfs` vacío oculta las vistas compiladas en compilación, usa las sondas `/livez` y `/readyz` de Rapira o una ruta de estado sin Blade para mantener las vistas en solo lectura. Si usas drivers de sesión o caché en archivos, monta `/app/storage` con permisos de escritura.
 

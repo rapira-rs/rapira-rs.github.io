@@ -3,7 +3,7 @@ title: 安装
 description: 在 Linux、macOS、Windows 或 Docker 上安装 Rapira，验证校验和并配置 php.ini。
 ---
 
-每个 Rapira 软件包或归档文件都随附 `rapira` 可执行文件和嵌入式的线程安全（ZTS）PHP 运行时。提供 HTTP 和 gRPC 服务无需在主机上单独安装 `php` 二进制文件。软件包、归档文件和 Distroless 镜像不包含 `php` CLI 命令或 `php-fpm`。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
+每个 Rapira 软件包或归档文件都随附 `rapira` 可执行文件和嵌入式的线程安全（ZTS）PHP 运行时。提供 HTTP 和 gRPC 服务无需在主机上单独安装 `php` 二进制文件。软件包、归档文件和 Distroless 镜像不包含 `php-fpm`，并在 Rapira v0.12.0 及更高版本中通过 `rapira php` 运行 PHP 脚本。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
 
 <section class="faq-section">
 <details class="faq-item">
@@ -28,7 +28,7 @@ PHP 可以构建多种服务器应用程序编程接口（SAPI）。`cli` 生成
 - 将所有线程池的 worker 总数设为 `1`。
 - 在 `php.ini` 中设置 `opcache.enable = 0`。
 
-Rapira 不会使用或修改系统已安装的 PHP、`php-fpm` 或 Homebrew PHP。Composer、`bin/console` 和 `artisan` 需要主机 `php` 二进制文件或标准 Docker 镜像。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
+Rapira 不会使用或修改系统已安装的 PHP、`php-fpm` 或 Homebrew PHP。请使用 `rapira php` 运行 `bin/console` 和 `artisan`，或使用主机 `php` 二进制文件或标准 Docker 镜像运行 Composer。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
 
 <section class="faq-section">
 <details class="faq-item">
@@ -259,7 +259,9 @@ entrypoint = "/app/public/index.php"
 mode = "classic"
 ```
 
-镜像包含 `/usr/local/bin/rapira`、位于 `/usr/local` 下的 PHP 以及 `/usr/local/lib/libphp.so`。`PHP_VERSION` 保存准确的 PHP 补丁版本。在 PHP 8.4 上，OPcache 作为 `opcache.so` 分发并附带启用它的 INI 文件；在 PHP 8.5 和 PHP 8.6 上，OPcache 直接内置于 `libphp.so` 中。标准镜像保留了 `/usr/local/bin/php`，用于运行 `bin/console` 和 `artisan` 等 CLI 命令，但不包含 Composer。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
+镜像包含 `/usr/local/bin/rapira`、位于 `/usr/local` 下的 PHP 以及 `/usr/local/lib/libphp.so`。`PHP_VERSION` 保存准确的 PHP 补丁版本。在 PHP 8.4 上，OPcache 作为 `opcache.so` 分发并附带启用它的 INI 文件；在 PHP 8.5 和 PHP 8.6 上，OPcache 直接内置于 `libphp.so` 中。
+
+标准镜像和 Distroless 镜像均支持通过 `rapira php` 运行脚本、`bin/console` 和 `artisan`。标准镜像保留了 `/usr/local/bin/php` 以供 Composer 使用，但不包含 Composer 本身。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
 
 所有镜像都包含 `bcmath`、`intl`、`mbstring`、`pdo_pgsql`、`pgsql` 和 `sodium`。PHP 8.6 镜像使用 `--disable-mbregex` 构建 `mbstring`（不含 Oniguruma）。PHP 8.4 和 PHP 8.5 镜像还包含 `igbinary`。Rapira 不随附 `redis` 扩展。
 

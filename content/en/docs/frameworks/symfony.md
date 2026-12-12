@@ -13,7 +13,7 @@ For each request, the handler builds a `Request` from superglobals, calls `handl
 
 ## Prerequisites
 
-Install [Rapira](/docs/intro/installation) and place `worker.php` next to `composer.json`. Serving HTTP requires no host `php` binary. Rapira currently has no PHP CLI subcommand. Run Composer and `bin/console` with the standard Docker image or a host `php` binary. See [Running PHP CLI commands](/docs/cli/#php-cli).
+Install [Rapira](/docs/intro/installation) and place `worker.php` next to `composer.json`. Serving HTTP requires no host `php` binary. Run `bin/console` with `rapira php bin/console`, available in Rapira v0.12.0 and later. Run Composer with the standard Docker image or a host `php` binary. See [Running PHP CLI commands](/docs/cli/#php-cli).
 
 Symfony requires native `ctype` and `iconv` extensions (included in all Rapira releases). Enable both on a host PHP CLI and when [building from source](/docs/intro/build-from-source).
 
@@ -115,7 +115,7 @@ Install production dependencies and warm the cache before starting Rapira:
 
 ```sh
 composer install --no-dev --optimize-autoloader
-APP_ENV=prod php bin/console cache:warmup
+APP_ENV=prod rapira php bin/console cache:warmup
 ```
 
 Set `DEFAULT_URI` to your application origin (Symfony defaults `router.default_uri` to `http://localhost` for console and email URLs).

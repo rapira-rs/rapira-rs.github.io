@@ -79,7 +79,7 @@ listen = "127.0.0.1:8000"
 # listen = "unix:/run/rapira/rapira.sock"
 ```
 
-Rapira 使用 `0666` 模式创建 Unix 套接字。请通过目录权限限制访问：设置 `RuntimeDirectoryMode=0750`，并将 `Group=` 设为包含代理用户的组。
+Rapira 使用 `0666` 模式创建 Unix 套接字。请通过目录权限限制访问：设置 `RuntimeDirectoryMode=0750`，并将 `Group=` 设为包含代理用户的组。启动时，Rapira 仅在已有路径为非活跃 Unix 套接字时才将其移除，同时保留普通文件、符号链接和活跃监听器。
 
 请使用带连字符的代理请求头（例如 `X-Forwarded-For`），切勿使用下划线（`X_Forwarded_For`）。在 Classic 和 Worker 模式下，Rapira 会剔除名称中包含 ASCII 字母、数字和连字符以外字符的请求头。请参阅[请求头名称与 `$_SERVER` 键](/zh/docs/http)。
 

@@ -178,7 +178,7 @@ Cele pominięte w `RUST_LOG` nic nie emitują. Na przykład `RUST_LOG=php=info` 
 <summary>Jak Rapira serializuje duże konteksty logów lub ciągi spoza UTF-8?</summary>
 <div class="faq-answer">
 
-Rapira koduje tablice kontekstu z flagą `JSON_PARTIAL_OUTPUT_ON_ERROR`. Zasoby i nieprawidłowe ciągi UTF-8 stają się `null`, a `NAN`/`INF` stają się `0`, podczas gdy inne klucze pozostają nienaruszone. Rapira nie przycina tablic ani ciągów znaków, więc loguj identyfikatory zamiast dużych obiektów.
+Rapira normalizuje prywatną kopię tablicy kontekstu bez modyfikowania danych wywołującego, a następnie koduje ją z flagą `JSON_PARTIAL_OUTPUT_ON_ERROR`. Zasoby, nieprawidłowe ciągi UTF-8, `NAN`, `INF`, `-INF`, czyste enumy, cykle oraz nadmiernie zagnieżdżone wartości stają się `null`. Inne klucze pozostają nienaruszone. Rapira nie przycina tablic ani ciągów znaków, więc loguj identyfikatory zamiast dużych obiektów.
 
 </div>
 </details>

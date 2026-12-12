@@ -87,7 +87,7 @@ Rapira controls HTTP message framing. It strips `Content-Length` and connection-
 - **Dispatcher mode with single final write:** Computes `Content-Length` automatically when the first `writeBody()` or `sendFile()` ends the response before Rapira sends the head. A trailers-only response gets `Content-Length: 0`.
 - **Dispatcher mode streaming or early `flush()`:** Uses chunked transfer coding on HTTP/1.1 and closes the connection after the body on HTTP/1.0.
 
-For `204` and `304` responses, Rapira always removes `Content-Length` and sends no body. For `HEAD` PHP responses, Rapira sends no body and does not compute `Content-Length` from discarded output. It keeps a `Content-Length` explicitly declared by PHP unless the status is `204`/`304` or compression encodes the response. Static-file `HEAD` responses keep the file length; see [Static files](/docs/static-files).
+For `204` and `304` responses, Rapira always removes `Content-Length` and sends no body. For `HEAD` PHP responses, Rapira sends no body and never computes `Content-Length` from discarded output. Rapira keeps a `Content-Length` explicitly declared by PHP unless the status is `204`/`304` or `[http.compress]` applies. For eligible `304` responses and unknown-length `HEAD` responses, `[http.compress]` omits `Content-Encoding` and adds `Vary: Accept-Encoding`. It also weakens strong `ETag` values when the client accepts compression. Static-file `HEAD` responses keep the file length; see [Static files](/docs/static-files).
 
 Rapira forwards other PHP headers unchanged, including repeated `Set-Cookie`, `Vary`, and `Link` headers. In Classic and Worker modes, invalid response headers are dropped with a `debug` log record while the rest of the response still sends. Rapira does not emit interim `1xx` responses (`103 Early Hints`) or HTTP trailers from PHP.
 
@@ -128,7 +128,8 @@ $metrics->flush();
 
 `rapira_finish_request()` works in Classic and Worker modes and throws `\Error` in Dispatcher mode (finalize the exchange instead). See [`rapira.stub.php`](https://github.com/rapira-rs/rapira/blob/main/crates/sapi/rapira.stub.php).
 
-Two limits apply:
+Three limits apply:
 
 - **No later output:** Rapira discards any output printed after `rapira_finish_request()`.
 - **No added concurrency:** The worker stays busy until the handler returns and cannot accept its next request early. Move slow jobs to a background queue. See [Process model](/docs/process-model).
+- **Output-buffer handler failures:** If an `ob_start()` callback fails or calls `exit()` during `rapira_finish_request()`, Rapira suppresses fallback output and headers and sends `500`. Execution unwinds past any surrounding `try`/`catch`, and Worker mode recycles the app instance.

@@ -53,7 +53,7 @@ See [Configuration](/docs/configuration#http-pool) for all pool keys.
 - **Calls `$handler` with no arguments:** Use `function (): void` and capture dependencies with `use`. Rapira ignores any return value.
 - **Sends handler output:** `echo`, `print`, `header()`, `http_response_code()`, and `setcookie()` build the response. See [HTTP](/docs/http).
 - **Signals shutdown:** Returns `true` after each request and `false` when the worker stops or restarts the app. Exit the loop and script on `false`.
-- **Top-level loop only:** Calling `handle_request()` inside its handler, a shutdown function, or a destructor throws `\Error`.
+- **Top-level loop only:** Calling `handle_request()` inside its handler, or inside a request shutdown function or destructor during a request, throws `\Error`. Calling it during cycle shutdown after the script finishes returns `false`.
 
 After each handler returns, Rapira runs request shutdown functions, flushes output buffers, closes the session, and sends the response.
 
@@ -135,7 +135,7 @@ Use `\Rapira\get_mode()` in scripts that support multiple modes. See [Reading th
 - **Uncollected reference cycles:** Reference counting frees acyclic objects immediately, while cyclic graphs wait for the cycle collector. Calling `gc_collect_cycles()` between requests keeps collection timing predictable.
 - **Stalled requests:** Set `http.pool.request_terminate_timeout_secs` to interrupt PHP and wake blocked response writes when a request exceeds the limit. See [Pool management](/docs/process-model#pool-management) for the watchdog grace period and exit code `124`.
 - **Failed boots:** If the script exits before calling `handle_request()`, Rapira retries with backoff. After `http.pool.max_boot_failures` (default `5`) before serving any request, Rapira exits with code `70`. See [Pool management](/docs/process-model#pool-management).
-- **Uncaught exceptions vs fatal errors:** An uncaught handler exception invokes `set_exception_handler()` or returns `500` (or cuts an already-started response) without ending the loop. `exit()` and `die()` end only the current request and send current output. A fatal error ends the script and restarts it cleanly.
+- **Uncaught exceptions vs fatal errors:** An uncaught handler exception invokes `set_exception_handler()`, keeps a non-`200` status and headers, returns `500`, or cuts started output. The loop keeps running. `exit()` and `die()` end only the current request and send current output, unless called inside an `ob_start()` handler during teardown or `rapira_finish_request()`. A fatal error or a failed `ob_start()` handler during `rapira_finish_request()` restarts the app cleanly.
 - **Post-response work:** Call [`rapira_finish_request()`](/docs/http#finishing-the-response-early) to send the response before running post-response tasks.
 
 ## Inspecting live objects {#object-inspection}

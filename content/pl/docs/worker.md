@@ -53,7 +53,7 @@ Wszystkie klucze puli opisuje [Konfiguracja](/pl/docs/configuration#http-pool).
 - **Wywołuje `$handler` bez argumentów:** użyj `function (): void` i przechwytuj zależności przez `use`. Rapira ignoruje każdą zwracaną wartość.
 - **Wysyła wyjście handlera:** `echo`, `print`, `header()`, `http_response_code()` oraz `setcookie()` budują odpowiedź. Zobacz [HTTP](/pl/docs/http).
 - **Sygnalizuje zamknięcie:** zwraca `true` po każdym żądaniu i `false`, gdy worker zatrzymuje się lub restartuje aplikację. Wyjdź z pętli i skryptu po otrzymaniu `false`.
-- **Wyłącznie pętla najwyższego poziomu:** wywołanie `handle_request()` wewnątrz handlera, funkcji shutdown lub destruktora rzuca `\Error`.
+- **Wyłącznie pętla najwyższego poziomu:** wywołanie `handle_request()` wewnątrz handlera albo wewnątrz funkcji shutdown żądania lub destruktora w trakcie żądania rzuca `\Error`. Wywołanie go podczas zamykania cyklu po zakończeniu skryptu zwraca `false`.
 
 Po każdym powrocie z handlera Rapira uruchamia funkcje shutdown żądania, opróżnia bufory wyjścia, zamyka sesję i wysyła odpowiedź.
 
@@ -135,7 +135,7 @@ Użyj `\Rapira\get_mode()` w skryptach obsługujących wiele trybów. Zobacz [Od
 - **Niezebrane cykle referencji:** zliczanie referencji zwalnia acykliczne obiekty natychmiast, podczas gdy grafy cykliczne czekają na kolektor cykli. Wywołanie `gc_collect_cycles()` między żądaniami utrzymuje przewidywalny czas zbierania.
 - **Zablokowane żądania:** ustaw `http.pool.request_terminate_timeout_secs`, aby przerwać PHP i wybudzić zablokowane zapisy odpowiedzi po przekroczeniu limitu. Okres dodatkowy watchdoga i kod wyjścia `124` opisuje [Zarządzanie pulą](/pl/docs/process-model#pool-management).
 - **Nieudane rozruchy:** jeśli skrypt zakończy działanie przed wywołaniem `handle_request()`, Rapira ponawia próbę z opóźnieniem (backoff). Po `http.pool.max_boot_failures` (domyślnie `5`) przed obsłużeniem jakiegokolwiek żądania Rapira kończy działanie z kodem `70`. Zobacz [Zarządzanie pulą](/pl/docs/process-model#pool-management).
-- **Nieprzechwycone wyjątki a błędy krytyczne:** nieprzechwycony wyjątek w handlerze wywołuje `set_exception_handler()` albo zwraca `500` (lub ucina już rozpoczętą odpowiedź) bez przerywania pętli. `exit()` i `die()` kończą tylko bieżące żądanie i wysyłają bieżące wyjście. Błąd krytyczny kończy skrypt i uruchamia go od nowa w czystym stanie.
+- **Nieprzechwycone wyjątki a błędy krytyczne:** nieprzechwycony wyjątek w handlerze wywołuje `set_exception_handler()`, zachowuje status inny niż `200` i nagłówki, zwraca `500` albo ucina rozpoczęte wyjście. Pętla działa dalej. `exit()` i `die()` kończą tylko bieżące żądanie i wysyłają bieżące wyjście, chyba że zostaną wywołane wewnątrz handlera `ob_start()` podczas zamykania żądania lub `rapira_finish_request()`. Błąd krytyczny lub nieudany handler `ob_start()` podczas `rapira_finish_request()` czysto restartuje aplikację.
 - **Praca po odpowiedzi:** wywołaj [`rapira_finish_request()`](/pl/docs/http#finishing-the-response-early), aby wysłać odpowiedź przed wykonaniem zadań po odpowiedzi.
 
 ## Inspekcja żywych obiektów {#object-inspection}

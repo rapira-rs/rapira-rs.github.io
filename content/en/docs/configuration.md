@@ -139,6 +139,8 @@ Serves matching `GET` and `HEAD` files before PHP runs. Hidden paths, directory 
 
 Compresses HTTP responses with `zstd` or `gzip` according to `Accept-Encoding`. Add `"compress"` to `http.middleware` to enable defaults. The `[http.compress]` table is optional. `http.middleware` runs outermost-first. Put `"compress"` before `"static"` (`["compress", "static"]`) to compress static files and PHP responses. Put `"compress"` after `"static"` to compress only PHP responses.
 
+Rapira compresses only `2xx` responses other than `204` through `206`. It skips `Cache-Control: no-transform`, existing `Content-Encoding` or `Content-Range`, `Content-Digest` or `Repr-Digest`, and Dispatcher `sendFile()` byte slices. Full-file `sendFile()` calls and streaming Dispatcher responses compress normally. For non-`304` `HEAD` responses, Rapira checks `min_size` against the omitted body length when available, and omits `Content-Encoding` when no length is known. Eligible `304` and unknown-length `HEAD` responses still receive `Vary: Accept-Encoding`. Rapira weakens their strong `ETag` values when the client accepts compression.
+
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `min_size` | integer | `1024` | Minimum response size in bytes before compression applies. |
@@ -161,7 +163,7 @@ Sets limits for host-side `multipart/form-data` parsing in Dispatcher mode. Clas
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `dir` | string | system temp directory | Spool directory for uploaded files. Relative paths use the configuration file directory as their base. Rapira creates `rapira-spool-<pid>` with numbered subdirectories and removes it at shutdown. |
+| `dir` | string | system temp directory | Spool directory for uploaded files. Relative paths use the configuration file directory as their base. Rapira creates `rapira-spool-<pid>` (or `rapira-spool-<pid>-<n>` if that name exists) with a shared lock and numbered subdirectories, and removes it at shutdown. Startup cleanup removes stale spool directories only after taking an exclusive lock. |
 | `max_file_size_mb` | integer | `2` | Maximum single file part in MiB. |
 | `max_field_size_kb` | integer | `256` | Maximum single form field in KiB. |
 | `max_files` | integer | `20` | Maximum file parts per request. |

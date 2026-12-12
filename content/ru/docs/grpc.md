@@ -304,7 +304,7 @@ grpcurl -plaintext -d '{"text":"hello"}' 127.0.0.1:50051 example.v1.Echo/Watch
 | `$call->isCancelled()` | Сообщает об отмене клиентом, закрытии соединения или истечении дедлайна. |
 | `$call->isFinalized()` | Сообщает, завершён ли вызов. |
 
-Повторное завершение выбрасывает `Rapira\Exception\AlreadyFinalizedError`. Ответ после отмены выбрасывает `WorkDiscardedException`.
+Повторное завершение или добавление метаданных ответа после завершения или отмены выбрасывает `Rapira\Exception\AlreadyFinalizedError`. Вызов `respond()` или `fail()` после отмены выбрасывает `WorkDiscardedException`.
 
 Если PHP сбрасывает вызов без завершения или выбрасывает непойманное исключение, клиент получает `INTERNAL` (`internal error`) без сообщения PHP.
 
@@ -435,7 +435,7 @@ Rapira возвращает `UNAVAILABLE` до запуска PHP, если:
 
 Rapira удаляет транспортные заголовки (`grpc-timeout`, `content-type`, `te`) и отбрасывает текстовые значения с непечатными символами ASCII. Для ключей `-bin` Rapira разбивает значения по `,`, декодирует каждую часть из base64 в сырые байты и отбрасывает части, которые не удалось декодировать. Когда включён [OpenTelemetry](/ru/docs/opentelemetry/#host-spans), Rapira заменяет входящие метаданные `traceparent` на контекст серверного спана хоста, сохраняя `tracestate` и `baggage`. Когда OpenTelemetry отключён, заголовки трассировки передаются в PHP без изменений.
 
-Устанавливайте метаданные ответа перед вызовом `respond()` или `fail()`:
+Устанавливайте метаданные ответа перед вызовом `respond()` или `fail()`. Добавление метаданных ответа после завершения, отключения клиента или истечения дедлайна выбрасывает `Rapira\Exception\AlreadyFinalizedError`:
 
 ```php
 $requestId = $call->getContext()->metadata->values('x-request-id')[0] ?? '';
@@ -509,7 +509,7 @@ Rapira загружает файл токенов один раз при зап�
 
 ## Дедлайны и отмена
 
-Клиенты задают таймауты через `grpc-timeout` (gRPC, gRPC-Web) или `connect-timeout-ms` (Connect). `grpc.default_timeout_secs` задаёт резервный дедлайн, когда клиент его не присылает, а `grpc.max_timeout_secs` ограничивает клиентские таймауты сверху. Оба по умолчанию не заданы (без дедлайна и без лимита времени чтения запроса); задайте оба параметра для недоверенных клиентов.
+Клиенты задают таймауты через `grpc-timeout` (gRPC, gRPC-Web) или `connect-timeout-ms` (Connect). `grpc.default_timeout_secs` задаёт резервный дедлайн, когда клиент его не присылает, а `grpc.max_timeout_secs` ограничивает клиентские таймауты сверху. Оба по умолчанию не заданы (без дедлайна и без лимита времени чтения запроса); задайте оба параметра для недоверенных клиентов. Дедлайны применяются к унарным вызовам, серверным потокам PHP, встроенному `grpc.health.v1.Health/Watch` и встроенным потокам рефлексии.
 
 `$call->getContext()->deadline` хранит дедлайн в виде отметки времени Unix в секундах или `null`. `receivedAt` хранит время завершения чтения сообщения запроса Rapira.
 
@@ -580,7 +580,7 @@ grpcurl -plaintext -import-path proto -proto echo.proto -d '{"text":"hello"}' 12
 
 ## Проверки состояния
 
-Rapira обслуживает [протокол проверки состояния gRPC](https://github.com/grpc/grpc/blob/master/doc/health-checking.md) (`grpc.health.v1.Health`) на слушателе gRPC. `Check` и `Watch` возвращают `SERVING` для `""` и каждого обслуживаемого сервиса, и `NOT_SERVING` во время остановки.
+Rapira обслуживает [протокол проверки состояния gRPC](https://github.com/grpc/grpc/blob/master/doc/health-checking.md) (`grpc.health.v1.Health`) на слушателе gRPC. `Check` и `Watch` возвращают `SERVING` для `""` и каждого обслуживаемого сервиса, и `NOT_SERVING` во время остановки. Дедлайны вызовов (`grpc-timeout`, `connect-timeout-ms` и настроенные таймауты) также завершают потоки `Watch` со статусом `DEADLINE_EXCEEDED`.
 
 Сервис проверки состояния не проверяет PHP; если PHP не загрузился, статус остаётся `SERVING`, а вызовы RPC возвращают `UNAVAILABLE`. `grpc.services` не может указывать встроенные сервисы проверки состояния или рефлексии.
 

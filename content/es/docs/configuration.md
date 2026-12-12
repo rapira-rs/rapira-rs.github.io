@@ -139,6 +139,8 @@ Sirve archivos coincidentes de `GET` y `HEAD` antes de que PHP se ejecute. Rutas
 
 Comprime respuestas HTTP con `zstd` o `gzip` según `Accept-Encoding`. Añade `"compress"` a `http.middleware` para activar los valores predeterminados. La tabla `[http.compress]` es opcional. `http.middleware` se ejecuta de fuera hacia dentro. Pon `"compress"` antes de `"static"` (`["compress", "static"]`) para comprimir archivos estáticos y respuestas PHP. Pon `"compress"` después de `"static"` para comprimir solo respuestas PHP.
 
+Rapira comprime únicamente respuestas `2xx` distintas de `204` a `206`. Omite `Cache-Control: no-transform`, cabeceras `Content-Encoding` o `Content-Range` existentes, `Content-Digest` o `Repr-Digest`, y porciones de bytes de `sendFile()` en modo Dispatcher. Las llamadas a `sendFile()` de archivo completo y las respuestas en streaming de Dispatcher se comprimen con normalidad. Para respuestas `HEAD` distintas de `304`, Rapira comprueba `min_size` frente a la longitud del cuerpo omitido cuando está disponible, y omite `Content-Encoding` cuando no se conoce la longitud. Las respuestas `304` elegibles y las respuestas `HEAD` sin longitud conocida siguen recibiendo `Vary: Accept-Encoding`. Rapira debilita sus valores `ETag` fuertes cuando el cliente acepta compresión.
+
 | Clave | Tipo | Por defecto | Significado |
 | --- | --- | --- | --- |
 | `min_size` | entero | `1024` | Tamaño mínimo de respuesta en bytes antes de aplicar compresión. |
@@ -161,7 +163,7 @@ Define límites para el análisis de `multipart/form-data` en el host en modo Di
 
 | Clave | Tipo | Por defecto | Significado |
 | --- | --- | --- | --- |
-| `dir` | cadena | directorio temporal del sistema | Directorio temporal para archivos subidos. Las rutas relativas usan como base el directorio del archivo de configuración. Rapira crea `rapira-spool-<pid>` con subdirectorios numerados y lo elimina al apagar. |
+| `dir` | cadena | directorio temporal del sistema | Directorio temporal para archivos subidos. Las rutas relativas usan como base el directorio del archivo de configuración. Rapira crea `rapira-spool-<pid>` (o `rapira-spool-<pid>-<n>` si ese nombre existe) con un bloqueo compartido y subdirectorios numerados, y lo elimina al apagar. La limpieza al arrancar elimina directorios temporales obsoletos solo tras adquirir un bloqueo exclusivo. |
 | `max_file_size_mb` | entero | `2` | Tamaño máximo por archivo en MiB. |
 | `max_field_size_kb` | entero | `256` | Tamaño máximo por campo de formulario en KiB. |
 | `max_files` | entero | `20` | Máximo de partes de archivo por petición. |

@@ -87,7 +87,7 @@ Rapira 控制 HTTP 消息分帧。它会移除 `Content-Length` 和逐跳连接�
 - **Dispatcher 模式且单次终结写入：**如果第一次 `writeBody()` 或 `sendFile()` 在 Rapira 发送响应头前直接结束响应，则自动计算 `Content-Length`。仅包含 trailer 的响应会得到 `Content-Length: 0`。
 - **Dispatcher 模式流式写入或提前 `flush()`：**在 HTTP/1.1 上使用 chunked 传输编码，在 HTTP/1.0 上于响应体后关闭连接。
 
-对于 `204` 和 `304` 响应，Rapira 始终移除 `Content-Length` 且不发送响应体。对于 `HEAD` PHP 响应，Rapira 不发送响应体，也不会根据被丢弃的输出计算 `Content-Length`；除非状态为 `204`/`304` 或压缩对响应进行了编码，否则会保留 PHP 显式声明的 `Content-Length`。静态文件 `HEAD` 响应会保留文件长度；请参阅[静态文件](/zh/docs/static-files)。
+对于 `204` 和 `304` 响应，Rapira 始终移除 `Content-Length` 且不发送响应体。对于 `HEAD` PHP 响应，Rapira 不发送响应体，也从不根据被丢弃的输出计算 `Content-Length`。除非状态为 `204`/`304` 或 `[http.compress]` 适用，否则 Rapira 会保留 PHP 显式声明的 `Content-Length`。对于符合条件的 `304` 响应和长度未知的 `HEAD` 响应，`[http.compress]` 会省略 `Content-Encoding` 并添加 `Vary: Accept-Encoding`。当客户端接受压缩时，它还会弱化强 `ETag` 值。静态文件 `HEAD` 响应会保留文件长度；请参阅[静态文件](/zh/docs/static-files)。
 
 Rapira 原样转发其他 PHP 响应头，包括重复的 `Set-Cookie`、`Vary` 和 `Link` 头。在 Classic 和 Worker 模式下，无效响应头会被丢弃并记录一条 `debug` 日志，同时继续发送其余响应。Rapira 不会向客户端发送来自 PHP 的 `1xx` 临时响应（如 `103 Early Hints`）或 HTTP trailer。
 
@@ -128,7 +128,8 @@ $metrics->flush();
 
 `rapira_finish_request()` 可在 Classic 和 Worker 模式下使用，在 Dispatcher 模式下会抛出 `\Error`（请改为直接终结 exchange）。请参阅 [`rapira.stub.php`](https://github.com/rapira-rs/rapira/blob/main/crates/sapi/rapira.stub.php)。
 
-适用以下两条限制：
+适用以下三条限制：
 
 - **之后不再输出：**Rapira 会丢弃在 `rapira_finish_request()` 之后打印的任何输出。
 - **不增加并发：**worker 在处理函数返回前仍处于占用状态，无法提前接收下一个请求。请将耗时任务移至后台队列。请参阅[进程模型](/zh/docs/process-model)。
+- **输出缓冲处理函数失败：**如果 `ob_start()` 回调在 `rapira_finish_request()` 期间失败或调用 `exit()`，Rapira 会抑制兜底输出与响应头，并发送 `500`。执行会向外展开并跳过任何外围 `try`/`catch`，且 Worker 模式会回收该应用实例。

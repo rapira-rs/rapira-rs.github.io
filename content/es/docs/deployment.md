@@ -79,7 +79,7 @@ listen = "127.0.0.1:8000"
 # listen = "unix:/run/rapira/rapira.sock"
 ```
 
-Rapira crea sockets Unix con modo `0666`. Restringe el acceso mediante permisos de directorio: define `RuntimeDirectoryMode=0750` y define `Group=` en un grupo que contenga al usuario del proxy.
+Rapira crea sockets Unix con modo `0666`. Restringe el acceso mediante permisos de directorio: define `RuntimeDirectoryMode=0750` y define `Group=` en un grupo que contenga al usuario del proxy. Al arrancar, Rapira elimina una ruta existente solo si es un socket Unix inactivo, conservando archivos regulares, enlaces simbólicos y escuchas activas.
 
 Usa cabeceras de proxy con guiones como `X-Forwarded-For`, nunca guiones bajos (`X_Forwarded_For`). En los modos Classic y Worker, Rapira descarta cabeceras de petición que contengan caracteres distintos de letras ASCII, dígitos y guiones. Consulta [Nombres de cabeceras y claves de `$_SERVER`](/es/docs/http).
 

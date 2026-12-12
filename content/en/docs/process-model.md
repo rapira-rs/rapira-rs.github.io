@@ -5,7 +5,7 @@ description: The Rapira single-process architecture, ZTS PHP worker threads, poo
 
 Rapira runs one server process for all enabled protocols. The process owns the listeners, the initialized PHP engine, the pidfile, and one thread-safe (ZTS) PHP worker pool per enabled protocol. Each pool has a bounded queue and a fixed worker thread count.
 
-HTTP and [gRPC](/docs/grpc) run separate listeners, entry scripts, queues, and pools (`[http.pool]` and `[grpc.pool]`). The gRPC pool uses Dispatcher mode and handles up to 128 concurrent calls per worker thread.
+HTTP and [gRPC](/docs/grpc) run separate listeners, entry scripts, queues, and pools (`[http.pool]` and `[grpc.pool]`). In Dispatcher mode, each worker thread can hold up to 128 concurrent units. The gRPC pool always uses Dispatcher mode.
 
 When `[observability]` is configured, Rapira starts a dedicated non-PHP thread (`rapira-obs`) inside the same process. Reloads do not affect it. See [Metrics and health checks](/docs/observability).
 

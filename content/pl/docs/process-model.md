@@ -5,7 +5,7 @@ description: Jednoprocesowa architektura Rapiry, wątki workerów ZTS PHP, rozmi
 
 Rapira uruchamia jeden proces serwera dla wszystkich włączonych protokołów. Proces zarządza nasłuchami, zainicjalizowanym silnikiem PHP, plikiem pidfile i jedną bezpieczną wątkowo (ZTS) pulą workerów PHP dla każdego włączonego protokołu. Każda pula ma ograniczoną kolejkę i stałą liczbę wątków workerów.
 
-HTTP i [gRPC](/pl/docs/grpc) uruchamiają osobne nasłuchy, skrypty wejściowe, kolejki i pule (`[http.pool]` oraz `[grpc.pool]`). Pula gRPC używa trybu Dispatcher i obsługuje do 128 współbieżnych wywołań na wątek workera.
+HTTP i [gRPC](/pl/docs/grpc) uruchamiają osobne nasłuchy, skrypty wejściowe, kolejki i pule (`[http.pool]` oraz `[grpc.pool]`). W trybie Dispatcher każdy wątek workera może utrzymywać do 128 współbieżnych jednostek. Pula gRPC zawsze używa trybu Dispatcher.
 
 Gdy skonfigurowano `[observability]`, Rapira uruchamia dedykowany wątek bez PHP (`rapira-obs`) wewnątrz tego samego procesu. Przeładowania na niego nie wpływają. Zobacz [Metryki i kontrole stanu](/pl/docs/observability).
 

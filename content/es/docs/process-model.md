@@ -5,7 +5,7 @@ description: La arquitectura de proceso único de Rapira, los hilos worker de PH
 
 Rapira ejecuta un único proceso del servidor para todos los protocolos activados. El proceso es dueño de las escuchas, el motor PHP inicializado, el pidfile y un pool de hilos worker de PHP thread-safe (ZTS) por protocolo activado. Cada pool tiene una cola acotada y un número fijo de hilos worker.
 
-HTTP y [gRPC](/es/docs/grpc) ejecutan escuchas, scripts de entrada, colas y pools separados (`[http.pool]` y `[grpc.pool]`). El pool gRPC usa modo Dispatcher y atiende hasta 128 llamadas concurrentes por hilo worker.
+HTTP y [gRPC](/es/docs/grpc) ejecutan escuchas, scripts de entrada, colas y pools separados (`[http.pool]` y `[grpc.pool]`). En modo Dispatcher, cada hilo worker puede mantener hasta 128 unidades concurrentes. El pool gRPC usa siempre el modo Dispatcher.
 
 Cuando `[observability]` está configurado, Rapira inicia un hilo dedicado sin PHP (`rapira-obs`) dentro del mismo proceso. Las recargas no le afectan. Consulta [Métricas y comprobaciones de estado](/es/docs/observability).
 

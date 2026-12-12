@@ -293,8 +293,8 @@ Zasady wywołań strumieniowych z serwera:
 | API | Zachowanie |
 | --- | --- |
 | `name()` | Zwraca `"grpc"`. |
-| `getInfo(): GrpcDispatcherInfo` | Zwraca `pendingCount()` (oczekujące wywołania) oraz `activeCount()` (`0` do `128` niezakończonych wywołań). |
-| `receive(int $timeout = -1)` | Zwraca następny `UnaryCall` lub `ServerStreamingCall`. Limit czasu jest w mikrosekundach (`-1` czeka bez końca); po osiągnięciu limitu rzuca `Rapira\Exception\TimeoutException`. |
+| `getInfo(): GrpcDispatcherInfo` | Zwraca `pendingCount()` (oczekujące wywołania) oraz `activeCount()` (`0` do `128` niesfinalizowanych wywołań). |
+| `receive(int $timeout = -1)` | Zwraca następny `UnaryCall` lub `ServerStreamingCall`. Limit czasu jest w mikrosekundach (`-1` czeka bez końca, `0` zwraca natychmiast). Rzuca `Rapira\Exception\TimeoutException` po przekroczeniu limitu czasu lub dla `receive(0)` przy `128` wywołaniach, a `\Error` dla niezerowego limitu czasu przy `128` wywołaniach. |
 | `tryReceive()` | Zwraca `UnaryCall`, `ServerStreamingCall` albo `null` bez czekania (także przy limicie `128` wywołań). |
 | `getServices()` | Zwraca listę obsługiwanych obiektów `ServiceInfo` z wpisami `MethodInfo` (`inputType`, `outputType` i `MethodKind`: `Unary`, `ServerStreaming`, `ClientStreaming`, `BidiStreaming`). Dostępne przed pierwszym wywołaniem. |
 | `$call->getContext()` | Zwraca `Rapira\Grpc\Call\Context` (`method`, `metadata`, `remote`, `protocol`, `receivedAt`, `deadline`, `tls`). |
@@ -312,7 +312,7 @@ Kieruj usługi wielometodowe według `$call->getContext()->method`. `$call->getC
 
 ## Współbieżne wywołania {#concurrent-calls}
 
-Każdy wątek workera może utrzymywać jednocześnie do `128` niezakończonych wywołań dla handlerów opartych na Fiberach. Przy pojemności `128` wywołanie `tryReceive()` zwraca `null`, `receive(0)` rzuca `Rapira\Exception\TimeoutException`, a blokujące `receive()` rzuca `\Error`.
+Każdy wątek workera może utrzymywać jednocześnie do `128` niezakończonych wywołań dla handlerów opartych na Fiberach. Przy pojemności `128` wywołanie `tryReceive()` zwraca `null`, `receive(0)` rzuca `Rapira\Exception\TimeoutException`, a blokujące `receive()` rzuca `\Error`. Anulowane wywołanie natychmiast znika z `activeCount()`. Zachowuje jednak swój slot w limicie `128` wywołań, dopóki PHP nie odpowie, nie zgłosi błędu wywołania albo nie zwolni obiektu.
 
 Ten przykład uruchamia handlery `UnaryCall` i `ServerStreamingCall` współbieżnie w PHP Fiberach za pomocą `receive()` i `tryReceive()`:
 

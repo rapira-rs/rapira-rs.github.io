@@ -78,7 +78,7 @@ Zmieniaj `http.pool.mode` bez edycji `worker.php`:
 - **Tryb Worker** utrzymuje jedną instancję aplikacji na wątek workera, przechwytuje zmienne superglobalne przez `Request::capture()` i zapisuje odpowiedzi przez `header()` oraz bufory wyjścia. Zobacz [Tryb Worker](/pl/docs/worker).
 - **Tryb Dispatcher** (domyślny) odbiera obiekty `Rapira\Http\Exchange` z [dyspozytora](/pl/docs/dispatcher) HTTP, buduje `Illuminate\Http\Request` i zapisuje bezpośrednio do obiektu wymiany.
 
-Każdy wątek workera obsługuje jedno żądanie naraz, a Octane resetuje stan aplikacji po każdym żądaniu.
+Most dla Laravela obsługuje jedno żądanie naraz w każdym wątku workera, a Octane resetuje stan aplikacji po każdym żądaniu.
 
 ### Zmienne superglobalne w trybie Dispatcher
 

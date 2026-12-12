@@ -78,7 +78,7 @@ rapira serve rapira.toml
 - **Worker 模式**在每个 worker 线程上保留一个应用实例，通过 `Request::capture()` 捕获超全局变量，并通过 `header()` 和输出缓冲区写入响应。请参阅 [Worker 模式](/zh/docs/worker)。
 - **Dispatcher 模式**（默认）从 HTTP [dispatcher](/zh/docs/dispatcher) 接收 `Rapira\Http\Exchange` 对象，构造 `Illuminate\Http\Request`，并直接写入 exchange。
 
-每个 worker 线程一次处理一个请求，Octane 在每次请求后重置应用状态。
+Laravel 桥接包在每个 worker 线程上一次处理一个请求，Octane 在每次请求后重置应用状态。
 
 ### Dispatcher 模式下的超全局变量
 

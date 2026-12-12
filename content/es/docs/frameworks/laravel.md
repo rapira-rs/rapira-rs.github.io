@@ -78,7 +78,7 @@ Cambia `http.pool.mode` sin editar `worker.php`:
 - **Modo Worker** mantiene una instancia de aplicación por hilo worker, captura superglobales con `Request::capture()` y escribe respuestas mediante `header()` y búferes de salida. Consulta [Modo Worker](/es/docs/worker).
 - **Modo Dispatcher** (predeterminado) recibe objetos `Rapira\Http\Exchange` del [dispatcher](/es/docs/dispatcher) HTTP, construye una `Illuminate\Http\Request` y escribe directamente en el exchange.
 
-Cada hilo worker atiende una petición a la vez, y Octane reinicia el estado de la aplicación después de cada petición.
+El bridge de Laravel atiende una petición a la vez en cada hilo worker, y Octane reinicia el estado de la aplicación después de cada petición.
 
 ### Superglobales en modo Dispatcher
 

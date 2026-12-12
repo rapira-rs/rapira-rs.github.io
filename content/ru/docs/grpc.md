@@ -293,8 +293,8 @@ grpcurl -plaintext -d '{"text":"hello"}' 127.0.0.1:50051 example.v1.Echo/Watch
 | API | Поведение |
 | --- | --- |
 | `name()` | Возвращает `"grpc"`. |
-| `getInfo(): GrpcDispatcherInfo` | Возвращает `pendingCount()` (ожидающие вызовы) и `activeCount()` (`0` до `128` незавершённых вызовов). |
-| `receive(int $timeout = -1)` | Возвращает следующий `UnaryCall` или `ServerStreamingCall`. Таймаут задаётся в микросекундах (`-1` ждёт бесконечно); по лимиту выбрасывает `Rapira\Exception\TimeoutException`. |
+| `getInfo(): GrpcDispatcherInfo` | Возвращает `pendingCount()` (ожидающие вызовы) и `activeCount()` (от `0` до `128` нефинализированных вызовов). |
+| `receive(int $timeout = -1)` | Возвращает следующий `UnaryCall` или `ServerStreamingCall`. Таймаут задаётся в микросекундах (`-1` ждёт бесконечно, `0` возвращается немедленно). Выбрасывает `Rapira\Exception\TimeoutException` по таймауту или для `receive(0)` при лимите `128`, а для ненулевого таймаута при лимите `128` выбрасывает `\Error`. |
 | `tryReceive()` | Возвращает `UnaryCall`, `ServerStreamingCall` или `null` без ожидания (в том числе при лимите в `128` вызовов). |
 | `getServices()` | Перечисляет обслуживаемые объекты `ServiceInfo` с записями `MethodInfo` (`inputType`, `outputType` и `MethodKind`: `Unary`, `ServerStreaming`, `ClientStreaming`, `BidiStreaming`). Доступно до первого вызова. |
 | `$call->getContext()` | Возвращает `Rapira\Grpc\Call\Context` (`method`, `metadata`, `remote`, `protocol`, `receivedAt`, `deadline`, `tls`). |
@@ -312,7 +312,7 @@ grpcurl -plaintext -d '{"text":"hello"}' 127.0.0.1:50051 example.v1.Echo/Watch
 
 ## Параллельные вызовы {#concurrent-calls}
 
-Каждый поток воркера может удерживать до `128` незавершённых вызовов одновременно для обработчиков на Fibers. При лимите `128` метод `tryReceive()` возвращает `null`, `receive(0)` выбрасывает `Rapira\Exception\TimeoutException`, а блокирующий `receive()` выбрасывает `\Error`.
+Каждый поток воркера может удерживать до `128` незавершённых вызовов одновременно для обработчиков на Fibers. При лимите `128` метод `tryReceive()` возвращает `null`, `receive(0)` выбрасывает `Rapira\Exception\TimeoutException`, а блокирующий `receive()` выбрасывает `\Error`. Отменённый вызов сразу выбывает из `activeCount()`. Он сохраняет свой слот в лимите на `128` вызовов, пока PHP не ответит, не завершит вызов с ошибкой или не освободит объект.
 
 Этот пример запускает обработчики `UnaryCall` и `ServerStreamingCall` параллельно в PHP Fibers с помощью `receive()` и `tryReceive()`:
 

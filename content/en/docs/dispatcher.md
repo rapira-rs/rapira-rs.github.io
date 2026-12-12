@@ -65,9 +65,9 @@ See [Configuration](/docs/configuration#http-pool) for all pool keys.
 
 | Method | Behavior |
 | --- | --- |
-| `receive(int $timeout = -1): Exchange` | Waits for the next request. Timeout is in microseconds (`-1` waits indefinitely, `0` returns immediately). Throws `Rapira\Exception\TimeoutException` on timeout. |
+| `receive(int $timeout = -1): Exchange` | Waits for the next request. Timeout is in microseconds (`-1` waits indefinitely, `0` returns immediately). Throws `Rapira\Exception\TimeoutException` on timeout or `receive(0)` at `128`, and `\Error` for a nonzero timeout at `128`. |
 | `tryReceive(): ?Exchange` | Returns the next request or `null` without waiting (including when this worker already holds `128` unsettled exchanges). |
-| `getInfo(): HttpDispatcherInfo` | Returns `pendingCount()` (queued requests for this worker) and `activeCount()` (`0` to `128` unsettled exchanges). |
+| `getInfo(): HttpDispatcherInfo` | Returns `pendingCount()` (queued requests for this worker) and `activeCount()` (`0` to `128` unfinalized exchanges). |
 | `name(): string` | Returns `"http"`. |
 
 `receive()` blocks the PHP worker thread with zero CPU while waiting and skips queued requests whose clients already disconnected. PHP `max_execution_time` pauses while waiting idle in `receive()` or waiting for response stream space, and resets when an idle worker accepts a request. When multiple exchanges run concurrently and one exchange settles while others remain open, Rapira extends `max_execution_time` from the live PHP limit without overwriting `set_time_limit()`. See [Pool management](/docs/process-model#pool-management) for `execution_clock` and multi-worker timer behavior.
@@ -87,7 +87,7 @@ These calls finalize an exchange:
 
 Dropping the last reference to an open exchange (for example with `unset($exchange)`) ends the response. If PHP has not sent the head, Rapira sends `500` with an empty body. If PHP already sent the head, Rapira cuts the response. If an error or fatal exit leaves suspended Fibers behind, Rapira reclaims leaked Fiber C stacks during unclean request shutdown.
 
-Sending all declared `Content-Length` bytes with `$eos = false` does not finalize the exchange; finalize it so the slot and budget lease release. A connection close after complete response delivery does not cancel the exchange, while an early disconnect can cancel it.
+Sending all declared `Content-Length` bytes with `$eos = false` does not finalize the exchange; finalize it so the slot and budget lease release. A connection close after complete response delivery does not cancel the exchange, while an early disconnect can cancel it. A cancelled exchange drops from `activeCount()` immediately. It keeps its slot in the `128`-exchange limit until PHP calls a write method or drops the object.
 
 `http.pool.request_terminate_timeout_secs` starts counting when `receive()` or `tryReceive()` returns. The watchdog refreshes activity when concurrent units settle and wakes blocked response writes at the limit. See [Pool management](/docs/process-model#pool-management).
 
@@ -289,7 +289,7 @@ All `Rapira\*` exception classes implement `Rapira\Exception\RapiraThrowable`; p
 | `Rapira\Http\Exception\HeadNotWrittenError` | `writeTrailers()` | Neither head nor body has been written yet. |
 | `Rapira\Http\Exception\ContentLengthExceededError` | `writeBody()`, `sendFile()` | The write exceeds the declared `content-length`. |
 | `Rapira\Http\Exception\FileNotSendableException` | `sendFile()` | The file is missing, outside the root, not a regular file, or shorter than requested. |
-| `\Error` | `receive()` | The worker already holds `128` unsettled exchanges. |
+| `\Error` | `receive()` | The worker already holds `128` unsettled exchanges and `$timeout` is nonzero. |
 | `\Error` | `rapira_finish_request()` | Unavailable in Dispatcher mode; finalize the exchange instead. |
 | `\ValueError` | Several methods | Invalid argument: status outside `100..599`, duplicate or invalid `content-length`, invalid header or trailer field (such as `content-type` in trailers), or invalid `sendFile()` `$offset`/`$length`/`$path`. |
 

@@ -78,7 +78,7 @@ Change `http.pool.mode` without editing `worker.php`:
 - **Worker mode** keeps one app instance per worker thread, captures superglobals with `Request::capture()`, and writes responses through `header()` and output buffers. See [Worker mode](/docs/worker).
 - **Dispatcher mode** (default) receives `Rapira\Http\Exchange` objects from the HTTP [dispatcher](/docs/dispatcher), builds an `Illuminate\Http\Request`, and writes directly to the exchange.
 
-Each worker thread handles one request at a time, and Octane resets application state after each request.
+The Laravel bridge handles one request at a time on each worker thread, and Octane resets application state after each request.
 
 ### Superglobals in Dispatcher mode
 

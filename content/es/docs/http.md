@@ -105,7 +105,7 @@ Cuando Rapira rechaza una petición antes de que PHP envíe una cabecera de resp
 | `431` | La cabecera de la petición supera los 64 KiB. |
 | `500` | Fallo de almacenamiento temporal de subidas en Dispatcher, fallo de compresión, exchange de Dispatcher liberado antes de la cabecera o fallo de PHP antes de la cabecera. |
 | `502` | Pool de workers detenido o worker PHP terminado antes de enviar la cabecera de respuesta, o PHP envió un estado final inferior a `200` (como `101`). |
-| `503` | La cola del pool permaneció llena 30 segundos, se llenó el presupuesto de 64 MiB para cuerpos pendientes o no hay ningún worker listo durante la espera ante fallos de arranque. |
+| `503` | La cola del pool permaneció llena 30 segundos, se llenó el presupuesto de 64 MiB para cuerpos de petición o no hay ningún worker listo durante la espera ante fallos de arranque. En modo Dispatcher, el presupuesto también cubre los exchanges sin leer hasta que se ejecuta `$exchange->getRequest()`. |
 
 Las respuestas `503` en Classic/Worker durante la espera ante fallos de arranque omiten `cache-control: private, no-store` y mantienen la conexión abierta salvo durante el drenaje. Las respuestas `502` para un estado PHP inferior a `200` se comportan igual.
 

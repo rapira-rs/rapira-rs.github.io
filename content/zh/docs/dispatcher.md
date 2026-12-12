@@ -65,8 +65,8 @@ rapira serve rapira.toml
 
 | 方法 | 行为 |
 | --- | --- |
-| `receive(int $timeout = -1): Exchange` | 等待下一个请求。超时单位为微秒（`-1` 无限等待，`0` 立即返回）。超时抛出 `Rapira\Exception\TimeoutException`。 |
-| `tryReceive(): ?Exchange` | 不等待直接返回下一个请求或 `null`（包括此 worker 已持有 `128` 个未终结 exchange 时的情况）。 |
+| `receive(int $timeout = -1): Exchange` | 等待下一个请求。超时单位为微秒（`-1` 无限等待，`0` 立即返回）。超时或在达到 `128` 上限时调用 `receive(0)` 会抛出 `Rapira\Exception\TimeoutException`，在达到 `128` 上限时传入非零超时会抛出 `\Error`。 |
+| `tryReceive(): ?Exchange` | 不等待直接返回下一个请求或 `null`（包括此 worker 已持有 `128` 个未了结 exchange 时的情况）。 |
 | `getInfo(): HttpDispatcherInfo` | 返回 `pendingCount()`（此 worker 的排队请求数）和 `activeCount()`（`0` 到 `128` 个未终结 exchange）。 |
 | `name(): string` | 返回 `"http"`。 |
 
@@ -74,7 +74,7 @@ rapira serve rapira.toml
 
 ## 并发 exchange {#concurrent-exchanges}
 
-每个 worker 线程最多可同时持有 `128` 个未终结的 exchange，以便基于 PHP Fiber 的事件循环能够多路复用 I/O 密集型请求。请在 Fiber 循环内使用 `tryReceive()` 拉取更多请求，而不会阻塞 worker 线程。
+每个 worker 线程最多可同时持有 `128` 个未了结的 exchange，以便基于 PHP Fiber 的事件循环能够多路复用 I/O 密集型请求。请在 Fiber 循环内使用 `tryReceive()` 拉取更多请求，而不会阻塞 worker 线程。
 
 达到 `128` 个 exchange 上限时，`tryReceive()` 返回 `null`，`receive(0)` 抛出 `Rapira\Exception\TimeoutException`，而带有其他超时的 `receive()` 会抛出 `\Error`。控制事件（重载、关闭以及 OPcache 定时重启）优先于容量检查，仍会立即送达。
 
@@ -87,7 +87,7 @@ Rapira 会保留每个单元的请求体预算租约，直到 `$exchange->getReq
 
 释放打开的 exchange 的最后一个引用（例如使用 `unset($exchange)`）会结束响应；若 PHP 尚未发送响应头，Rapira 发送空响应体 `500`；若已发送响应头，Rapira 截断响应。如果发生错误或致命退出导致仍有已挂起的 Fiber，Rapira 会在非正常请求关闭期间回收泄漏的 Fiber C 栈。
 
-即使使用 `$eos = false` 写完了声明的 `Content-Length` 全部字节，也不会终结 exchange；请显式终结以释放槽位和预算租约。完整响应送达后关闭连接不会取消 exchange，而提前断开连接可能会取消它。
+即使使用 `$eos = false` 写完了声明的 `Content-Length` 全部字节，也不会终结 exchange；请显式终结以释放槽位和预算租约。完整响应送达后关闭连接不会取消 exchange，而提前断开连接可能会取消它。已取消的 exchange 会立即不再计入 `activeCount()`。它会保留 `128` 个 exchange 上限中的槽位，直到 PHP 调用写入方法或丢弃该对象为止。
 
 `http.pool.request_terminate_timeout_secs` 从 `receive()` 或 `tryReceive()` 返回时开始计时。当并发单元终结时，看门狗会刷新活动时间戳，并在达到上限时唤醒阻塞的响应写入。请参阅[线程池管理](/zh/docs/process-model#pool-management)。
 
@@ -289,7 +289,7 @@ $exchange->sendFile(__DIR__ . '/files/report.pdf');
 | `Rapira\Http\Exception\HeadNotWrittenError` | `writeTrailers()` | 尚未写入响应头或响应体。 |
 | `Rapira\Http\Exception\ContentLengthExceededError` | `writeBody()`、`sendFile()` | 写入超过了声明的 `content-length`。 |
 | `Rapira\Http\Exception\FileNotSendableException` | `sendFile()` | 文件缺失、在根目录之外、不是普通文件或长度不足请求范围。 |
-| `\Error` | `receive()` | worker 已持有 `128` 个未终结的 exchange。 |
+| `\Error` | `receive()` | worker 已持有 `128` 个未了结的 exchange，且 `$timeout` 非零。 |
 | `\Error` | `rapira_finish_request()` | Dispatcher 模式下不可用；请直接终结 exchange。 |
 | `\ValueError` | 多个方法 | 参数无效：状态码不在 `100..599` 范围内、重复或无效的 `content-length`、无效的头或 trailer 字段（例如 trailer 中的 `content-type`），或无效的 `sendFile()` `$offset`/`$length`/`$path`。 |
 

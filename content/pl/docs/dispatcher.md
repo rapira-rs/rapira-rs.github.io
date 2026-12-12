@@ -65,9 +65,9 @@ Wszystkie klucze puli opisuje [Konfiguracja](/pl/docs/configuration#http-pool).
 
 | Metoda | Zachowanie |
 | --- | --- |
-| `receive(int $timeout = -1): Exchange` | Czeka na następne żądanie. Limit czasu jest w mikrosekundach (`-1` czeka bez końca, `0` zwraca natychmiast). Rzuca `Rapira\Exception\TimeoutException` po przekroczeniu limitu czasu. |
+| `receive(int $timeout = -1): Exchange` | Czeka na następne żądanie. Limit czasu jest w mikrosekundach (`-1` czeka bez końca, `0` zwraca natychmiast). Rzuca `Rapira\Exception\TimeoutException` po przekroczeniu limitu czasu lub dla `receive(0)` przy `128` wymianach, a `\Error` dla niezerowego limitu czasu przy `128` wymianach. |
 | `tryReceive(): ?Exchange` | Zwraca następne żądanie albo `null` bez czekania (w tym gdy ten worker utrzymuje już `128` niezakończonych wymian). |
-| `getInfo(): HttpDispatcherInfo` | Zwraca `pendingCount()` (zakolejkowane żądania dla tego workera) oraz `activeCount()` (`0` do `128` niezakończonych wymian). |
+| `getInfo(): HttpDispatcherInfo` | Zwraca `pendingCount()` (zakolejkowane żądania dla tego workera) oraz `activeCount()` (`0` do `128` niesfinalizowanych wymian). |
 | `name(): string` | Zwraca `"http"`. |
 
 `receive()` blokuje wątek workera PHP bez zużycia CPU podczas oczekiwania i pomija zakolejkowane żądania, których klienci już się rozłączyli. `max_execution_time` w PHP zatrzymuje się podczas bezczynnego oczekiwania w `receive()` lub oczekiwania na miejsce w strumieniu odpowiedzi i resetuje się, gdy bezczynny worker przyjmie żądanie. Gdy kilka wymian działa współbieżnie i jedna z nich się zakończy przy innych wciąż otwartych, Rapira wydłuża `max_execution_time` na podstawie bieżącego limitu PHP bez nadpisywania `set_time_limit()`. Zobacz [Zarządzanie pulą](/pl/docs/process-model#pool-management), aby poznać `execution_clock` oraz działanie timera przy wielu workerach.
@@ -87,7 +87,7 @@ Te wywołania finalizują wymianę:
 
 Usunięcie ostatniej referencji do otwartej wymiany (na przykład przez `unset($exchange)`) kończy odpowiedź. Jeśli PHP nie wysłał nagłówka, Rapira wysyła `500` z pustą treścią. Jeśli PHP już wysłał nagłówek, Rapira ucina odpowiedź. Jeśli błąd lub zamknięcie awaryjne pozostawi zawieszone Fibery, Rapira odzyskuje ich wyciekłe stosy C podczas nieczystego zamykania żądania.
 
-Wysłanie wszystkich zadeklarowanych bajtów `Content-Length` z `$eos = false` nie finalizuje wymiany; sfinalizuj ją, aby zwolnić miejsce i rezerwację budżetu. Zamknięcie połączenia po całkowitym dostarczeniu odpowiedzi nie anuluje wymiany, podczas gdy wcześniejsze rozłączenie może ją anulować.
+Wysłanie wszystkich zadeklarowanych bajtów `Content-Length` z `$eos = false` nie finalizuje wymiany; sfinalizuj ją, aby zwolnić miejsce i rezerwację budżetu. Zamknięcie połączenia po całkowitym dostarczeniu odpowiedzi nie anuluje wymiany, podczas gdy wcześniejsze rozłączenie może ją anulować. Anulowana wymiana natychmiast znika z `activeCount()`. Zachowuje jednak swoje miejsce w limicie `128` wymian, dopóki PHP nie wywoła metody zapisu lub nie zwolni obiektu.
 
 `http.pool.request_terminate_timeout_secs` zaczyna odliczanie po powrocie z `receive()` lub `tryReceive()`. Watchdog odświeża aktywność, gdy współbieżne jednostki się kończą, i wybudza zablokowane zapisy odpowiedzi po osiągnięciu limitu. Zobacz [Zarządzanie pulą](/pl/docs/process-model#pool-management).
 
@@ -289,7 +289,7 @@ Wszystkie klasy wyjątków `Rapira\*` implementują `Rapira\Exception\RapiraThro
 | `Rapira\Http\Exception\HeadNotWrittenError` | `writeTrailers()` | Nie zapisano jeszcze ani nagłówka, ani treści. |
 | `Rapira\Http\Exception\ContentLengthExceededError` | `writeBody()`, `sendFile()` | Zapis przekracza zadeklarowaną wartość `content-length`. |
 | `Rapira\Http\Exception\FileNotSendableException` | `sendFile()` | Pliku brakuje, leży poza katalogiem głównym, nie jest zwykłym plikiem albo jest krótszy niż żądano. |
-| `\Error` | `receive()` | Worker utrzymuje już `128` niezakończonych wymian. |
+| `\Error` | `receive()` | Worker utrzymuje już `128` niezakończonych wymian, a `$timeout` jest niezerowy. |
 | `\Error` | `rapira_finish_request()` | Niedostępne w trybie Dispatcher; zamiast tego sfinalizuj wymianę. |
 | `\ValueError` | Różne metody | Nieprawidłowy argument: status spoza `100..599`, powtórzony lub nieprawidłowy `content-length`, nieprawidłowe pole nagłówka lub trailera (np. `content-type` w trailerach) albo nieprawidłowe `$offset`/`$length`/`$path` w `sendFile()`. |
 

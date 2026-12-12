@@ -5,7 +5,7 @@ description: Rapira 的单进程架构、ZTS PHP worker 线程、线程池大小
 
 Rapira 为所有启用的协议运行单个服务器进程。该进程持有监听器、已初始化的 PHP 引擎、pidfile，以及每个启用协议对应的一个线程安全（ZTS）PHP worker 线程池。每个线程池都有一个有界队列和固定数量的 worker 线程。
 
-HTTP 和 [gRPC](/zh/docs/grpc) 各自运行独立的监听器、入口脚本、队列和线程池（`[http.pool]` 和 `[grpc.pool]`）。gRPC 线程池使用 Dispatcher 模式，每个 worker 线程最多同时处理 128 个并发调用。
+HTTP 和 [gRPC](/zh/docs/grpc) 各自运行独立的监听器、入口脚本、队列和线程池（`[http.pool]` 和 `[grpc.pool]`）。在 Dispatcher 模式下，每个 worker 线程可持有最多 128 个并发工作单元。gRPC 线程池始终使用 Dispatcher 模式。
 
 当配置了 `[observability]` 时，Rapira 会在同一进程内启动一个专用的非 PHP 线程（`rapira-obs`）。重载不会影响该线程。请参阅[指标和健康检查](/zh/docs/observability)。
 

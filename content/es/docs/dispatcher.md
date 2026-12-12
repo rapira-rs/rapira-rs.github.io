@@ -65,16 +65,16 @@ Consulta [Configuración](/es/docs/configuration#http-pool) para ver todas las c
 
 | Método | Comportamiento |
 | --- | --- |
-| `receive(int $timeout = -1): Exchange` | Espera la siguiente petición. El timeout está en microsegundos (`-1` espera indefinidamente, `0` retorna al instante). Lanza `Rapira\Exception\TimeoutException` al expirar el timeout. |
+| `receive(int $timeout = -1): Exchange` | Espera la siguiente petición. El timeout está en microsegundos (`-1` espera indefinidamente, `0` retorna al instante). Lanza `Rapira\Exception\TimeoutException` al expirar el timeout o con `receive(0)` al límite de `128`, y `\Error` para un timeout distinto de cero al límite de `128`. |
 | `tryReceive(): ?Exchange` | Devuelve la siguiente petición o `null` sin esperar (incluido cuando este worker ya mantiene `128` exchanges abiertos). |
-| `getInfo(): HttpDispatcherInfo` | Devuelve `pendingCount()` (peticiones en cola para este worker) y `activeCount()` (`0` a `128` exchanges abiertos). |
+| `getInfo(): HttpDispatcherInfo` | Devuelve `pendingCount()` (peticiones en cola para este worker) y `activeCount()` (`0` a `128` exchanges sin finalizar). |
 | `name(): string` | Devuelve `"http"`. |
 
 `receive()` bloquea el hilo worker PHP sin usar CPU mientras espera y omite las peticiones en cola cuyos clientes ya se desconectaron. `max_execution_time` de PHP se pausa mientras espera inactivo en `receive()` o espera espacio en el stream de respuesta, y se reinicia cuando un worker inactivo acepta una petición. Cuando varios exchanges se ejecutan de forma concurrente y uno finaliza mientras otros siguen abiertos, Rapira extiende `max_execution_time` a partir del límite PHP activo sin sobrescribir `set_time_limit()`. Consulta [Gestión del pool](/es/docs/process-model#pool-management) para ver `execution_clock` y el comportamiento de los temporizadores con múltiples workers.
 
 ## Exchanges concurrentes {#concurrent-exchanges}
 
-Cada hilo worker puede mantener hasta `128` exchanges sin finalizar de forma concurrente para que un bucle de eventos con PHP Fibers multiplexe peticiones limitadas por E/S. Usa `tryReceive()` dentro del bucle de Fibers para extraer más peticiones sin bloquear el hilo worker.
+Cada hilo worker puede mantener hasta `128` exchanges abiertos de forma concurrente para que un bucle de eventos con PHP Fibers multiplexe peticiones limitadas por E/S. Usa `tryReceive()` dentro del bucle de Fibers para extraer más peticiones sin bloquear el hilo worker.
 
 Al límite de `128` exchanges, `tryReceive()` devuelve `null`, `receive(0)` lanza `Rapira\Exception\TimeoutException` y `receive()` con cualquier otro timeout lanza `\Error`. Los eventos de control (recarga, cierre y reinicios programados de OPcache) tienen prioridad sobre la comprobación de capacidad y se entregan de inmediato.
 
@@ -87,7 +87,7 @@ Estas llamadas finalizan un exchange:
 
 Soltar la última referencia a un exchange abierto (por ejemplo con `unset($exchange)`) finaliza la respuesta. Si PHP no ha enviado la cabecera, Rapira envía `500` con cuerpo vacío. Si PHP ya envió la cabecera, Rapira corta la respuesta. Si un error o salida fatal deja Fibers suspendidos, Rapira recupera sus pilas C filtradas durante el cierre anómalo de la petición.
 
-Enviar todos los bytes declarados en `Content-Length` con `$eos = false` no finaliza el exchange; finalízalo para liberar el espacio y el presupuesto. El cierre de conexión tras la entrega completa de la respuesta no cancela el exchange, mientras que una desconexión temprana puede cancelarlo.
+Enviar todos los bytes declarados en `Content-Length` con `$eos = false` no finaliza el exchange; finalízalo para liberar el espacio y el presupuesto. El cierre de conexión tras la entrega completa de la respuesta no cancela el exchange, mientras que una desconexión temprana puede cancelarlo. Un exchange cancelado sale de `activeCount()` de inmediato. Conserva su espacio en el límite de `128` exchanges hasta que PHP llama a un método de escritura o suelta el objeto.
 
 `http.pool.request_terminate_timeout_secs` empieza a contar cuando retorna `receive()` o `tryReceive()`. El watchdog actualiza la actividad cuando finalizan unidades concurrentes y despierta las escrituras de respuesta bloqueadas al llegar al límite. Consulta [Gestión del pool](/es/docs/process-model#pool-management).
 
@@ -289,7 +289,7 @@ Todas las clases de excepción `Rapira\*` implementan `Rapira\Exception\RapiraTh
 | `Rapira\Http\Exception\HeadNotWrittenError` | `writeTrailers()` | Todavía no se ha escrito ni cabecera ni cuerpo. |
 | `Rapira\Http\Exception\ContentLengthExceededError` | `writeBody()`, `sendFile()` | La escritura supera el `content-length` declarado. |
 | `Rapira\Http\Exception\FileNotSendableException` | `sendFile()` | Falta el archivo, está fuera de la raíz, no es un archivo regular o es más corto de lo solicitado. |
-| `\Error` | `receive()` | El worker ya mantiene `128` exchanges sin finalizar. |
+| `\Error` | `receive()` | El worker ya mantiene `128` exchanges abiertos y `$timeout` es distinto de cero. |
 | `\Error` | `rapira_finish_request()` | No disponible en modo Dispatcher; finaliza el exchange en su lugar. |
 | `\ValueError` | Varios métodos | Argumento no válido: estado fuera de `100..599`, `content-length` duplicado o no válido, campo de cabecera o trailer no válido (como `content-type` en trailers), o `$offset`/`$length`/`$path` no válidos en `sendFile()`. |
 

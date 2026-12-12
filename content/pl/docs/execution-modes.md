@@ -29,7 +29,7 @@ W trybie Dispatcher skrypt wejściowy pobiera każdą jednostkę pracy przez `\R
 
 Rapira nie wypełnia zmiennych superglobalnych w tym trybie. Kod odczytujący zmienne superglobalne wymaga trybu Worker lub adaptera. Wyjście PHP z `echo` trafia do celu logowania `php` na poziomie `info` zamiast do klienta.
 
-Wątek workera w trybie Dispatcher może utrzymywać do 128 współbieżnych jednostek pracy z PHP Fibers przy pobieraniu zadań przez `tryReceive()`. Wywołanie `receive()` blokuje wątek workera podczas oczekiwania i rzuca `\Error`, gdy otwartych jest już 128 jednostek. Zwiększ `http.pool.workers` lub `grpc.pool.workers`, aby dodać równoległe wątki workerów. Zobacz [Tryb Dispatcher](/pl/docs/dispatcher) i [gRPC](/pl/docs/grpc).
+Wątek workera w trybie Dispatcher może utrzymywać do 128 współbieżnych jednostek pracy z PHP Fibers przy pobieraniu zadań przez `tryReceive()`. Wywołanie `receive()` blokuje wątek workera podczas oczekiwania. Przy 128 otwartych jednostkach `tryReceive()` zwraca `null`, `receive(0)` rzuca `Rapira\Exception\TimeoutException`, a `receive()` z niezerowym limitem czasu rzuca `\Error`. Zwiększ `http.pool.workers` lub `grpc.pool.workers`, aby dodać równoległe wątki workerów. Zobacz [Tryb Dispatcher](/pl/docs/dispatcher) i [gRPC](/pl/docs/grpc).
 
 ## `$_SERVER` przed pierwszym żądaniem {#server-before-the-first-request}
 

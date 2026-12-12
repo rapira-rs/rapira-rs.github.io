@@ -105,7 +105,7 @@ When Rapira rejects a request before PHP sends a response head, it sends an empt
 | `431` | Request head exceeds 64 KiB. |
 | `500` | Dispatcher upload spool failure, compression failure, dropped Dispatcher exchange before head, or PHP failure before head. |
 | `502` | Worker pool stopped or PHP worker exited before sending the response head, or PHP sent a final status below `200` (such as `101`). |
-| `503` | Pool queue stayed full for 30 seconds, the 64 MiB pending body budget is full, or no worker is ready during boot-failure backoff. |
+| `503` | Pool queue stayed full for 30 seconds, the 64 MiB request body budget is full, or no worker is ready during boot-failure backoff. In Dispatcher mode, the budget also covers unread exchanges until `$exchange->getRequest()` runs. |
 
 Classic/Worker `503` responses during boot-failure backoff omit `cache-control: private, no-store` and keep the connection open unless draining. `502` responses for a PHP status below `200` behave the same way.
 

@@ -105,7 +105,7 @@ Gdy Rapira odrzuci żądanie przed wysłaniem nagłówka odpowiedzi przez PHP, w
 | `431` | Nagłówek żądania przekracza 64 KiB. |
 | `500` | Błąd buforowania uploadu w trybie Dispatcher, błąd kompresji, zwolniona wymiana Dispatcher przed nagłówkiem lub błąd PHP przed nagłówkiem. |
 | `502` | Pula workerów została zatrzymana, worker PHP zakończył pracę przed wysłaniem nagłówka odpowiedzi albo PHP wysłał końcowy status poniżej `200` (taki jak `101`). |
-| `503` | Kolejka puli pozostała pełna przez 30 sekund, budżet 64 MiB oczekujących treści jest pełny albo żaden worker nie jest gotowy w trakcie opóźnienia po nieudanym rozruchu. |
+| `503` | Kolejka puli pozostała pełna przez 30 sekund, budżet 64 MiB treści żądań jest pełny albo żaden worker nie jest gotowy w trakcie opóźnienia po nieudanym rozruchu. W trybie Dispatcher budżet obejmuje również nieodczytane wymiany do czasu wywołania `$exchange->getRequest()`. |
 
 Odpowiedzi `503` dla trybów Classic i Worker podczas opóźnienia po nieudanym rozruchu pomijają `cache-control: private, no-store` i utrzymują otwarte połączenie, chyba że trwa wygaszanie. Odpowiedzi `502` dla statusu PHP poniżej `200` zachowują się tak samo.
 

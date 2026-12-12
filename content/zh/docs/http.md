@@ -105,7 +105,7 @@ Rapira 原样转发其他 PHP 响应头，包括重复的 `Set-Cookie`、`Vary` 
 | `431` | 请求头超过 64 KiB。 |
 | `500` | Dispatcher 上传暂存失败、压缩失败、在响应头前释放 Dispatcher exchange，或在响应头前 PHP 发生故障。 |
 | `502` | worker 线程池已停止、PHP worker 在发送响应头前退出，或 PHP 发送了低于 `200` 的最终状态码（例如 `101`）。 |
-| `503` | 线程池队列满载持续 30 秒、64 MiB 待处理请求体预算已满，或在启动失败退避期间没有就绪的 worker。 |
+| `503` | 线程池队列满载持续 30 秒、64 MiB 请求体预算已满，或在启动失败退避期间没有就绪的 worker。在 Dispatcher 模式下，该预算还涵盖未读取的 exchange，直到 `$exchange->getRequest()` 运行为止。 |
 
 Classic/Worker 在启动失败退避期间返回的 `503` 响应会省略 `cache-control: private, no-store`，且除非正在排空，否则保持连接打开。针对低于 `200` 的 PHP 状态码返回的 `502` 响应也是如此。
 

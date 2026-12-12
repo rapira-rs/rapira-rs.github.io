@@ -294,7 +294,7 @@ Reglas de server-streaming:
 | --- | --- |
 | `name()` | Devuelve `"grpc"`. |
 | `getInfo(): GrpcDispatcherInfo` | Devuelve `pendingCount()` (llamadas en espera) y `activeCount()` (`0` a `128` llamadas sin finalizar). |
-| `receive(int $timeout = -1)` | Devuelve el siguiente `UnaryCall` o `ServerStreamingCall`. El timeout está en microsegundos (`-1` espera indefinidamente); lanza `Rapira\Exception\TimeoutException` al límite. |
+| `receive(int $timeout = -1)` | Devuelve el siguiente `UnaryCall` o `ServerStreamingCall`. El timeout está en microsegundos (`-1` espera indefinidamente, `0` retorna al instante). Lanza `Rapira\Exception\TimeoutException` al expirar el timeout o con `receive(0)` al límite de `128`, y `\Error` para un timeout distinto de cero al límite de `128`. |
 | `tryReceive()` | Devuelve un `UnaryCall`, `ServerStreamingCall` o `null` sin esperar (incluido al límite de `128` llamadas). |
 | `getServices()` | Lista los objetos `ServiceInfo` atendidos con entradas `MethodInfo` (`inputType`, `outputType` y `MethodKind`: `Unary`, `ServerStreaming`, `ClientStreaming`, `BidiStreaming`). Disponible antes de la primera llamada. |
 | `$call->getContext()` | Devuelve `Rapira\Grpc\Call\Context` (`method`, `metadata`, `remote`, `protocol`, `receivedAt`, `deadline`, `tls`). |
@@ -312,7 +312,7 @@ Enruta servicios con múltiples métodos mediante `$call->getContext()->method`.
 
 ## Llamadas concurrentes {#concurrent-calls}
 
-Cada hilo worker puede mantener hasta `128` llamadas sin finalizar de forma concurrente para manejadores con Fibers. A capacidad `128`, `tryReceive()` devuelve `null`, `receive(0)` lanza `Rapira\Exception\TimeoutException` y `receive()` bloqueante lanza `\Error`.
+Cada hilo worker puede mantener hasta `128` llamadas abiertas de forma concurrente para manejadores con Fibers. A capacidad `128`, `tryReceive()` devuelve `null`, `receive(0)` lanza `Rapira\Exception\TimeoutException` y `receive()` bloqueante lanza `\Error`. Una llamada cancelada sale de `activeCount()` de inmediato. Conserva su espacio en el límite de `128` llamadas hasta que PHP responde, falla la llamada o suelta el objeto.
 
 Este ejemplo ejecuta manejadores `UnaryCall` y `ServerStreamingCall` de forma concurrente en PHP Fibers usando `receive()` y `tryReceive()`:
 

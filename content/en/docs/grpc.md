@@ -293,8 +293,8 @@ Server-streaming rules:
 | API | Behavior |
 | --- | --- |
 | `name()` | Returns `"grpc"`. |
-| `getInfo(): GrpcDispatcherInfo` | Returns `pendingCount()` (waiting calls) and `activeCount()` (`0` to `128` unsettled calls). |
-| `receive(int $timeout = -1)` | Returns the next `UnaryCall` or `ServerStreamingCall`. Timeout is in microseconds (`-1` waits indefinitely); throws `Rapira\Exception\TimeoutException` at the limit. |
+| `getInfo(): GrpcDispatcherInfo` | Returns `pendingCount()` (waiting calls) and `activeCount()` (`0` to `128` unfinalized calls). |
+| `receive(int $timeout = -1)` | Returns the next `UnaryCall` or `ServerStreamingCall`. Timeout is in microseconds (`-1` waits indefinitely, `0` returns immediately). Throws `Rapira\Exception\TimeoutException` on timeout or `receive(0)` at `128`, and `\Error` for a nonzero timeout at `128`. |
 | `tryReceive()` | Returns a `UnaryCall`, `ServerStreamingCall`, or `null` without waiting (including at the `128`-call limit). |
 | `getServices()` | Lists served `ServiceInfo` objects with `MethodInfo` entries (`inputType`, `outputType`, and `MethodKind`: `Unary`, `ServerStreaming`, `ClientStreaming`, `BidiStreaming`). Available before the first call. |
 | `$call->getContext()` | Returns `Rapira\Grpc\Call\Context` (`method`, `metadata`, `remote`, `protocol`, `receivedAt`, `deadline`, `tls`). |
@@ -312,7 +312,7 @@ Route multi-method services by `$call->getContext()->method`. `$call->getContext
 
 ## Concurrent calls {#concurrent-calls}
 
-Each worker thread can hold up to `128` unsettled calls concurrently for Fiber-based handlers. At capacity `128`, `tryReceive()` returns `null`, `receive(0)` throws `Rapira\Exception\TimeoutException`, and blocking `receive()` throws `\Error`.
+Each worker thread can hold up to `128` unsettled calls concurrently for Fiber-based handlers. At capacity `128`, `tryReceive()` returns `null`, `receive(0)` throws `Rapira\Exception\TimeoutException`, and blocking `receive()` throws `\Error`. A cancelled call drops from `activeCount()` immediately. It keeps its slot in the `128`-call limit until PHP responds, fails the call, or drops the object.
 
 This example runs `UnaryCall` and `ServerStreamingCall` handlers concurrently in PHP Fibers using `receive()` and `tryReceive()`:
 

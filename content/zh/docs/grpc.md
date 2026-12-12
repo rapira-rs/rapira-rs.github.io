@@ -294,7 +294,7 @@ grpcurl -plaintext -d '{"text":"hello"}' 127.0.0.1:50051 example.v1.Echo/Watch
 | --- | --- |
 | `name()` | 返回 `"grpc"`。 |
 | `getInfo(): GrpcDispatcherInfo` | 返回 `pendingCount()`（等待中的调用数）和 `activeCount()`（`0` 到 `128` 个未终结调用）。 |
-| `receive(int $timeout = -1)` | 返回下一个 `UnaryCall` 或 `ServerStreamingCall`。超时单位为微秒（`-1` 无限等待）；到达上限时抛出 `Rapira\Exception\TimeoutException`。 |
+| `receive(int $timeout = -1)` | 返回下一个 `UnaryCall` 或 `ServerStreamingCall`。超时单位为微秒（`-1` 无限等待，`0` 立即返回）。超时或在达到 `128` 上限时调用 `receive(0)` 会抛出 `Rapira\Exception\TimeoutException`，在达到 `128` 上限时传入非零超时会抛出 `\Error`。 |
 | `tryReceive()` | 不等待直接返回 `UnaryCall`、`ServerStreamingCall` 或 `null`（包括已达 `128` 个调用上限时）。 |
 | `getServices()` | 列出带 `MethodInfo` 项的 `ServiceInfo` 对象（`inputType`、`outputType` 及 `MethodKind`：`Unary`、`ServerStreaming`、`ClientStreaming`、`BidiStreaming`）。首次调用前即可使用。 |
 | `$call->getContext()` | 返回 `Rapira\Grpc\Call\Context`（`method`、`metadata`、`remote`、`protocol`、`receivedAt`、`deadline`、`tls`）。 |
@@ -312,7 +312,7 @@ grpcurl -plaintext -d '{"text":"hello"}' 127.0.0.1:50051 example.v1.Echo/Watch
 
 ## 并发调用 {#concurrent-calls}
 
-每个 worker 线程可同时为基于 Fiber 的处理程序持有最多 `128` 个未终结的调用。达到 `128` 容量上限时，`tryReceive()` 返回 `null`，`receive(0)` 抛出 `Rapira\Exception\TimeoutException`，阻塞式 `receive()` 抛出 `\Error`。
+每个 worker 线程可同时为基于 Fiber 的处理程序持有最多 `128` 个未了结的调用。达到 `128` 容量上限时，`tryReceive()` 返回 `null`，`receive(0)` 抛出 `Rapira\Exception\TimeoutException`，阻塞式 `receive()` 抛出 `\Error`。已取消的调用会立即不再计入 `activeCount()`。它会保留 `128` 个调用上限中的槽位，直到 PHP 响应、使调用失败或丢弃该对象为止。
 
 本示例使用 `receive()` 和 `tryReceive()` 在 PHP Fiber 中并发运行 `UnaryCall` 与 `ServerStreamingCall` 处理程序：
 

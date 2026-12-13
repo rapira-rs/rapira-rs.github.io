@@ -412,7 +412,7 @@ Add [`rapira_otel.stub.php`](https://github.com/rapira-rs/rapira/blob/main/crate
 
 - **Dropped span metric:** When both `[observability.metrics]` and OpenTelemetry are enabled, `/metrics` exposes the `rapira_otel_spans_dropped_total` counter (no labels). It counts PHP spans rejected for invalid IDs and sampled host or PHP spans dropped when the bounded `BatchSpanProcessor` queue is full. See [Metrics and health checks](/docs/observability/).
 - **Log target:** OpenTelemetry warnings (invalid PHP span IDs and shutdown flush timeouts) log under the `otel` target at `warn` level. See [Logging](/docs/logging/#per-target-overrides).
-- **Shutdown flush:** After listeners drain and PHP workers stop, Rapira flushes buffered spans within the remaining `[server].stop_timeout_secs` budget (default `30` seconds). If drain reaches `stop_timeout_secs` first, Rapira exits immediately without waiting for export flush.
+- **Shutdown flush:** After PHP workers stop, Rapira sends the queued spans, including the last partial batch. If the queue is full, only the shutdown thread waits for space. Rapira waits for all exports in progress until the server stop deadline. The time limit in `[server].stop_timeout_secs` (default `30` seconds) includes the time to drain connections. If the deadline expires during that drain, Rapira exits without waiting for exports.
 
 > [!TIP]
 > Set `OTEL_TRACES_SAMPLER=parentbased_traceidratio` and `OTEL_TRACES_SAMPLER_ARG=0.1` in high-throughput production services. Sampling reduces the risk of full-queue drops; monitor `rapira_otel_spans_dropped_total` on `/metrics`.

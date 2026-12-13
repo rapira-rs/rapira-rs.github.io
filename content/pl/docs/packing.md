@@ -83,9 +83,15 @@ Każdy worker startuje w katalogu VFS swojego skryptu wejściowego `/app`. `getc
 
 `open_basedir` w PHP stosuje się do otwierania plików VFS, `stat`, `copy()`, `linkinfo()`, odczytów katalogów, `glob()`, `glob://`, `GlobIterator`, `realpath()`, `readlink()`, `chdir()`, `SplFileInfo` i `SplFileObject`.
 
+Ustaw `$useIncludePath` na `true`, aby przeszukać `include_path` za pomocą `SplFileObject` lub `SplFileInfo::openFile()`. PHP pomija to wyszukiwanie dla ścieżek bezwzględnych i ścieżek zaczynających się od `./` lub `../`. `getPathname()` zachowuje podaną nazwę.
+
+Jeśli podana ścieżka wskazuje katalog, PHP zgłasza wyjątek `LogicException` przed wyszukiwaniem. Jeśli PHP znajduje katalog dopiero podczas przeszukiwania `include_path`, może go otworzyć w trybie odczytu. Wtedy `fread()` zwraca `false` i zgłasza błąd odczytu katalogu.
+
 ### Obsługiwane API PHP i procesy potomne
 
 Hooki VFS obejmują zwykłe strumienie plikowe (`fopen`, `file_get_contents`, `parse_ini_file`, `fseek`, `feof`, współdzielony `flock` z `LOCK_SH`/`LOCK_UN`), funkcje `stat`, `copy`, `linkinfo`, `realpath`, `readlink`, `SplFileInfo` i `SplFileObject`. Iteracja katalogów obejmuje `opendir`, `scandir`, `DirectoryIterator`, `FilesystemIterator` i `RecursiveDirectoryIterator`. Dopasowywanie wzorców obsługuje `glob()`, `glob://` i `GlobIterator` (`GLOB_MARK`, `GLOB_NOSORT`, `GLOB_NOCHECK`, `GLOB_NOESCAPE`, `GLOB_BRACE`, `GLOB_ONLYDIR`). Wyłączna blokada `flock(..., LOCK_EX)` kończy się błędem `EROFS`.
+
+Z flagą `GLOB_BRACE` funkcja `glob()` przetwarza warianty w podanej kolejności i zachowuje powtarzające się wyniki. Domyślnie sortuje wyniki każdego wariantu osobno. `GLOB_NOCHECK` zachowuje każdy wzorzec bez dopasowań na jego pierwotnej pozycji. Następnie PHP stosuje `open_basedir` i `GLOB_ONLYDIR` do wszystkich wyników, w tym do tych wzorców.
 
 VFS `/app` istnieje wyłącznie wewnątrz Rapiry i PHP. Procesy podrzędne uruchomione przez `proc_open()`, `exec()` lub rozszerzenia natywne widzą wyłącznie system plików hosta i dziedziczą katalog roboczy procesu hosta.
 

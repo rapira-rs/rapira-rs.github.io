@@ -5,6 +5,8 @@ description: "Rapira 如何将 HTTP 请求映射到 PHP 并返回响应，包括
 
 Rapira 的 HTTP 服务器在专用的单线程 I/O 分片（每个 CPU 一个，范围 `1` 到 `16`）上使用 [hyper](https://hyper.rs) 提供 HTTP/1.1 和 HTTP/1.0 服务。内置中间件（[静态文件](/zh/docs/static-files)和[压缩](/zh/docs/configuration#http-compress)）可以在 PHP 运行前应答或转换请求。
 
+在 Linux 和 macOS 上，即使没有客户端连接，Rapira 也会监控每个 HTTP I/O 线程。如果某个线程意外退出，Rapira 会记录其编号，并以[退出码 `1`](/zh/docs/cli/#exit-codes) 停止服务器。
+
 > [!NOTE]
 > HTTP 服务器仅接受明文 HTTP。请在[反向代理](/zh/docs/deployment)处终结 TLS。
 

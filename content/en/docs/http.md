@@ -5,6 +5,8 @@ description: "How Rapira maps HTTP requests to PHP and returns responses, includ
 
 Rapira's HTTP server uses [hyper](https://hyper.rs) on dedicated single-threaded I/O shards (one per CPU, `1` to `16`). It serves HTTP/1.1 and HTTP/1.0. Built-in middleware ([static files](/docs/static-files) and [compression](/docs/configuration#http-compress)) can answer or transform requests before PHP runs.
 
+On Linux and macOS, Rapira monitors each HTTP I/O thread, even when no clients connect. If a thread stops unexpectedly, Rapira logs its number and stops the server with [exit code `1`](/docs/cli/#exit-codes).
+
 > [!NOTE]
 > The HTTP server accepts plain HTTP only. Terminate TLS at a [reverse proxy](/docs/deployment).
 

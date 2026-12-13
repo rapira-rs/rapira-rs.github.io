@@ -5,6 +5,8 @@ description: "Jak Rapira odwzorowuje żądania HTTP na PHP i zwraca odpowiedzi, 
 
 Serwer HTTP Rapiry używa [hyper](https://hyper.rs) na dedykowanych jednowątkowych shardach I/O (po jednym na CPU, od `1` do `16`) i obsługuje HTTP/1.1 oraz HTTP/1.0. Wbudowane middleware ([pliki statyczne](/pl/docs/static-files) i [kompresja](/pl/docs/configuration#http-compress)) może odpowiedzieć na żądania lub je przekształcić przed uruchomieniem PHP.
 
+W systemach Linux i macOS Rapira monitoruje każdy wątek I/O serwera HTTP, nawet gdy żaden klient się nie łączy. Jeśli wątek nieoczekiwanie zakończy pracę, Rapira zapisuje jego numer w dzienniku i zatrzymuje serwer z [kodem wyjścia `1`](/pl/docs/cli/#exit-codes).
+
 > [!NOTE]
 > Serwer HTTP przyjmuje wyłącznie nieszyfrowany HTTP. Zakończ TLS na [reverse proxy](/pl/docs/deployment).
 

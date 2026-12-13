@@ -5,6 +5,8 @@ description: "Cómo asigna Rapira las peticiones HTTP a PHP y devuelve las respu
 
 El servidor HTTP de Rapira usa [hyper](https://hyper.rs) en shards de E/S dedicados de un solo hilo (uno por CPU, de `1` a `16`) y atiende HTTP/1.1 y HTTP/1.0. El middleware integrado ([archivos estáticos](/es/docs/static-files) y [compresión](/es/docs/configuration#http-compress)) puede responder o transformar peticiones antes de que PHP se ejecute.
 
+En Linux y macOS, Rapira supervisa cada hilo de E/S de HTTP, incluso cuando no se conecta ningún cliente. Si un hilo se detiene de forma inesperada, Rapira registra su número y detiene el servidor con el [código de salida `1`](/es/docs/cli/#exit-codes).
+
 > [!NOTE]
 > El servidor HTTP acepta únicamente HTTP sin cifrar. Termina TLS en un [proxy inverso](/es/docs/deployment).
 

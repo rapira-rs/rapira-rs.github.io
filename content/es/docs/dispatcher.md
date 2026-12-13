@@ -245,7 +245,7 @@ Rapira analiza cuerpos `multipart/form-data` antes de que PHP reciba la petició
 
 Dentro de un parámetro entre comillas `name` o `filename` de `content-disposition`, Rapira desescapa `\\` a `\` y `\"` a `"`. Esto coincide con PHP en los modos Classic y Worker y deja intactas otras barras invertidas. Una `\` final dentro de un valor entre comillas escapa la comilla de cierre, causando `400` o uniendo parámetros posteriores al valor.
 
-Rapira escribe cada archivo subido en un subdirectorio numerado de `rapira-spool-<pid>` (o `rapira-spool-<pid>-<n>` cuando ese nombre existe) bajo `http.uploads.dir`. Lee siempre la ruta temporal desde `UploadedFile::$tmpPath`. Rapira borra los archivos temporales cuando termina la respuesta. Mueve un archivo con `rename()` antes de finalizar la respuesta para conservarlo.
+Rapira escribe cada archivo subido en un subdirectorio numerado del directorio temporal del servidor dentro de `http.uploads.dir`. Usa `UploadedFile::$tmpPath` para leer el archivo. El archivo sigue disponible hasta que termina el intercambio, incluso si el cliente se desconecta o el servidor inicia el apagado. Para conservarlo, muévelo con `rename()` antes de finalizar el intercambio.
 
 Rapira devuelve `400` para cuerpos multiparte mal formados y `413` cuando una petición supera los límites de [`[http.uploads]`](/es/docs/configuration#the-http-uploads-table) sin invocar a PHP.
 

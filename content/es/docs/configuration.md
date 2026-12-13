@@ -163,7 +163,7 @@ Define límites para el análisis de `multipart/form-data` en el host en modo Di
 
 | Clave | Tipo | Por defecto | Significado |
 | --- | --- | --- | --- |
-| `dir` | cadena | directorio temporal del sistema | Directorio temporal para archivos subidos. Las rutas relativas usan como base el directorio del archivo de configuración. Rapira crea `rapira-spool-<pid>` (o `rapira-spool-<pid>-<n>` si ese nombre existe) con un bloqueo compartido y subdirectorios numerados, y lo elimina al apagar. La limpieza al arrancar elimina directorios temporales obsoletos solo tras adquirir un bloqueo exclusivo. |
+| `dir` | cadena | directorio temporal del sistema | Directorio base para las subidas. Las rutas relativas parten del directorio del archivo de configuración. Cada servidor mantiene un bloqueo exclusivo sobre `rapira-spool-<pid>` o `rapira-spool-<pid>-<n>` si el nombre está en uso. Al arrancar, Rapira elimina los directorios obsoletos solo si puede bloquearlos. Al detenerse, Rapira elimina su directorio después de liberar el último archivo subido. |
 | `max_file_size_mb` | entero | `2` | Tamaño máximo por archivo en MiB. |
 | `max_field_size_kb` | entero | `256` | Tamaño máximo por campo de formulario en KiB. |
 | `max_files` | entero | `20` | Máximo de partes de archivo por petición. |

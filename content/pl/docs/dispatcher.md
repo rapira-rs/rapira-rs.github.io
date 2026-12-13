@@ -235,7 +235,9 @@ Jeśli wolny klient zapełni kanał odpowiedzi, zapisy blokują wątek workera P
 
 ## Przesyłane pliki
 
-Rapira parsuje treści `multipart/form-data` przed przekazaniem żądania do PHP i ustawia `Request::$body` na `Rapira\Http\Multipart`:
+Jeśli treść żądania jest pusta, PHP otrzymuje pusty ciąg znaków. Rapira sprawdza parametry multipart tylko wtedy, gdy treść żądania zawiera dane.
+
+Rapira parsuje niepuste treści `multipart/form-data` przed przekazaniem żądania do PHP i ustawia `Request::$body` na `Rapira\Http\Multipart`:
 
 | Klasa | Właściwości |
 | --- | --- |
@@ -247,7 +249,9 @@ W ujętym w cudzysłów parametrze `name` lub `filename` nagłówka `content-dis
 
 Rapira zapisuje każdy przesłany plik w numerowanym podkatalogu katalogu tymczasowego serwera w `http.uploads.dir`. Aby odczytać plik, użyj `UploadedFile::$tmpPath`. Plik pozostaje dostępny do końca wymiany, nawet jeśli klient się rozłączy lub serwer rozpocznie zamykanie. Aby zachować plik, przenieś go za pomocą `rename()` przed zakończeniem wymiany.
 
-Rapira zwraca `400` dla nieprawidłowych treści multipart oraz `413`, gdy żądanie przekracza limity [`[http.uploads]`](/pl/docs/configuration#the-http-uploads-table), bez wywoływania PHP.
+Rapira zwraca `400`, jeśli treść multipart ma nieprawidłowy format. Nazwy parametrów muszą być unikalne w nagłówku `Content-Type` żądania oraz w każdym nagłówku `Content-Disposition` i `Content-Type` poszczególnych części. Na przykład `boundary` i `Boundary` w tym samym nagłówku to powtórzenie parametru. Różne części mogą mieć tę samą nazwę pola.
+
+Rapira zwraca `413`, gdy żądanie przekracza limity [`[http.uploads]`](/pl/docs/configuration#the-http-uploads-table). W obu przypadkach Rapira odrzuca żądanie przed wywołaniem PHP.
 
 ## Wysyłanie pliku {#send-a-file}
 

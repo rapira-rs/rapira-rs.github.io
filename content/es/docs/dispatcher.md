@@ -235,7 +235,9 @@ Si un cliente lento llena el canal de respuesta, las escrituras bloquean el hilo
 
 ## Subidas
 
-Rapira analiza cuerpos `multipart/form-data` antes de que PHP reciba la petición y asigna a `Request::$body` un `Rapira\Http\Multipart`:
+Si el cuerpo está vacío, PHP recibe una cadena vacía. Rapira solo comprueba los parámetros multiparte cuando el cuerpo contiene datos.
+
+Rapira analiza los cuerpos `multipart/form-data` no vacíos antes de que PHP reciba la petición y asigna a `Request::$body` un `Rapira\Http\Multipart`:
 
 | Clase | Propiedades |
 | --- | --- |
@@ -247,7 +249,9 @@ Dentro de un parámetro entre comillas `name` o `filename` de `content-dispositi
 
 Rapira escribe cada archivo subido en un subdirectorio numerado del directorio temporal del servidor dentro de `http.uploads.dir`. Usa `UploadedFile::$tmpPath` para leer el archivo. El archivo sigue disponible hasta que termina el intercambio, incluso si el cliente se desconecta o el servidor inicia el apagado. Para conservarlo, muévelo con `rename()` antes de finalizar el intercambio.
 
-Rapira devuelve `400` para cuerpos multiparte mal formados y `413` cuando una petición supera los límites de [`[http.uploads]`](/es/docs/configuration#the-http-uploads-table) sin invocar a PHP.
+Rapira devuelve `400` si el cuerpo multiparte tiene un formato incorrecto. Los nombres de los parámetros deben ser únicos en la cabecera `Content-Type` de la petición y en cada cabecera `Content-Disposition` y `Content-Type` de cada parte. Por ejemplo, `boundary` y `Boundary` en la misma cabecera cuentan como un duplicado. Partes distintas pueden usar el mismo nombre de campo.
+
+Rapira devuelve `413` si la petición supera los límites de [`[http.uploads]`](/es/docs/configuration#the-http-uploads-table). En ambos casos, Rapira rechaza la petición antes de invocar a PHP.
 
 ## Enviar un archivo {#send-a-file}
 

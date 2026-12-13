@@ -271,7 +271,7 @@ Ajustes de proceso globales del servidor. Consulta [En producción](/es/docs/dep
 
 | Clave | Tipo | Por defecto | Significado |
 | --- | --- | --- | --- |
-| `pidfile` | cadena | ninguno | Archivo que guarda el PID del servidor para scripts de señales. Las rutas relativas usan como base el directorio del archivo de configuración. |
+| `pidfile` | cadena | ninguno | Archivo normal para el PID del servidor. Las rutas relativas parten del directorio del archivo de configuración. En Linux y macOS, cada servidor en ejecución necesita un archivo distinto. |
 | `stop_timeout_secs` | entero | `30` | Plazo límite total de apagado en segundos (`1` a `86400`). |
 
 Las conexiones drenan durante `stop_timeout_secs - 5` segundos, o la mitad de `stop_timeout_secs` cuando es inferior a 10 segundos. El valor predeterminado de `30` segundos da 25 segundos para drenaje y 5 segundos para el cierre de PHP.

@@ -83,9 +83,15 @@ VFS `/app` работает строго только для чтения. `stat
 
 PHP `open_basedir` применяется к открытию файлов VFS, `stat`, `copy()`, `linkinfo()`, чтению каталогов, `glob()`, `glob://`, `GlobIterator`, `realpath()`, `readlink()`, `chdir()`, `SplFileInfo` и `SplFileObject`.
 
+Установите `$useIncludePath` в `true`, чтобы `SplFileObject` или `SplFileInfo::openFile()` искали файл в `include_path`. PHP пропускает этот поиск для абсолютных путей и путей, которые начинаются с `./` или `../`. `getPathname()` сохраняет указанное имя.
+
+Если указанный путь ведёт к каталогу, PHP выбрасывает исключение `LogicException` до начала поиска. Если PHP находит каталог только при поиске в `include_path`, он может открыть его в режиме чтения. В этом случае `fread()` возвращает `false` и сообщает об ошибке чтения каталога.
+
 ### Поддерживаемые API PHP и подпроцессы
 
 Перехватчики VFS охватывают потоки обычных файлов (`fopen`, `file_get_contents`, `parse_ini_file`, `fseek`, `feof`, разделяемую блокировку `flock` с `LOCK_SH`/`LOCK_UN`), функции `stat`, `copy`, `linkinfo`, `realpath`, `readlink`, `SplFileInfo` и `SplFileObject`. Перебор каталогов охватывает `opendir`, `scandir`, `DirectoryIterator`, `FilesystemIterator` и `RecursiveDirectoryIterator`. Сопоставление шаблонов поддерживает `glob()`, `glob://` и `GlobIterator` (`GLOB_MARK`, `GLOB_NOSORT`, `GLOB_NOCHECK`, `GLOB_NOESCAPE`, `GLOB_BRACE`, `GLOB_ONLYDIR`). Эксклюзивный `flock(..., LOCK_EX)` завершается ошибкой `EROFS`.
+
+С флагом `GLOB_BRACE` функция `glob()` обрабатывает варианты в заданном порядке и сохраняет повторяющиеся совпадения. По умолчанию она сортирует совпадения для каждого варианта отдельно. `GLOB_NOCHECK` сохраняет каждый шаблон без совпадений на его исходной позиции. Затем PHP применяет `open_basedir` и `GLOB_ONLYDIR` ко всем результатам, включая эти шаблоны.
 
 VFS `/app` существует только внутри Rapira и PHP. Подпроцессы, запущенные через `proc_open()`, `exec()` или нативные расширения, видят только файловую систему хоста и наследуют рабочий каталог процесса хоста.
 

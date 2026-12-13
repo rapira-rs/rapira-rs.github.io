@@ -245,7 +245,7 @@ Rapira parses `multipart/form-data` bodies before PHP receives the request and s
 
 Inside a quoted `name` or `filename` parameter of `content-disposition`, Rapira unescapes `\\` to `\` and `\"` to `"`. This matches PHP in Classic and Worker modes and leaves other backslashes unchanged. A trailing `\` inside a quoted value escapes the closing quote, causing `400` or merging subsequent parameters into the value.
 
-Rapira writes each uploaded file into a numbered subdirectory of `rapira-spool-<pid>` (or `rapira-spool-<pid>-<n>` when that name exists) under `http.uploads.dir`. Always read the temporary path from `UploadedFile::$tmpPath`. Rapira deletes temporary files when the response ends. Move a file with `rename()` before finalizing the response to keep it.
+Rapira writes each upload to a numbered subdirectory in the server's spool directory under `http.uploads.dir`. Use `UploadedFile::$tmpPath` to read the file. The file stays available until the exchange ends, even if the client disconnects or the server starts to shut down. To keep the file, move it with `rename()` before you finalize the exchange.
 
 Rapira returns `400` for malformed multipart bodies and `413` when a request exceeds [`[http.uploads]`](/docs/configuration#the-http-uploads-table) limits without invoking PHP.
 

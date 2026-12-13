@@ -245,7 +245,7 @@ Rapira 在 PHP 收到请求前解析 `multipart/form-data` 请求体，并将 `R
 
 在 `content-disposition` 带引号的 `name` 或 `filename` 参数内，Rapira 将 `\\` 反转义为 `\`、将 `\"` 反转义为 `"`。这与 Classic 和 Worker 模式下的 PHP 一致，并保留其他反斜杠不变。引号值末尾的 `\` 会转义闭合引号，导致 `400` 或将后续参数并入该值。
 
-Rapira 将每个上传文件写入 `http.uploads.dir` 下 `rapira-spool-<pid>`（若该名称已存在，则为 `rapira-spool-<pid>-<n>`）的编号子目录中。请始终从 `UploadedFile::$tmpPath` 读取临时路径。响应结束时 Rapira 会删除临时文件；请在终结响应前用 `rename()` 移动文件以保留它。
+Rapira 将每个上传文件写入 `http.uploads.dir` 下服务器暂存目录的编号子目录中。使用 `UploadedFile::$tmpPath` 读取文件。即使客户端断开连接或服务器开始停机，文件也会一直保留到交换结束。要保留文件，请在结束交换前用 `rename()` 移动文件。
 
 对于格式错误的 multipart 请求体，Rapira 返回 `400`；超出 [`[http.uploads]`](/zh/docs/configuration#the-http-uploads-table) 限制时直接返回 `413`，不会调用 PHP。
 

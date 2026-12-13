@@ -245,7 +245,7 @@ Rapira parsuje treści `multipart/form-data` przed przekazaniem żądania do PHP
 
 W ujętym w cudzysłów parametrze `name` lub `filename` nagłówka `content-disposition` Rapira zamienia `\\` na `\` oraz `\"` na `"`. Odpowiada to działaniu PHP w trybach Classic i Worker i pozostawia inne ukośniki odwrotne bez zmian. Końcowy `\` w wartości w cudzysłowie maskuje zamykający cudzysłów, powodując `400` lub włączenie kolejnych parametrów do wartości.
 
-Rapira zapisuje każdy przesłany plik w numerowanym podkatalogu `rapira-spool-<pid>` (lub `rapira-spool-<pid>-<n>`, gdy taka nazwa istnieje) w `http.uploads.dir`. Zawsze odczytuj ścieżkę tymczasową z `UploadedFile::$tmpPath`. Rapira usuwa pliki tymczasowe po zakończeniu odpowiedzi. Przenieś plik przez `rename()` przed sfinalizowaniem odpowiedzi, aby go zachować.
+Rapira zapisuje każdy przesłany plik w numerowanym podkatalogu katalogu tymczasowego serwera w `http.uploads.dir`. Aby odczytać plik, użyj `UploadedFile::$tmpPath`. Plik pozostaje dostępny do końca wymiany, nawet jeśli klient się rozłączy lub serwer rozpocznie zamykanie. Aby zachować plik, przenieś go za pomocą `rename()` przed zakończeniem wymiany.
 
 Rapira zwraca `400` dla nieprawidłowych treści multipart oraz `413`, gdy żądanie przekracza limity [`[http.uploads]`](/pl/docs/configuration#the-http-uploads-table), bez wywoływania PHP.
 

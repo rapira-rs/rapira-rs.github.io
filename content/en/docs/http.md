@@ -90,7 +90,9 @@ Rapira controls HTTP message framing. It strips `Content-Length` and connection-
 - **Dispatcher mode with single final write:** Computes `Content-Length` automatically when the first `writeBody()` or `sendFile()` ends the response before Rapira sends the head. A trailers-only response gets `Content-Length: 0`.
 - **Dispatcher mode streaming or early `flush()`:** Uses chunked transfer coding on HTTP/1.1 and closes the connection after the body on HTTP/1.0.
 
-For `204` and `304` responses, Rapira always removes `Content-Length` and sends no body. For `HEAD` PHP responses, Rapira sends no body and never computes `Content-Length` from discarded output. Rapira keeps a `Content-Length` explicitly declared by PHP unless the status is `204`/`304` or `[http.compress]` applies. For eligible `304` responses and unknown-length `HEAD` responses, `[http.compress]` omits `Content-Encoding` and adds `Vary: Accept-Encoding`. It also weakens strong `ETag` values when the client accepts compression. Static-file `HEAD` responses keep the file length; see [Static files](/docs/static-files).
+For `204` and `304` responses, Rapira always removes `Content-Length` and sends no body. For `HEAD` PHP responses, Rapira sends no body and never computes `Content-Length` from discarded output. Rapira keeps a `Content-Length` explicitly declared by PHP unless the status is `204`/`304` or `[http.compress]` applies. For eligible `304` responses and unknown-length `HEAD` responses, `[http.compress]` omits `Content-Encoding` and adds `Vary: Accept-Encoding`. It also weakens strong `ETag` values when the client accepts compression.
+
+For [static files](/docs/static-files/), `HEAD` returns the file length only if Rapira selects the uncompressed response. If Rapira selects compression, it sends `Content-Encoding` and omits `Content-Length`.
 
 Rapira forwards other PHP headers unchanged, including repeated `Set-Cookie`, `Vary`, and `Link` headers. In Classic and Worker modes, invalid response headers are dropped with a `debug` log record while the rest of the response still sends. Rapira does not emit interim `1xx` responses (`103 Early Hints`) or HTTP trailers from PHP.
 

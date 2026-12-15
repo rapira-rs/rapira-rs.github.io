@@ -43,7 +43,7 @@ Interfejs binarny PHP (ABI) zmienia się między wersjami pomocniczymi. Każdy p
 <summary>Jak przełączyć wersję pomocniczą PHP?</summary>
 <div class="faq-answer">
 
-W przypadku pakietów `.deb` lub `.rpm` zainstaluj pakiet dla docelowej wersji PHP. Menedżer pakietów automatycznie zastąpi poprzedni pakiet Rapiry. Wszystkie wersje współdzielą te same ścieżki i deklarują `provides`, `conflicts` oraz `replaces` (lub `obsoletes` w RPM). Instalacje z archiwów znajdują się w osobnych katalogach i mogą współistnieć na jednym hoście.
+W przypadku pakietów `.deb` lub `.rpm` zainstaluj pakiet dla docelowej wersji PHP. Menedżer pakietów automatycznie zastąpi poprzedni pakiet Rapiry. Wszystkie wersje współdzielą te same ścieżki i deklarują `provides`, `conflicts` oraz `replaces` (lub `obsoletes` w RPM). W Homebrew formuły `rapira` i `rapira-php85` kolidują w pliku binarnym `rapira`. Odłącz aktywną formułę przed zainstalowaniem lub podłączeniem drugiej formuły. Instalacje z archiwów znajdują się w osobnych katalogach i mogą współistnieć na jednym hoście.
 
 </div>
 </details>
@@ -53,8 +53,8 @@ W przypadku pakietów `.deb` lub `.rpm` zainstaluj pakiet dla docelowej wersji P
 
 Użyj [strony pobierania](/pl/download/), aby wybrać system operacyjny, architekturę, wersję PHP i format pakietu oraz skopiować sumę kontrolną SHA-256.
 
-- **Linux:** `.deb`, `.rpm`, dynamiczne `.tar.gz` oraz [statyczne binarki dla Linuksa](#static-linux) (`-static.tar.gz`, tylko dla PHP 8.5 i PHP 8.6).
-- **macOS:** archiwa `.tar.gz` dla Apple Silicon (`aarch64`) i macOS 26 lub nowszego.
+- **Linux:** `.deb`, `.rpm`, [Homebrew](#homebrew) (`x86_64` i `arm64`, PHP 8.5 i PHP 8.6), dynamiczne `.tar.gz` oraz [statyczne binarki dla Linuksa](#static-linux) (`-static.tar.gz`, tylko dla PHP 8.5 i PHP 8.6).
+- **macOS:** [Homebrew](#homebrew) (PHP 8.5 i PHP 8.6) oraz archiwa `.tar.gz` dla Apple Silicon (`aarch64`) i macOS 26 lub nowszego.
 - **Windows:** instalator PowerShell oraz archiwa `.zip` dla `x86_64` (Windows 10, Windows 11, Windows Server) i `arm64` (Windows 11).
 
 Przed instalacją zweryfikuj każdy pobrany plik względem jego pliku `SHA256SUMS.txt`. Zobacz [Weryfikacja sum kontrolnych](#verifying-checksums).
@@ -84,6 +84,36 @@ rapira --version
 ```
 
 Pakiety RPM dla PHP 8.4 i PHP 8.5 wymagają glibc 2.34 oraz OpenSSL 3.0 lub nowszego (RHEL 9, Rocky 9, AlmaLinux 9, Fedora). Pakiety RPM dla PHP 8.6 wymagają OpenSSL 3.3 oraz RHEL 9.7 lub nowszego.
+
+## Homebrew {#homebrew}
+
+Zainstaluj Rapirę z [rapira-rs/homebrew-tap](https://github.com/rapira-rs/homebrew-tap) na macOS Apple Silicon (macOS 26 lub nowszym) oraz Linuksie (`x86_64` i `arm64`):
+
+{{< code-group >}}
+{{< code-tab label="PHP 8.6" >}}
+```bash
+brew install rapira-rs/tap/rapira
+rapira --version
+```
+{{< /code-tab >}}
+{{< code-tab label="PHP 8.5" >}}
+```bash
+brew install rapira-rs/tap/rapira-php85
+rapira --version
+```
+{{< /code-tab >}}
+{{< /code-group >}}
+
+Formuła `rapira` instaluje osadzony ZTS PHP 8.6, a `rapira-php85` instaluje osadzony ZTS PHP 8.5. Obie formuły korzystają z oficjalnych archiwów wydań: pakietów dynamicznych na macOS oraz [statycznych binarek dla Linuksa](#static-linux) na Linuksie. Żadna z formuł nie zależy od formuły `php` z Homebrew. Dla PHP 8.4 użyj pakietu `.deb`, pakietu `.rpm` lub archiwum.
+
+Każda formuła instaluje swoje pliki w katalogu `libexec` Homebrew i tworzy dowiązanie w `bin` tylko dla `rapira`. Odłącz aktywną formułę przed zainstalowaniem lub podłączeniem drugiej wersji PHP:
+
+```bash
+brew unlink rapira
+brew install rapira-rs/tap/rapira-php85
+# Lub podłącz ją, jeśli rapira-php85 jest już zainstalowana:
+brew link rapira-php85
+```
 
 ## Archiwa dla Linuksa, macOS i Windowsa
 
@@ -424,6 +454,7 @@ PHP sprawdza `php-<sapi-name>.ini`, a następnie `php.ini`. Ponieważ nazwa SAPI
 Do wdrożeń produkcyjnych używaj Linuksa. Kompilacji dla macOS i Windowsa używaj do lokalnego developmentu.
 
 - **Pakiety dla Linuksa:** nie istnieje jeszcze repozytorium `apt` ani `yum`. Pobierz i zainstaluj nowy plik `.deb` lub `.rpm`, aby zaktualizować w miejscu.
+- **Homebrew:** aktualizuj w miejscu poleceniami `brew update` oraz `brew upgrade rapira` (lub `rapira-php85`).
 - **Archiwa:** rozpakuj nową wersję obok starego katalogu i przełącz dowiązanie symboliczne. Zachowaj poprzedni katalog do wycofania zmian.
 - **Buildy nocne:** udane przebiegi CI na `main` wysyłają archiwa i sumy kontrolne do wydania wstępnego `nightly` (bez `.deb`, `.rpm` ani statycznych archiwów dla Linuksa). Użyj [strony pobierania](/pl/download/) dla linków do archiwów nocnych oraz sekcji [Docker](#docker) dla tagów nocnych kontenerów.
 - **macOS:** obsługuje **Apple Silicon** (`aarch64`) w systemie **macOS 26 lub nowszym**. Brak kompilacji dla Intela. Plik binarny używa podpisu ad hoc bez notaryzacji, więc macOS może poprosić o potwierdzenie przy pierwszym uruchomieniu.

@@ -2,6 +2,7 @@
 {{- $lang := .Site.Language.Lang -}}
 {{- $dl := index hugo.Data.download $lang -}}
 {{- $releases := hugo.Data.releases | default (dict "builds" (slice) "nightly" (slice)) -}}
+{{- $homebrew := `brew install rapira-rs/tap/rapira` -}}
 {{- $dockerfile := `FROM ghcr.io/rapira-rs/rapira:php8.6
 COPY . /app` -}}
 
@@ -27,6 +28,19 @@ COPY . /app` -}}
 
     <script type="application/json" id="rapira-releases-data">{{ $releases | jsonify | safeJS }}</script>
     <script type="application/json" id="rapira-download-labels">{{ $dl.labels | jsonify | safeJS }}</script>
+  </section>
+
+  <section class="download-panel" id="homebrew">
+    <h2>{{ $dl.homebrew_heading }}</h2>
+    <p class="panel-intro">{{ $dl.homebrew_intro | .RenderString }}</p>
+    <div class="code-block">
+      <div class="code-head">
+        <span class="code-lang">bash</span>
+        <button type="button" class="code-copy" data-copy-code data-label="{{ i18n "copy_code" }}" data-copied="{{ i18n "copied" }}">{{ i18n "copy_code" }}</button>
+      </div>
+      {{ transform.Highlight $homebrew "bash" "" }}
+    </div>
+    <p class="panel-note">{{ $dl.homebrew_note | .RenderString }}</p>
   </section>
 
   <section class="download-panel" id="docker">

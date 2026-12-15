@@ -43,7 +43,7 @@ PHP 二进制接口（ABI）会在次版本之间发生变化。每个 `rapira` 
 <summary>如何切换 PHP 次版本？</summary>
 <div class="faq-answer">
 
-使用 `.deb` 或 `.rpm` 软件包时，只需安装目标 PHP 版本的软件包，包管理器会自动替换之前的 Rapira 软件包。所有版本共享相同路径，并声明了 `provides`、`conflicts` 和 `replaces`（RPM 中为 `obsoletes`）。归档安装位于不同目录中，可在同一主机上共存。
+使用 `.deb` 或 `.rpm` 软件包时，只需安装目标 PHP 版本的软件包，包管理器会自动替换之前的 Rapira 软件包。所有版本共享相同路径，并声明了 `provides`、`conflicts` 和 `replaces`（RPM 中为 `obsoletes`）。使用 Homebrew 时，`rapira` 和 `rapira-php85` 在 `rapira` 二进制文件上互斥。在安装或链接另一个 formula 之前，请先取消链接当前活跃的 formula。归档安装位于不同目录中，可在同一主机上共存。
 
 </div>
 </details>
@@ -53,8 +53,8 @@ PHP 二进制接口（ABI）会在次版本之间发生变化。每个 `rapira` 
 
 使用[下载页](/zh/download/)选择操作系统、架构、PHP 版本和包格式，并复制 SHA-256 校验和。
 
-- **Linux：**`.deb`、`.rpm`、动态 `.tar.gz` 和[静态 Linux 二进制文件](#static-linux)（`-static.tar.gz`，仅限 PHP 8.5 和 PHP 8.6）。
-- **macOS：**适用于 macOS 26 或更高版本的 Apple Silicon（`aarch64`）`.tar.gz` 归档文件。
+- **Linux：**`.deb`、`.rpm`、[Homebrew](#homebrew)（`x86_64` 和 `arm64`，PHP 8.5 和 PHP 8.6）、动态 `.tar.gz` 和[静态 Linux 二进制文件](#static-linux)（`-static.tar.gz`，仅限 PHP 8.5 和 PHP 8.6）。
+- **macOS：**[Homebrew](#homebrew)（PHP 8.5 和 PHP 8.6）以及适用于 macOS 26 或更高版本的 Apple Silicon（`aarch64`）`.tar.gz` 归档文件。
 - **Windows：**适用于 `x86_64`（Windows 10、Windows 11、Windows Server）和 `arm64`（Windows 11）的 PowerShell 安装脚本和 `.zip` 归档文件。
 
 安装前，请根据对应的 `SHA256SUMS.txt` 文件校验每个下载文件。请参阅[验证校验和](#verifying-checksums)。
@@ -84,6 +84,36 @@ rapira --version
 ```
 
 PHP 8.4 和 PHP 8.5 RPM 需要 glibc 2.34 及 OpenSSL 3.0 或更高版本（RHEL 9、Rocky 9、AlmaLinux 9、Fedora）。PHP 8.6 RPM 需要 OpenSSL 3.3 及 RHEL 9.7 或更高版本。
+
+## Homebrew {#homebrew}
+
+在 Apple Silicon macOS（macOS 26 或更高版本）和 Linux（`x86_64` 与 `arm64`）上通过 [rapira-rs/homebrew-tap](https://github.com/rapira-rs/homebrew-tap) 安装 Rapira：
+
+{{< code-group >}}
+{{< code-tab label="PHP 8.6" >}}
+```bash
+brew install rapira-rs/tap/rapira
+rapira --version
+```
+{{< /code-tab >}}
+{{< code-tab label="PHP 8.5" >}}
+```bash
+brew install rapira-rs/tap/rapira-php85
+rapira --version
+```
+{{< /code-tab >}}
+{{< /code-group >}}
+
+`rapira` formula 安装内置 ZTS PHP 8.6，`rapira-php85` formula 安装内置 ZTS PHP 8.5。两个 formula 均使用官方发布归档：macOS 上使用动态打包归档，Linux 上使用[静态 Linux 二进制文件](#static-linux)。两个 formula 均不依赖 Homebrew 的 `php` formula。如需 PHP 8.4，请使用 `.deb` 软件包、`.rpm` 软件包或归档文件。
+
+每个 formula 都将文件安装在 Homebrew 的 `libexec` 目录下，并仅将 `rapira` 链接到 `bin`。在安装或链接另一个 PHP 版本之前，请先取消链接当前活跃的 formula：
+
+```bash
+brew unlink rapira
+brew install rapira-rs/tap/rapira-php85
+# 或者如果已安装 rapira-php85，请直接链接：
+brew link rapira-php85
+```
 
 ## Linux、macOS 与 Windows 压缩包
 
@@ -424,6 +454,7 @@ PHP 先检查 `php-<sapi-name>.ini`，然后检查 `php.ini`。由于 PHP 8.4 �
 生产部署请使用 Linux。macOS 和 Windows 构建用于本地开发。
 
 - **Linux 软件包：**尚无 `apt` 或 `yum` 软件源。请下载并安装新的 `.deb` 或 `.rpm` 文件进行就地升级。
+- **Homebrew：**运行 `brew update` 和 `brew upgrade rapira`（或 `rapira-php85`）进行就地升级。
 - **归档文件：**将新版本解压到旧目录旁边并切换符号链接，保留上一个目录以便回滚。
 - **Nightly 构建：**`main` 分支上成功的 CI 运行会将归档文件和校验和上传到 `nightly` 预发布（不包含 `.deb`、`.rpm` 或静态 Linux 归档文件）。nightly 归档链接见[下载页](/zh/download/)，nightly 容器标签见 [Docker](#docker)。
 - **macOS：**支持 **macOS 26 或更高版本**上的 **Apple Silicon**（`aarch64`），不提供 Intel 构建。二进制文件采用未经公证的 ad hoc 签名，因此首次运行时 macOS 可能会提示确认。

@@ -3,7 +3,7 @@ title: 隐私
 description: Rapira 服务器如何处理请求数据，以及服务运营者可以控制哪些事项。
 ---
 
-Rapira 在服务运营者的基础设施上运行。Rapira 没有向维护者发送请求数据、日志或链路追踪数据的功能。
+Rapira 在服务运营者的基础设施上运行。Rapira 维护者不会从你的服务器收集任何数据，包括 OpenTelemetry 数据。Rapira 也没有为维护者提供收集这些数据的途径。
 
 ## 请求数据
 
@@ -19,6 +19,6 @@ Rapira 将[日志](/docs/logging/)写入标准错误流。PHP 错误信息和应
 
 ## 链路追踪
 
-Rapira 默认禁用 [OpenTelemetry 链路追踪](/docs/opentelemetry/)。运营者启用链路追踪后，Rapira 会将追踪数据发送到配置的端点。追踪数据可能包括客户端 IP 地址、HTTP 路径、用户代理、gRPC 方法名和错误消息。
+运营者决定是否启用 [OpenTelemetry 链路追踪](/docs/opentelemetry/)以及将追踪数据发送到哪里。追踪数据可能包括客户端 IP 地址、HTTP 路径、用户代理、gRPC 方法名和错误消息。
 
 Rapira 会在 HTTP 追踪数据中包含完整的查询字符串。请勿在 URL 中包含个人信息或机密信息。

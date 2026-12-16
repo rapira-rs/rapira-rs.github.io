@@ -3,7 +3,7 @@ title: Privacidad
 description: Cómo procesa el servidor Rapira los datos de las solicitudes y qué controla el operador del servicio.
 ---
 
-Rapira se ejecuta en la infraestructura del operador del servicio. Rapira no tiene ninguna función que envíe datos de solicitudes, registros ni trazas al equipo que mantiene Rapira.
+Rapira se ejecuta en la infraestructura del operador del servicio. El equipo que mantiene Rapira no recopila ningún dato de tu servidor, incluidos los datos de OpenTelemetry. Rapira no ofrece al equipo ningún medio para recopilar esos datos.
 
 ## Datos de las solicitudes
 
@@ -19,6 +19,6 @@ El operador puede activar un [endpoint de métricas](/docs/observability/) para 
 
 ## Trazas
 
-Por defecto, Rapira desactiva el [trazado de OpenTelemetry](/docs/opentelemetry/). Cuando el operador activa el trazado, Rapira envía las trazas al endpoint configurado. Las trazas pueden incluir direcciones IP de clientes, rutas HTTP, agentes de usuario, nombres de métodos gRPC y mensajes de error.
+El operador decide si activa el [trazado de OpenTelemetry](/docs/opentelemetry/) y adónde envía las trazas. Las trazas pueden incluir direcciones IP de clientes, rutas HTTP, agentes de usuario, nombres de métodos gRPC y mensajes de error.
 
 Rapira incluye la cadena de consulta completa en las trazas HTTP. No incluyas datos personales ni secretos en las URL.

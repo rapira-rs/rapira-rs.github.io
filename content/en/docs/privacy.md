@@ -3,7 +3,7 @@ title: Privacy
 description: How the Rapira server handles request data and what the operator controls.
 ---
 
-Rapira runs on the infrastructure of the service operator. Rapira has no feature that sends request data, logs, or traces to its maintainers.
+Rapira runs on the infrastructure of the service operator. The Rapira maintainers do not collect any data from your server, including OpenTelemetry data. Rapira gives them no way to collect it.
 
 ## Request data
 
@@ -19,6 +19,6 @@ The operator can enable a [metrics endpoint](/docs/observability/) to monitor th
 
 ## Traces
 
-Rapira disables [OpenTelemetry tracing](/docs/opentelemetry/) by default. When the operator enables tracing, Rapira sends traces to the configured endpoint. Traces can include client IP addresses, HTTP paths, user agents, gRPC method names, and error messages.
+The operator decides whether to enable [OpenTelemetry tracing](/docs/opentelemetry/) and where to send traces. Traces can include client IP addresses, HTTP paths, user agents, gRPC method names, and error messages.
 
 Rapira includes the full query string in HTTP traces. Keep personal data and secrets out of URLs.

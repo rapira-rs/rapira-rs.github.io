@@ -57,7 +57,7 @@ Rapira не использует и не изменяет установленн
 - **macOS:** [Homebrew](#homebrew) (PHP 8.5 и PHP 8.6) и архивы `.tar.gz` для Apple Silicon (`aarch64`) под macOS 26 или новее.
 - **Windows:** установщик PowerShell и архивы `.zip` для `x86_64` (Windows 10, Windows 11, Windows Server) и `arm64` (Windows 11).
 
-Пакеты, архивы, статические бинарники и образы Docker для Linux (`x86_64` и `arm64`) используют профильную оптимизацию (Profile-Guided Optimization, PGO) в Rapira v0.12.0 и новее. CI собирает каждый нативный профиль на реальных нагрузках HTTP, gRPC и баз данных. Сборки для macOS и Windows не используют PGO.
+Пакеты, архивы, статические бинарники и образы Docker с glibc (`trixie` и `distroless`) для Linux (`x86_64` и `arm64`) используют профильную оптимизацию (Profile-Guided Optimization, PGO) в Rapira v0.12.0 и новее. CI собирает каждый нативный профиль на реальных нагрузках HTTP, gRPC и баз данных. Сборки Alpine (`musl`), macOS и Windows не используют PGO.
 
 Проверяйте каждый скачанный файл по файлу `SHA256SUMS.txt` до установки. См. [Проверка контрольных сумм](#verifying-checksums).
 
@@ -270,7 +270,7 @@ if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $expected) { throw "Checksum
 
 ## Docker {#docker}
 
-Образ `ghcr.io/rapira-rs/rapira` строится на [официальных образах PHP](https://hub.docker.com/_/php) на Debian Trixie: `php:8.4-zts-trixie`, `php:8.5-zts-trixie` и `php:8.6-cli-trixie`. Официальный образ PHP 8.6 CLI включает ZTS и библиотеку embed. Добавляйте своё приложение поверх этого образа:
+Репозиторий `ghcr.io/rapira-rs/rapira` публикует мультиархитектурные образы (`linux/amd64` и `linux/arm64`) для PHP 8.4, 8.5 и 8.6. Доступные варианты: Debian Trixie (`trixie`, по умолчанию), Alpine (`alpine`, `musl`) и Distroless Debian 13 (`distroless`, `nonroot`). Стандартные образы `trixie` и `alpine` строятся на [официальных образах PHP](https://hub.docker.com/_/php): `php:8.4-zts-trixie`, `php:8.5-zts-trixie` и `php:8.6-cli-trixie` для Debian, а также `php:8.4-zts-alpine`, `php:8.5-zts-alpine` и `php:8.6-cli-alpine` для Alpine. Официальные образы PHP 8.6 CLI включают ZTS и библиотеку embed. Добавляйте своё приложение поверх образа:
 
 > [!NOTE]
 > **Обновляетесь с v0.9?** Теперь это полный образ Debian Trixie с ZTS PHP вместо заготовки `scratch` для `COPY --from`. См. [Ломающие изменения и руководство по обновлению](/ru/docs/releases/#v0-10-0-breaking-changes).
@@ -291,11 +291,11 @@ entrypoint = "/app/public/index.php"
 mode = "classic"
 ```
 
-Образ содержит `/usr/local/bin/rapira`, PHP в `/usr/local` и `/usr/local/lib/libphp.so`. `PHP_VERSION` хранит точную патч-версию PHP. На PHP 8.4 OPcache поставляется в виде `opcache.so` с INI-файлом, который его включает; на PHP 8.5 и PHP 8.6 OPcache встроен в `libphp.so`. Стандартный образ сохраняет `/usr/local/bin/php` для команд CLI, таких как `bin/console` и `artisan`, но не содержит Composer. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
+Каждый образ содержит `/usr/local/bin/rapira`, `/usr/local/lib/libphp.so`, встроенные расширения и `/usr/local/etc/php/conf.d`. Константа `PHP_VERSION` хранит точную патч-версию PHP, а стандартные образы `trixie` и `alpine` также задают переменную окружения `PHP_VERSION`. На PHP 8.4 OPcache поставляется в виде `opcache.so` с INI-файлом, который его включает. На PHP 8.5 и PHP 8.6 OPcache встроен в `libphp.so`. Стандартные образы `trixie` и `alpine` сохраняют `/usr/local/bin/php` для команд CLI (например, `bin/console` и `artisan`), но не содержат Composer. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
 
 Все образы включают `bcmath`, `intl`, `mbstring`, `pdo_pgsql`, `pgsql` и `sodium`. Образы PHP 8.6 собирают `mbstring` с `--disable-mbregex` (без Oniguruma). Образы PHP 8.4 и PHP 8.5 также включают `igbinary`. Rapira не поставляет расширение `redis`.
 
-Стандартные образы сохраняют официальные вспомогательные скрипты PHP: `docker-php-ext-install`, `docker-php-ext-enable`, `docker-php-ext-configure`, `docker-php-source` и `docker-php-entrypoint`. Устанавливайте только совместимые с ZTS расширения:
+Стандартные образы `trixie` и `alpine` сохраняют официальные вспомогательные скрипты PHP: `docker-php-ext-install`, `docker-php-ext-enable`, `docker-php-ext-configure`, `docker-php-source` и `docker-php-entrypoint`. Устанавливайте только совместимые с ZTS расширения:
 
 ```dockerfile
 FROM ghcr.io/rapira-rs/rapira:php8.6
@@ -303,34 +303,43 @@ RUN docker-php-ext-install pdo_mysql
 COPY . /app
 ```
 
-В образах PHP 8.6 отсутствуют `pecl` и `pear`, как и в официальном образе PHP 8.6. Используйте [PIE](https://github.com/php/pie) на PHP 8.6 или `pecl` на PHP 8.4 и 8.5 для таких расширений, как `mongodb` и `amqp`. См. [Стандартный образ Docker](/ru/docs/php-extensions/#standard-docker).
+В образах PHP 8.6 отсутствуют `pecl` и `pear`, как и в официальных образах PHP 8.6. Используйте [PIE](https://github.com/php/pie) на PHP 8.6 или `pecl` на PHP 8.4 и 8.5 для сторонних расширений (например, `mongodb` и `amqp`). См. [Стандартный образ Docker](/ru/docs/php-extensions/#standard-docker).
 
-Стандартные образы и образы Distroless для `amd64` и `arm64` используют нативные профили PGO для Linux в Rapira v0.12.0 и новее, а также в ночных сборках. Ночные образы переключаются на компиляцию без PGO, если новый тулчейн Rust выходит до появления подходящего профиля. Docker монтирует профиль только во время компиляции, поэтому файлы профиля не попадают в слои образа.
+Образы Docker с glibc (`trixie` и `distroless`) для `amd64` и `arm64` используют нативные профили PGO для Linux в Rapira v0.12.0 и новее, а также в ночных сборках. Образы Alpine (`musl`) не используют PGO. Ночные образы с glibc переключаются на компиляцию без PGO, если новый тулчейн Rust выходит до появления подходящего профиля. Docker монтирует профиль только во время компиляции, поэтому файлы профиля не попадают в слои образа.
 
-Каждый тег указывает минорную версию PHP и поддерживает `amd64` и `arm64`:
+Все публикуемые теги являются мультиархитектурными индексами образов OCI (`linux/amd64` и `linux/arm64`). Вариант по умолчанию - `trixie`, а версия PHP по умолчанию для сокращённых тегов - `8.6`:
 
 | Тег | Назначение |
 | --- | --- |
-| `X.Y.Z-php8.4`, `X.Y.Z-php8.5`, `X.Y.Z-php8.6` | Один релиз. Для самого нового релиза обновление PHP в базовом образе сдвигает этот тег на новую сборку. |
-| `X.Y-php8.4`, `X.Y-php8.5`, `X.Y-php8.6` | Самый новый стабильный релиз для этой версии `X.Y`. |
-| `php8.4`, `php8.5`, `php8.6` | Самый новый стабильный релиз. |
-| `nightly-php8.4`, `nightly-php8.5`, `nightly-php8.6` | Самая новая ночная сборка. |
-| `X.Y.Z-php8.4-distroless`, `X.Y.Z-php8.5-distroless`, `X.Y.Z-php8.6-distroless` | Один релиз на Distroless Debian 13 (`nonroot`). |
-| `X.Y-php8.4-distroless`, `X.Y-php8.5-distroless`, `X.Y-php8.6-distroless` | Самый новый стабильный релиз Distroless для этой версии `X.Y`. |
-| `php8.4-distroless`, `php8.5-distroless`, `php8.6-distroless` | Самый новый стабильный релиз Distroless. |
-| `nightly-php8.4-distroless`, `nightly-php8.5-distroless`, `nightly-php8.6-distroless` | Самая новая ночная сборка Distroless. |
+| `X.Y.Z-php<minor>-trixie`, `X.Y.Z-php<minor>-alpine`, `X.Y.Z-php<minor>-distroless` | Один релиз для конкретной минорной версии PHP (`8.4`, `8.5`, `8.6`) и варианта. Для самого нового релиза обновление базового образа сдвигает эти теги на пересобранный образ. |
+| `X.Y-php<minor>-trixie`, `X.Y-php<minor>-alpine`, `X.Y-php<minor>-distroless` | Самый новый стабильный релиз для этой версии `X.Y`, минорной версии PHP и варианта. |
+| `php<minor>-trixie`, `php<minor>-alpine`, `php<minor>-distroless` | Самый новый стабильный релиз для этой минорной версии PHP и варианта. |
+| `X.Y.Z-php<minor>`, `X.Y-php<minor>`, `php<minor>` | Псевдонимы варианта по умолчанию (`trixie`) для каждой минорной версии PHP. |
+| `X.Y.Z`, `X.Y`, `latest` | Сокращённые теги для PHP по умолчанию (`8.6`) и варианта по умолчанию (`trixie`) в v0.12.0 и новее. |
+| `X.Y.Z-trixie`, `X.Y.Z-alpine`, `X.Y.Z-distroless`, `X.Y-trixie`, `X.Y-alpine`, `X.Y-distroless`, `trixie`, `alpine`, `distroless` | Сокращённые теги вариантов для PHP по умолчанию (`8.6`) в v0.12.0 и новее. |
+| `nightly-php<minor>-trixie`, `nightly-php<minor>-alpine`, `nightly-php<minor>-distroless`, `nightly-php<minor>` | Самая новая ночная сборка для каждой минорной версии PHP и варианта (`nightly-php<minor>` - псевдоним `trixie`). |
+| `nightly`, `nightly-trixie`, `nightly-alpine`, `nightly-distroless` | Самая новая ночная сборка для минорной версии PHP по умолчанию (`8.6`); `nightly` - псевдоним `trixie`. |
 
-Реестр также публикует теги для отдельных архитектур, например `X.Y.Z-php8.6-amd64`, `X.Y.Z-php8.6-arm64`, `X.Y.Z-php8.6-distroless-amd64` и `X.Y.Z-php8.6-distroless-arm64`. Тега `latest` нет, поскольку каждая сборка слинкована с одной минорной версией ABI PHP.
+В Rapira v0.12.0 и новее CI загружает образы для отдельных архитектур по дайджесту и не публикует теги `-amd64` или `-arm64`. В продакшене закрепляйте тег с явной минорной версией PHP (например, `0.12-php8.6-alpine` или `php8.6-distroless`). Это предотвращает изменение ABI PHP при будущем обновлении версии PHP по умолчанию.
 
 ### Базовые образы и автоматические обновления {#base-images}
 
-Стандартные образы строятся на [официальных образах PHP](https://hub.docker.com/_/php) (`php:8.4-zts-trixie`, `php:8.5-zts-trixie` и `php:8.6-cli-trixie`). Образы Distroless используют `gcr.io/distroless/cc-debian13:nonroot`. Рабочий процесс GitHub Actions отслеживает их дайджесты. Когда базовый образ обновляется, CI пересобирает самый новый релиз Rapira на этом дайджесте и сдвигает его теги. Образы получают патчи PHP и исправления Debian без нового релиза Rapira.
+Образы Debian Trixie используют [официальные образы PHP](https://hub.docker.com/_/php) (`php:8.4-zts-trixie`, `php:8.5-zts-trixie` и `php:8.6-cli-trixie`). Образы Alpine используют `php:8.4-zts-alpine`, `php:8.5-zts-alpine` и `php:8.6-cli-alpine`. Образы Distroless используют `gcr.io/distroless/cc-debian13:nonroot`. Рабочий процесс GitHub Actions отслеживает их дайджесты. Когда базовый образ обновляется, CI пересобирает самый новый релиз Rapira на этом дайджесте и сдвигает его теги. Образы получают патчи PHP и исправления базовой ОС без нового релиза Rapira.
+
+### Образы Alpine {#alpine}
+
+Теги `-alpine` используют Alpine Linux (`musl`) на базе официальных образов PHP для Alpine. Каждый образ включает `/usr/local/bin/rapira`, `/usr/local/bin/php`, те же встроенные расширения PHP, вспомогательные скрипты `docker-php-ext-*` и `apk` вместо `apt-get`. Образы Alpine меньше образов Debian Trixie и не используют PGO.
+
+```dockerfile
+FROM ghcr.io/rapira-rs/rapira:php8.6-alpine
+COPY . /app
+```
 
 ### Образы Distroless {#distroless}
 
 Теги `-distroless` используют `gcr.io/distroless/cc-debian13:nonroot` на финальном этапе. Каждый образ содержит `/usr/local/bin/rapira`, `/usr/local/lib/libphp.so`, тот же набор встроенных расширений PHP, что и стандартный образ, `/usr/local/etc/php/conf.d`, сертификаты CA (`/etc/ssl/certs/ca-certificates.crt`) и данные часовых поясов. Контейнер запускается от имени UID `65532` (`nonroot`) с `WORKDIR /app` и выполняет `rapira serve /app/rapira.toml`.
 
-В образах Distroless отсутствуют `/bin/sh`, `apt`, `php` CLI и `docker-php-ext-install`. Установите зависимости, пакеты Composer и кеши фреймворка на этапе сборки, а затем скопируйте приложение в образ Distroless:
+В образах Distroless отсутствуют `/bin/sh`, `apt`, `php` CLI и `docker-php-ext-install`. Соберите зависимости, пакеты Composer и кеши фреймворка на этапе сборки на базе Debian `trixie` (например, `php8.6` или `php8.6-trixie`, не `-alpine`). Затем скопируйте приложение в образ Distroless:
 
 ```dockerfile
 FROM ghcr.io/rapira-rs/rapira:php8.6 AS builder
@@ -342,7 +351,7 @@ FROM ghcr.io/rapira-rs/rapira:php8.6-distroless
 COPY --from=builder /app /app
 ```
 
-Чтобы добавить такие расширения PHP, как `mongodb` или `amqp`, в контейнер Distroless, скомпилируйте их на этапе сборки. Скопируйте файлы `.so`, `.ini` и все дополнительные разделяемые библиотеки рантайма в образ Distroless. См. [Образ Docker Distroless](/ru/docs/php-extensions/#distroless-docker) и [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
+Чтобы добавить расширения PHP (например, `mongodb` или `amqp`) в контейнер Distroless, скомпилируйте их на этапе сборки на базе Debian `trixie`. Скопируйте файлы `.so`, `.ini` и все дополнительные разделяемые библиотеки рантайма в образ Distroless. См. [Образ Docker Distroless](/ru/docs/php-extensions/#distroless-docker) и [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
 
 Запускайте контейнер с корневой файловой системой только для чтения и монтированием `/tmp` для записи:
 
@@ -356,12 +365,22 @@ docker run --init --read-only --tmpfs /tmp:rw,mode=1777 -p 8000:8000 my-app
 
 На PHP 8.5 и PHP 8.6 вы можете запустить `rapira pack` на этапе сборки, а затем скопировать в образ Distroless только упакованный бинарник без каталога `/app`. См. [Упаковка приложения](/ru/docs/packing/).
 
+### Проверка происхождения образа {#verify-image-provenance}
+
+В Rapira v0.12.0 и новее CI прикрепляет подписанную аттестацию происхождения сборки SLSA v1.0 к каждому индексу OCI в GHCR. Ночные сборки также содержат эту аттестацию. Проверьте образ перед развёртыванием с помощью [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify oci://ghcr.io/rapira-rs/rapira:latest -R rapira-rs/rapira
+```
+
+Замените `latest` на тег релиза Rapira v0.12.0 или новее (например, `0.12.0`, `php8.6-distroless` или `php8.6-alpine`) либо на тег `nightly` (`nightly-alpine`).
+
 <section class="faq-section">
 <details class="faq-item">
 <summary>На что указывает ночной тег?</summary>
 <div class="faq-answer">
 
-Каждый успешный запуск CI в ветке `main` публикует неизменяемый тег `X.Y.Z-nightly.<short-sha>-php8.6`, где `<short-sha>` - первые семь символов SHA коммита. `nightly-php8.6` указывает на эту сборку. Реестр хранит десять самых новых ночных сборок.
+Каждый успешный запуск CI в ветке `main` публикует неизменяемые теги `X.Y.Z-nightly.<short-sha>-php<minor>-trixie`, `X.Y.Z-nightly.<short-sha>-php<minor>-alpine`, `X.Y.Z-nightly.<short-sha>-php<minor>-distroless` и `X.Y.Z-nightly.<short-sha>-php<minor>`, где `<short-sha>` - первые семь символов SHA коммита. Плавающие псевдонимы (например, `nightly`, `nightly-alpine`, `nightly-distroless` и `nightly-php8.6`) указывают на эту сборку. Реестр хранит десять самых новых ночных сборок.
 
 </div>
 </details>

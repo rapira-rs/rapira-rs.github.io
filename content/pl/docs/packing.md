@@ -35,7 +35,7 @@ Rapira waliduje `rapira.toml` przed zapisem i wymaga `[http]` lub `[grpc]`. Jeś
 Jeśli `--output` leży wewnątrz `APP_DIR`, Rapira pomija go automatycznie, aby nie spakował samego siebie. Uruchomienie `./my-app serve /path/to/rapira.toml` ignoruje osadzoną paczkę i obsługuje ten zewnętrzny plik. Rapira odmawia ponownego pakowania już spakowanego pliku wykonywalnego. Przekaż `--base` z czystym plikiem binarnym `rapira`, gdy uruchamiasz `pack` ze spakowanego pliku binarnego.
 
 > [!NOTE]
-> `rapira pack` osadza Twoją aplikację w bazowym pliku binarnym i nie dołącza bibliotek współdzielonych. Przekaż [statyczną binarkę wydania dla Linuksa](/pl/docs/intro/installation/#static-linux) do `--base`, aby uzyskać jeden samowystarczalny plik z osadzonym PHP. Jeśli bazowy plik binarny linkuje się dynamicznie z `libphp.so`, utrzymuj pasującą `libphp.so` na hoście albo uruchamiaj w pasującym obrazie kontenera `ghcr.io/rapira-rs/rapira`.
+> `rapira pack` osadza Twoją aplikację w bazowym pliku binarnym i nie dołącza bibliotek współdzielonych. Przekaż [statyczną binarkę wydania dla Linuksa](/pl/docs/intro/installation/#static-linux) do `--base`, aby uzyskać jeden samowystarczalny plik z osadzonym PHP. Jeśli bazowy plik binarny linkuje się dynamicznie z `libphp.so`, utrzymuj pasującą `libphp.so` na hoście. Możesz też uruchamiać go w obrazie `ghcr.io/rapira-rs/rapira` z tą samą wersją pomocniczą PHP i biblioteką C.
 
 ## Obsługiwane cele i limity paczki
 

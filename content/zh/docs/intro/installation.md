@@ -57,7 +57,7 @@ PHP 二进制接口（ABI）会在次版本之间发生变化。每个 `rapira` 
 - **macOS：**[Homebrew](#homebrew)（PHP 8.5 和 PHP 8.6）以及适用于 macOS 26 或更高版本的 Apple Silicon（`aarch64`）`.tar.gz` 归档文件。
 - **Windows：**适用于 `x86_64`（Windows 10、Windows 11、Windows Server）和 `arm64`（Windows 11）的 PowerShell 安装脚本和 `.zip` 归档文件。
 
-在 Rapira v0.12.0 及更高版本中，Linux `x86_64` 和 `arm64` 软件包、归档文件、静态二进制文件和 Docker 镜像使用配置文件引导优化（PGO）。CI 会在真实的 HTTP、gRPC 和数据库工作负载上采集每个原生配置文件。macOS 和 Windows 构建不使用 PGO。
+在 Rapira v0.12.0 及更高版本中，Linux `x86_64` 和 `arm64` 软件包、归档文件、静态二进制文件和 glibc Docker 镜像（`trixie` 和 `distroless`）使用配置文件引导优化（PGO）。CI 在真实的 HTTP、gRPC 和数据库工作负载上采集每个原生配置文件。Alpine（`musl`）、macOS 和 Windows 构建不使用 PGO。
 
 安装前，请根据对应的 `SHA256SUMS.txt` 文件校验每个下载文件。请参阅[验证校验和](#verifying-checksums)。
 
@@ -270,7 +270,7 @@ if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $expected) { throw "Checksum
 
 ## Docker {#docker}
 
-`ghcr.io/rapira-rs/rapira` 镜像基于 Debian Trixie 上的[官方 PHP 镜像](https://hub.docker.com/_/php)构建：`php:8.4-zts-trixie`、`php:8.5-zts-trixie` 和 `php:8.6-cli-trixie`。官方 PHP 8.6 CLI 镜像已包含 ZTS 和 embed 库。请直接在该镜像之上添加你的应用：
+`ghcr.io/rapira-rs/rapira` 仓库发布适用于 PHP 8.4、8.5 和 8.6 的多架构镜像（`linux/amd64` 和 `linux/arm64`）。可选套件为 Debian Trixie（`trixie`，默认）、Alpine（`alpine`、`musl`）和 Distroless Debian 13（`distroless`、`nonroot`）。标准 `trixie` 和 `alpine` 镜像基于[官方 PHP 镜像](https://hub.docker.com/_/php)构建：Debian 使用 `php:8.4-zts-trixie`、`php:8.5-zts-trixie` 和 `php:8.6-cli-trixie`，Alpine 使用 `php:8.4-zts-alpine`、`php:8.5-zts-alpine` 和 `php:8.6-cli-alpine`。官方 PHP 8.6 CLI 镜像已包含 ZTS 和 embed 库。请直接在该镜像之上添加你的应用：
 
 > [!NOTE]
 > **从 v0.9 升级？** 该镜像现在是一个完整的 Debian Trixie ZTS PHP 镜像，而不再是用于 `COPY --from` 的 `scratch` 产物镜像。请参阅[破坏性变更与升级指南](/zh/docs/releases/#v0-10-0-breaking-changes)。
@@ -291,11 +291,11 @@ entrypoint = "/app/public/index.php"
 mode = "classic"
 ```
 
-镜像包含 `/usr/local/bin/rapira`、位于 `/usr/local` 下的 PHP 以及 `/usr/local/lib/libphp.so`。`PHP_VERSION` 保存准确的 PHP 补丁版本。在 PHP 8.4 上，OPcache 作为 `opcache.so` 分发并附带启用它的 INI 文件；在 PHP 8.5 和 PHP 8.6 上，OPcache 直接内置于 `libphp.so` 中。标准镜像保留了 `/usr/local/bin/php`，用于运行 `bin/console` 和 `artisan` 等 CLI 命令，但不包含 Composer。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
+每个镜像都包含 `/usr/local/bin/rapira`、`/usr/local/lib/libphp.so`、随附扩展以及 `/usr/local/etc/php/conf.d`。`PHP_VERSION` 常量保存准确的 PHP 补丁版本，标准 `trixie` 和 `alpine` 镜像还会设置 `PHP_VERSION` 环境变量。在 PHP 8.4 上，OPcache 作为 `opcache.so` 分发并附带启用它的 INI 文件；在 PHP 8.5 和 PHP 8.6 上，OPcache 内置于 `libphp.so` 中。标准 `trixie` 和 `alpine` 镜像保留 `/usr/local/bin/php`，用于运行 CLI 命令（例如 `bin/console` 和 `artisan`），但不包含 Composer。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
 
 所有镜像都包含 `bcmath`、`intl`、`mbstring`、`pdo_pgsql`、`pgsql` 和 `sodium`。PHP 8.6 镜像使用 `--disable-mbregex` 构建 `mbstring`（不含 Oniguruma）。PHP 8.4 和 PHP 8.5 镜像还包含 `igbinary`。Rapira 不随附 `redis` 扩展。
 
-标准镜像保留官方 PHP 辅助脚本：`docker-php-ext-install`、`docker-php-ext-enable`、`docker-php-ext-configure`、`docker-php-source` 和 `docker-php-entrypoint`。请仅安装兼容 ZTS 的扩展：
+标准 `trixie` 和 `alpine` 镜像保留官方 PHP 辅助脚本：`docker-php-ext-install`、`docker-php-ext-enable`、`docker-php-ext-configure`、`docker-php-source` 和 `docker-php-entrypoint`。请仅安装兼容 ZTS 的扩展：
 
 ```dockerfile
 FROM ghcr.io/rapira-rs/rapira:php8.6
@@ -303,34 +303,43 @@ RUN docker-php-ext-install pdo_mysql
 COPY . /app
 ```
 
-PHP 8.6 镜像不含 `pecl` 和 `pear`，与官方 PHP 8.6 镜像保持一致。如需安装 `mongodb` 和 `amqp` 等扩展，请在 PHP 8.6 上使用 [PIE](https://github.com/php/pie)，或在 PHP 8.4 和 8.5 上使用 `pecl`。请参阅[标准 Docker 镜像](/zh/docs/php-extensions/#standard-docker)。
+PHP 8.6 镜像不含 `pecl` 和 `pear`，与官方 PHP 8.6 镜像保持一致。对于第三方扩展（例如 `mongodb` 和 `amqp`），请在 PHP 8.6 上使用 [PIE](https://github.com/php/pie)，或在 PHP 8.4 和 8.5 上使用 `pecl`。请参阅[标准 Docker 镜像](/zh/docs/php-extensions/#standard-docker)。
 
-在 Rapira v0.12.0 及更高版本以及 nightly 构建中，`amd64` 和 `arm64` 架构的标准镜像和 Distroless 镜像均使用原生 Linux PGO 配置文件。如果新的 Rust 工具链发布时还没有匹配的配置文件，nightly 镜像会回退到非 PGO 编译。Docker 仅在编译期间挂载配置文件，因此配置文件不会进入镜像层。
+在 Rapira v0.12.0 及更高版本以及 nightly 构建中，`amd64` 和 `arm64` 架构的 glibc Docker 镜像（`trixie` 和 `distroless`）均使用原生 Linux PGO 配置文件。Alpine（`musl`）镜像不使用 PGO。如果新的 Rust 工具链发布时还没有匹配的配置文件，nightly glibc 镜像会回退到非 PGO 编译。Docker 仅在编译期间挂载配置文件，因此配置文件不会进入镜像层。
 
-每个标签都标明其 PHP 次版本，并支持 `amd64` 和 `arm64`：
+所有已发布的标签均为多架构 OCI 镜像索引（`linux/amd64` 和 `linux/arm64`）。默认套件为 `trixie`，简写标签的默认 PHP 版本为 `8.6`：
 
 | 标签 | 目标 |
 | --- | --- |
-| `X.Y.Z-php8.4`、`X.Y.Z-php8.5`、`X.Y.Z-php8.6` | 单个版本发布。对于最新版本，上游 PHP 更新会将该标签移动到新构建。 |
-| `X.Y-php8.4`、`X.Y-php8.5`、`X.Y-php8.6` | 对应 `X.Y` 系列的最新稳定版。 |
-| `php8.4`、`php8.5`、`php8.6` | 最新稳定版。 |
-| `nightly-php8.4`、`nightly-php8.5`、`nightly-php8.6` | 最新 nightly 构建。 |
-| `X.Y.Z-php8.4-distroless`、`X.Y.Z-php8.5-distroless`、`X.Y.Z-php8.6-distroless` | 基于 Distroless Debian 13（`nonroot`）的单个版本发布。 |
-| `X.Y-php8.4-distroless`、`X.Y-php8.5-distroless`、`X.Y-php8.6-distroless` | 对应 `X.Y` 系列的最新稳定 Distroless 版本。 |
-| `php8.4-distroless`、`php8.5-distroless`、`php8.6-distroless` | 最新稳定 Distroless 版本。 |
-| `nightly-php8.4-distroless`、`nightly-php8.5-distroless`、`nightly-php8.6-distroless` | 最新 nightly Distroless 构建。 |
+| `X.Y.Z-php<minor>-trixie`、`X.Y.Z-php<minor>-alpine`、`X.Y.Z-php<minor>-distroless` | 特定 PHP 次版本（`8.4`、`8.5`、`8.6`）和套件的单个发布版本。对于最新版本，上游基础镜像更新会将这些标签移动到重新构建的镜像。 |
+| `X.Y-php<minor>-trixie`、`X.Y-php<minor>-alpine`、`X.Y-php<minor>-distroless` | 对应 `X.Y` 版本、PHP 次版本和套件的最新稳定版本。 |
+| `php<minor>-trixie`、`php<minor>-alpine`、`php<minor>-distroless` | 对应 PHP 次版本和套件的最新稳定版本。 |
+| `X.Y.Z-php<minor>`、`X.Y-php<minor>`、`php<minor>` | 各 PHP 次版本的默认套件（`trixie`）别名。 |
+| `X.Y.Z`、`X.Y`、`latest` | v0.12.0 及更高版本中默认 PHP（`8.6`）和默认套件（`trixie`）的简写标签。 |
+| `X.Y.Z-trixie`、`X.Y.Z-alpine`、`X.Y.Z-distroless`、`X.Y-trixie`、`X.Y-alpine`、`X.Y-distroless`、`trixie`、`alpine`、`distroless` | v0.12.0 及更高版本中默认 PHP（`8.6`）的套件简写标签。 |
+| `nightly-php<minor>-trixie`、`nightly-php<minor>-alpine`、`nightly-php<minor>-distroless`、`nightly-php<minor>` | 各 PHP 次版本和套件的最新 nightly 构建（`nightly-php<minor>` 是 `trixie` 的别名）。 |
+| `nightly`、`nightly-trixie`、`nightly-alpine`、`nightly-distroless` | 默认 PHP 次版本（`8.6`）的最新 nightly 构建；`nightly` 是 `trixie` 的别名。 |
 
-registry 还发布特定架构的标签，例如 `X.Y.Z-php8.6-amd64`、`X.Y.Z-php8.6-arm64`、`X.Y.Z-php8.6-distroless-amd64` 和 `X.Y.Z-php8.6-distroless-arm64`。由于每个构建都链接到单个 PHP 次版本 ABI，因此没有 `latest` 标签。
+在 Rapira v0.12.0 及更高版本中，CI 按摘要推送各架构镜像，不再发布 `-amd64` 或 `-arm64` 标签。请在生产环境中固定显式的 PHP 次版本标签（例如 `0.12-php8.6-alpine` 或 `php8.6-distroless`），以防止后续默认 PHP 更新改变你的 PHP ABI。
 
 ### 基础镜像与自动更新 {#base-images}
 
-标准镜像基于[官方 PHP 镜像](https://hub.docker.com/_/php)（`php:8.4-zts-trixie`、`php:8.5-zts-trixie` 和 `php:8.6-cli-trixie`）构建。Distroless 镜像使用 `gcr.io/distroless/cc-debian13:nonroot`。GitHub Actions 工作流会监控这些上游摘要。当基础镜像更新时，CI 会在该摘要上重新构建最新的 Rapira 发布并移动对应标签。无需发布新版 Rapira，镜像即可获得 PHP 补丁与 Debian 修复。
+Debian Trixie 镜像使用[官方 PHP 镜像](https://hub.docker.com/_/php)（`php:8.4-zts-trixie`、`php:8.5-zts-trixie` 和 `php:8.6-cli-trixie`）。Alpine 镜像使用 `php:8.4-zts-alpine`、`php:8.5-zts-alpine` 和 `php:8.6-cli-alpine`。Distroless 镜像使用 `gcr.io/distroless/cc-debian13:nonroot`。GitHub Actions 工作流监控这些上游摘要。当基础镜像更新时，CI 会在该摘要上重新构建最新的 Rapira 发布版本并移动对应标签。无需发布新版 Rapira，镜像即可获得 PHP 补丁和基础操作系统修复。
+
+### Alpine 镜像 {#alpine}
+
+`-alpine` 标签基于官方 PHP Alpine 镜像使用 Alpine Linux（`musl`）。每个镜像都包含 `/usr/local/bin/rapira`、`/usr/local/bin/php`、相同的随附 PHP 扩展、`docker-php-ext-*` 辅助脚本以及用于替代 `apt-get` 的 `apk`。Alpine 镜像比 Debian Trixie 镜像更小，且不使用 PGO。
+
+```dockerfile
+FROM ghcr.io/rapira-rs/rapira:php8.6-alpine
+COPY . /app
+```
 
 ### Distroless 镜像 {#distroless}
 
 `-distroless` 标签使用 `gcr.io/distroless/cc-debian13:nonroot` 作为最终阶段。每个镜像都包含 `/usr/local/bin/rapira`、`/usr/local/lib/libphp.so`、与标准镜像相同的随附 PHP 扩展、`/usr/local/etc/php/conf.d`、CA 证书（`/etc/ssl/certs/ca-certificates.crt`）以及时区数据。容器以 UID `65532`（`nonroot`）运行，工作目录为 `WORKDIR /app`，并启动 `rapira serve /app/rapira.toml`。
 
-Distroless 镜像不包含 `/bin/sh`、`apt`、`php` CLI 和 `docker-php-ext-install`。请在 builder 阶段构建依赖项、Composer 包和框架缓存，再将应用复制到 Distroless 镜像中：
+Distroless 镜像不包含 `/bin/sh`、`apt`、`php` CLI 和 `docker-php-ext-install`。请在 Debian `trixie` builder 阶段（例如 `php8.6` 或 `php8.6-trixie`，而非 `-alpine`）构建依赖项、Composer 包和框架缓存，再将应用复制到 Distroless 镜像中：
 
 ```dockerfile
 FROM ghcr.io/rapira-rs/rapira:php8.6 AS builder
@@ -342,7 +351,7 @@ FROM ghcr.io/rapira-rs/rapira:php8.6-distroless
 COPY --from=builder /app /app
 ```
 
-如需向 Distroless 容器添加 `mongodb` 或 `amqp` 等 PHP 扩展，请在 builder 阶段编译它们，并将 `.so`、`.ini` 以及其他运行时共享库复制到 Distroless 中。请参阅 [Distroless Docker 镜像](/zh/docs/php-extensions/#distroless-docker)和[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
+如需向 Distroless 容器添加 PHP 扩展（例如 `mongodb` 或 `amqp`），请在 Debian `trixie` builder 阶段编译它们，并将 `.so`、`.ini` 以及其他运行时共享库复制到 Distroless 中。请参阅 [Distroless Docker 镜像](/zh/docs/php-extensions/#distroless-docker)和[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
 
 使用只读根文件系统和可写 `/tmp` 挂载运行容器：
 
@@ -356,12 +365,22 @@ Dispatcher 模式默认将 multipart 上传暂存到 `/tmp` 下，因此除非 `
 
 在 PHP 8.5 和 PHP 8.6 上，你可以在 builder 阶段运行 `rapira pack`，然后仅将打包后的二进制文件复制到 Distroless 镜像中，无需 `/app` 目录。请参阅[打包应用](/zh/docs/packing)。
 
+### 验证镜像来源 {#verify-image-provenance}
+
+在 Rapira v0.12.0 及更高版本中，CI 为 GHCR 中的每个 OCI 索引附加已签名的 SLSA v1.0 构建来源证明（build provenance attestation）。Nightly 构建也包含此证明。部署前请使用 [GitHub CLI](https://cli.github.com/) 验证镜像：
+
+```bash
+gh attestation verify oci://ghcr.io/rapira-rs/rapira:latest -R rapira-rs/rapira
+```
+
+将 `latest` 替换为 Rapira v0.12.0 或更新版本的发布标签（例如 `0.12.0`、`php8.6-distroless` 或 `php8.6-alpine`），或 `nightly` 标签（`nightly-alpine`）。
+
 <section class="faq-section">
 <details class="faq-item">
 <summary>nightly 标签指向什么？</summary>
 <div class="faq-answer">
 
-`main` 分支上每次成功的 CI 运行都会发布不可变标签 `X.Y.Z-nightly.<short-sha>-php8.6`，其中 `<short-sha>` 为 7 位提交 SHA。`nightly-php8.6` 指向该构建。registry 保留最新的 10 个 nightly 构建。
+`main` 分支上每次成功的 CI 运行都会发布不可变标签 `X.Y.Z-nightly.<short-sha>-php<minor>-trixie`、`X.Y.Z-nightly.<short-sha>-php<minor>-alpine`、`X.Y.Z-nightly.<short-sha>-php<minor>-distroless` 和 `X.Y.Z-nightly.<short-sha>-php<minor>`，其中 `<short-sha>` 为 7 位提交 SHA。动态别名（例如 `nightly`、`nightly-alpine`、`nightly-distroless` 和 `nightly-php8.6`）指向该构建。registry 保留最新的 10 个 nightly 构建。
 
 </div>
 </details>

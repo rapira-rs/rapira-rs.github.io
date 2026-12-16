@@ -7,11 +7,11 @@ description: Установите дополнительные ZTS-расшир�
 
 ## Стандартный образ Docker {#standard-docker}
 
-Образ `ghcr.io/rapira-rs/rapira` строится на официальных образах ZTS PHP на базе Debian Trixie (`php:8.4-zts-trixie`, `php:8.5-zts-trixie` и `php:8.6-cli-trixie`). Стандартный образ сохраняет `phpize`, `php-config`, заголовочные файлы PHP в `/usr/local/include/php` и инструменты сборки C (`gcc`, `make`, `autoconf` и `pkg-config`). Он также сохраняет официальные вспомогательные скрипты PHP: `docker-php-ext-install`, `docker-php-ext-configure`, `docker-php-ext-enable` и `docker-php-source`. Поскольку `php-config` указывает на сборку ZTS, расширения автоматически компилируются для ZTS.
+`ghcr.io/rapira-rs/rapira` публикует стандартные образы на основе официальных образов ZTS PHP для Debian Trixie (`php:8.4-zts-trixie`, `php:8.5-zts-trixie` и `php:8.6-cli-trixie`, по умолчанию) и Alpine (`php:8.4-zts-alpine`, `php:8.5-zts-alpine` и `php:8.6-cli-alpine`). Оба варианта сохраняют `phpize`, `php-config`, заголовочные файлы PHP в `/usr/local/include/php` и официальные вспомогательные скрипты PHP (`docker-php-ext-install`, `docker-php-ext-configure`, `docker-php-ext-enable` и `docker-php-source`). Образы Debian Trixie включают инструменты сборки C (`gcc`, `make`, `autoconf` и `pkg-config`). Образы Alpine по умолчанию не содержат эти инструменты сборки. `docker-php-ext-install` устанавливает и удаляет `$PHPIZE_DEPS` автоматически. Выполните `apk add --no-cache --virtual .build-deps $PHPIZE_DEPS` перед запуском `pie`, `pecl` или ручной сборкой с `phpize`. Поскольку `php-config` указывает на сборку ZTS, расширения автоматически компилируются для ZTS.
 
 ### Базовые расширения PHP {#core-docker}
 
-Запустите `docker-php-ext-install`, чтобы скомпилировать расширения, входящие в архив исходников PHP, такие как `pdo_mysql`, `gd` или `zip`. Если расширению требуются системные библиотеки, сначала установите нужные пакеты Debian `-dev` с помощью `apt-get`.
+Запустите `docker-php-ext-install`, чтобы скомпилировать расширения, входящие в архив исходников PHP (например, `pdo_mysql`, `gd` или `zip`). Если расширению требуются системные библиотеки, сначала установите нужные пакеты `-dev` с помощью `apt-get` (Debian Trixie) или `apk add --no-cache` (Alpine).
 
 ```dockerfile
 FROM ghcr.io/rapira-rs/rapira:php8.6
@@ -21,10 +21,10 @@ COPY . /app
 
 ### Расширения PECL и PIE {#pecl-pie-docker}
 
-Устанавливайте сторонние расширения вроде `mongodb` и `amqp` с помощью [PIE](https://github.com/php/pie) или `pecl`. В образах PHP 8.6 отсутствуют `pecl` и `pear`, как и в официальном образе `php:8.6-cli-trixie`. Используйте PIE на PHP 8.4, 8.5 и 8.6 либо `pecl` на PHP 8.4 и 8.5.
+Устанавливайте сторонние расширения (например, `mongodb` и `amqp`) с помощью [PIE](https://github.com/php/pie) или `pecl`. В образах PHP 8.6 отсутствуют `pecl` и `pear`, как и в официальных образах PHP 8.6. Используйте PIE на PHP 8.4, 8.5 и 8.6 либо `pecl` на PHP 8.4 и 8.5.
 
 {{< code-group >}}
-{{< code-tab label="PIE (PHP 8.4 - 8.6)" >}}
+{{< code-tab label="PIE на Trixie (PHP 8.4 - 8.6)" >}}
 ```dockerfile
 FROM ghcr.io/rapira-rs/rapira:php8.6
 
@@ -42,7 +42,23 @@ RUN --mount=type=bind,from=ghcr.io/php/pie:bin,source=/pie,target=/usr/local/bin
 COPY . /app
 ```
 {{< /code-tab >}}
-{{< code-tab label="PECL (PHP 8.4 и 8.5)" >}}
+{{< code-tab label="PIE на Alpine (PHP 8.4 - 8.6)" >}}
+```dockerfile
+FROM ghcr.io/rapira-rs/rapira:php8.6-alpine
+
+RUN --mount=type=bind,from=ghcr.io/php/pie:bin,source=/pie,target=/usr/local/bin/pie \
+    set -eux; \
+    apk add --no-cache libsasl rabbitmq-c; \
+    apk add --no-cache --virtual .build-deps \
+        $PHPIZE_DEPS cyrus-sasl-dev openssl-dev rabbitmq-c-dev unzip; \
+    pie install --no-cache php-amqp/php-amqp; \
+    pie install --no-cache mongodb/mongodb-extension; \
+    apk del --no-network .build-deps
+
+COPY . /app
+```
+{{< /code-tab >}}
+{{< code-tab label="PECL на Trixie (PHP 8.4 и 8.5)" >}}
 ```dockerfile
 FROM ghcr.io/rapira-rs/rapira:php8.5
 
@@ -61,14 +77,14 @@ COPY . /app
 {{< /code-tab >}}
 {{< /code-group >}}
 
-- **Монтирование PIE на этапе сборки:** флаг `--mount` монтирует `pie` из `ghcr.io/php/pie:bin` только на время этого шага `RUN`. Установите `unzip` перед `pie install`, чтобы PIE мог распаковывать zip-архивы. PIE компилирует под ZTS и автоматически запускает `docker-php-ext-enable`.
+- **Монтирование PIE на этапе сборки:** флаг `--mount` монтирует `pie` из `ghcr.io/php/pie:bin` только на время этого шага `RUN`. Установите `unzip` перед `pie install`, чтобы PIE мог распаковывать zip-архивы (в Alpine также требуется пакет `unzip`, поскольку BusyBox `unzip` отклоняет порядок опций, который использует PIE). PIE компилирует под ZTS и автоматически запускает `docker-php-ext-enable`.
 - **Запросы PECL:** перенаправьте `/dev/null` в `pecl install`, чтобы интерактивные запросы configure принимали значения по умолчанию. Затем запустите `docker-php-ext-enable` для записи `.ini`-файлов в `/usr/local/etc/php/conf.d/`.
-- **Библиотеки рантайма:** укажите `librabbitmq4` явно в `apt-get install`. Иначе `apt-get purge --auto-remove librabbitmq-dev` удалит библиотеку рантайма, необходимую для `amqp.so`.
+- **Библиотеки рантайма:** явно перечислите пакеты библиотек рантайма (`librabbitmq4` на Debian Trixie; `libsasl` и `rabbitmq-c` на Alpine). Иначе удаление пакетов `-dev` или `.build-deps` убирает разделяемые библиотеки, необходимые скомпилированным расширениям во время выполнения.
 - **Ручная сборка из архива исходников:** расширение также можно собрать из архива с исходниками без `pecl` и PIE. Распакуйте архив в `/usr/src/php/ext/<name>` и запустите `docker-php-ext-install <name>`. Либо скомпилируйте исходники с помощью `phpize`, `./configure`, `make` и `make install`, а затем включите расширение командой `docker-php-ext-enable <name>`.
 
 ## Образ Docker Distroless {#distroless-docker}
 
-Теги Distroless (`-distroless`) используют `gcr.io/distroless/cc-debian13:nonroot` и не содержат `/bin/sh`, `apt`, `phpize`, `pecl` и `docker-php-ext-install`. Скомпилируйте дополнительные расширения на этапе сборки с помощью соответствующего стандартного образа `ghcr.io/rapira-rs/rapira`. Затем перенесите скомпилированные файлы `.so`, файлы `.ini` и все новые разделяемые библиотеки рантайма на этап Distroless:
+Теги Distroless (`-distroless`) используют `gcr.io/distroless/cc-debian13:nonroot` и не содержат `/bin/sh`, `apt`, `phpize`, `pecl` и `docker-php-ext-install`. Скомпилируйте дополнительные расширения на этапе сборки на базе Debian `trixie` с помощью соответствующего образа glibc из `ghcr.io/rapira-rs/rapira` (не `-alpine`). Затем перенесите скомпилированные файлы `.so`, файлы `.ini` и все новые разделяемые библиотеки рантайма на этап Distroless:
 
 ```dockerfile
 FROM ghcr.io/rapira-rs/rapira:php8.6 AS builder
@@ -110,7 +126,7 @@ COPY --from=builder /app /app
 
 Соблюдайте следующие правила при добавлении расширений в образ Distroless:
 
-- **Совпадение минорных версий PHP:** используйте тег этапа сборки в паре с соответствующим тегом Distroless, например `php8.6` и `php8.6-distroless`.
+- **Совпадение минорной версии PHP и библиотеки C:** используйте тег этапа сборки на базе Debian `trixie` в паре с соответствующим тегом Distroless (например, `php8.6` или `php8.6-trixie` с `php8.6-distroless`). Не собирайте расширения для Distroless на этапе `-alpine` (`musl`).
 - **Расширения без новых библиотек C:** расширениям вроде `pdo_mysql` или `apcu` нужны только их файл `.so` в `$(php-config --extension-dir)` и файл `.ini` в `/usr/local/etc/php/conf.d/`.
 - **Расширения с дополнительными библиотеками C:** расширения вроде `amqp` линкуются с внешними библиотеками вроде `librabbitmq.so.4`, которых нет в Distroless. Скопируйте эти библиотеки из вывода `ldd` в `/usr/lib/...`, чтобы PHP смог загрузить расширение.
 - **Символическая ссылка `/lib` в Distroless:** нормализуйте пути `/lib/*` в `/usr/lib/*` перед копированием, чтобы `COPY` не перезаписал символическую ссылку `/lib` в Distroless. Установите права `0644`, чтобы UID `65532` (`nonroot`) мог читать каждый скопированный файл.
@@ -157,7 +173,7 @@ PHPRC=/etc/rapira/php.ini PHP_INI_SCAN_DIR=/etc/rapira/conf.d rapira serve /etc/
 - **Потокобезопасность:** расширение должно быть собрано для ZTS (`TS`), а не NTS.
 - **Минорная версия PHP и Extension API:** компилируйте под ту же минорную версию PHP и тот же номер Extension API.
 - **Тип сборки:** используйте релизную сборку (`no-debug-zts`), а не отладочную сборку PHP.
-- **ОС, архитектура и библиотека C:** обеспечьте совпадение ОС хоста, архитектуры процессора и библиотеки C. Поддерживаемые целевые платформы: Linux glibc (`x86_64` или `aarch64`, но не musl), macOS `aarch64` и Windows MSVC (`x64` или `arm64`).
+- **ОС, архитектура и библиотека C:** обеспечьте совпадение ОС хоста, архитектуры процессора и библиотеки C. Автономные бинарники для Linux, образы Debian Trixie и образы Distroless используют Linux glibc (`x86_64` или `aarch64`). Образы Docker Alpine используют Linux musl (`x86_64` или `aarch64`). Сборки для macOS рассчитаны на `aarch64`, а для Windows - на MSVC (`x64` или `arm64`).
 - **Библиотеки рантайма на хосте:** установите все разделяемые библиотеки C, с которыми расширение слинковано динамически (например, `librabbitmq.so.4` для `amqp` или `libssl.so.3` на хостах со статическим бинарником).
 
 Подберите номер Extension API для вашей версии PHP:
@@ -168,7 +184,7 @@ PHPRC=/etc/rapira/php.ini PHP_INI_SCAN_DIR=/etc/rapira/conf.d rapira serve /etc/
 | PHP 8.5 | `20250925` (`no-debug-zts-20250925`) |
 | PHP 8.6 | `20261112` (`no-debug-zts-20261112`) |
 
-Собирайте совместимые `.so`-расширения для Linux внутри соответствующего Docker-образа `ghcr.io/rapira-rs/rapira`. Либо используйте готовые бинарники ZTS с совпадающим номером Extension API. Проверьте загрузку расширения с помощью `extension_loaded()` или `phpinfo()`. При ошибках загрузки модулей проверяйте stderr при запуске.
+Собирайте `.so`-расширения для Linux внутри соответствующего образа `ghcr.io/rapira-rs/rapira` (`trixie` для целей на базе glibc и Distroless или `alpine` для Alpine). Либо используйте готовые бинарники ZTS с совпадающим номером Extension API и библиотекой C. Проверьте загрузку расширения с помощью `extension_loaded()` или `phpinfo()`. При ошибках загрузки модулей проверяйте stderr при запуске.
 
 ## Статическая компиляция из исходников {#from-source}
 

@@ -511,7 +511,9 @@ Rapira 在启动时加载一次令牌文件，并以常量时间比较 SHA-256 �
 
 客户端使用 `grpc-timeout`（gRPC、gRPC-Web）或 `connect-timeout-ms`（Connect）设置超时。`grpc.default_timeout_secs` 在客户端未指定超时时设置兜底截止时间，而 `grpc.max_timeout_secs` 用于限制客户端超时上限。两者默认均未设置（无截止时间且无读取请求限时）；面对不可信客户端时请同时设置两者。截止时间适用于一元调用、PHP 服务端流、内置的 `grpc.health.v1.Health/Watch` 以及内置反射流。
 
-`$call->getContext()->deadline` 保存秒级 Unix 时间戳形式的截止时间，或 `null`。`receivedAt` 保存 Rapira 读完请求消息的时间戳。
+`$call->getContext()->deadline` 保存以秒为单位的 Unix 时间戳形式的截止时间，或 `null`。`receivedAt` 保存 Rapira 读完请求消息时的 Unix 时间戳，此时尚未转换 JSON。
+
+截止时间适用于 JSON 转换和一元响应压缩。对于 PHP 响应流，Rapira 在发送响应标头、每条消息和最终成功状态之前都会检查截止时间。即使 PHP 在截止时间之前完成处理，读取缓慢的客户端仍可能收到 `DEADLINE_EXCEEDED`。
 
 测试两秒截止时间：
 
@@ -606,7 +608,7 @@ curl -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:50051/grpc.hea
 - 无效的 Connect JSON 会在 PHP 运行前返回 `INVALID_ARGUMENT`。JSON 解码器忽略未知字段，但会拒绝未知枚举名称。
 - 带有 `option idempotency_level = NO_SIDE_EFFECTS;` 的方法也接受 Connect `GET` 请求。
 - 消息支持 gzip 压缩；其他编码返回 `UNIMPLEMENTED`。
-- PHP 服务请求具有固定的 4 MiB 请求体限制和 4 MiB 解压后消息限制（超出限制返回 `RESOURCE_EXHAUSTED`）。
+- PHP 服务接受最大为 4 MiB 的请求消息。Rapira 在解压后检查消息大小，超出限制时返回 `RESOURCE_EXHAUSTED`。
 - 无法编码为 Connect JSON 的 PHP 响应会返回 `INTERNAL` 并记录警告（二进制 protobuf 跳过 JSON 转换）。
 - Connect JSON 请求解码将每个字段的已解码元素内存限制为 32 MiB，并将 protobuf 嵌套深度限制为 100。超出任一限制的请求会在 PHP 运行前返回 `INVALID_ARGUMENT`。面向不可信客户端时，请在 Rapira 前部署代理以限制解压后的请求大小。
 - `$call->getContext()->tls` 始终为 `null`。请在代理处终结 TLS（原生 gRPC 需配置代理以 HTTP/2 回源到 Rapira）。
@@ -633,7 +635,7 @@ Windows 提供相同的 gRPC 监听器、`[grpc.auth]` 拦截器和 PHP API，�
 <summary>入站大小限制如何生效？</summary>
 <div class="faq-answer">
 
-4 MiB 的请求体限制包含 5 字节的消息帧前缀。内置的健康检查和反射服务将入站消息限制为 16 KiB。这两个限制均不限制响应大小。
+Rapira 接受解压前大小不超过 4 MiB 加 5 字节的请求体。gRPC 请求、gRPC-Web 请求和 Connect 服务端流式请求都使用 5 字节的帧前缀。此前缀不计入 4 MiB 的消息大小限制。Connect 一元请求没有帧前缀。内置的健康检查和反射服务将入站消息限制为 16 KiB。这些限制仅适用于请求。
 
 </div>
 </details>

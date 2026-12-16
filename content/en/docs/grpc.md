@@ -511,7 +511,9 @@ Rapira loads the token file once at startup and compares SHA-256 digests in cons
 
 Clients set timeouts with `grpc-timeout` (gRPC, gRPC-Web) or `connect-timeout-ms` (Connect). `grpc.default_timeout_secs` sets a fallback deadline when clients send none, and `grpc.max_timeout_secs` caps client timeouts. Both default to unset (no deadline and no request-read time limit); set both for untrusted clients. Deadlines apply to unary calls, PHP server streams, built-in `grpc.health.v1.Health/Watch`, and built-in reflection streams.
 
-`$call->getContext()->deadline` holds the deadline as a Unix timestamp in seconds or `null`. `receivedAt` holds the timestamp when Rapira finished reading the request message.
+`$call->getContext()->deadline` holds the deadline as a Unix timestamp in seconds or `null`. `receivedAt` holds the Unix timestamp when Rapira finishes reading the request message, before JSON conversion.
+
+The deadline applies to JSON conversion and compression of unary responses. For PHP streams, Rapira checks the deadline before it sends the response headers, each message and the final success status. A slow client can receive `DEADLINE_EXCEEDED` even if PHP finishes before the deadline.
 
 Test a two-second deadline:
 
@@ -606,7 +608,7 @@ curl -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:50051/grpc.hea
 - Invalid Connect JSON returns `INVALID_ARGUMENT` before PHP runs. The JSON decoder ignores unknown fields but rejects unknown enum names.
 - Methods with `option idempotency_level = NO_SIDE_EFFECTS;` also accept Connect `GET` requests.
 - Messages support gzip compression; other encodings return `UNIMPLEMENTED`.
-- PHP service requests have fixed 4 MiB body and 4 MiB decompressed-message limits (`RESOURCE_EXHAUSTED` above the limit).
+- PHP services accept request messages up to 4 MiB. Rapira checks the message size after decompression and returns `RESOURCE_EXHAUSTED` for larger messages.
 - A PHP response that fails Connect JSON encoding returns `INTERNAL` and logs a warning (binary protobuf skips JSON conversion).
 - Connect JSON request decoding limits decoded element memory to 32 MiB per field and protobuf nesting depth to 100. Requests that exceed either limit return `INVALID_ARGUMENT` before PHP runs. For untrusted clients, put a proxy in front of Rapira to limit decompressed request size.
 - `$call->getContext()->tls` is always `null`. Terminate TLS at a proxy (using HTTP/2 upstream to Rapira for native gRPC).
@@ -633,7 +635,7 @@ Add [`rapira.stub.php`](https://github.com/rapira-rs/rapira/blob/main/crates/sap
 <summary>How do incoming size limits apply?</summary>
 <div class="faq-answer">
 
-The 4 MiB request-body limit includes the five-byte message frame prefix. Built-in health and reflection services limit incoming messages to 16 KiB. Neither limit restricts response size.
+Rapira accepts request bodies up to 4 MiB plus five bytes before decompression. gRPC, gRPC-Web and Connect server-streaming requests use a five-byte frame prefix. This prefix does not count toward the 4 MiB message limit. Unary Connect requests have no frame prefix. The built-in health and reflection services limit incoming messages to 16 KiB. These limits apply only to requests.
 
 </div>
 </details>

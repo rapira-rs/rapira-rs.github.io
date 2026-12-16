@@ -75,14 +75,15 @@ max_body_size_mb = 8
 
 Buforowanie odpowiedzi zależy od trybu wykonania:
 
-- **Tryby Classic i Worker:** Rapira buforuje pełną odpowiedź w pamięci i wysyła ją po zakończeniu żądania lub wywołaniu `rapira_finish_request()`. Jeśli bufor przekroczy 1 GiB, Rapira przerywa żądanie z niekompletną odpowiedzią. Funkcja PHP `flush()` nie strumieniuje danych do klienta.
+- **Tryby Classic i Worker:** Rapira buforuje odpowiedź w pamięci do 1 GiB do zakończenia skryptu lub wywołania `rapira_finish_request()`. Wywołanie PHP `flush()` lub włączenie `ob_implicit_flush(true)` natychmiast wysyła nagłówek odpowiedzi i zbuforowane bajty oraz rozpoczyna strumieniowanie. Po pierwszym wywołaniu `flush()` Rapira łączy zapisy do 64 KiB, opróżnia bufor przy każdym `flush()` i przesyła większe zapisy bezpośrednio. Jeśli odpowiedź bez `flush()` przekroczy 1 GiB, Rapira przerywa żądanie z niekompletną odpowiedzią.
 - **Tryb Dispatcher:** Rapira wysyła nagłówek przy pierwszym zapisie treści lub `Exchange::flush()`, a następnie strumieniuje każdy fragment w miarę jego zapisywania przez PHP.
 
 `http.write_timeout_secs` (domyślnie `30` sekund) ogranicza czas, przez jaki pojedynczy zapis do klienta może stać w miejscu, zanim Rapira zamknie połączenie.
 
 Rapira kontroluje ramkowanie wiadomości HTTP. Usuwa `Content-Length` oraz nagłówki specyficzne dla połączenia (`Transfer-Encoding`, `Connection`, `Keep-Alive`, `Upgrade`, `Trailer`, `TE`, `Proxy-Connection`; [RFC 9110 §7.6.1](https://www.rfc-editor.org/rfc/rfc9110#section-7.6.1)). Usuwa także każdy nagłówek wymieniony w `Connection`. Następnie Rapira stosuje własne ramkowanie, dzięki czemu `Connection: content-length` nie może zepsuć granic wiadomości:
 
-- **Tryby Classic i Worker:** ustawia `Content-Length` na długość zbuforowanej treści.
+- **Tryby Classic i Worker (bez `flush()`):** ustawia `Content-Length` na długość zbuforowanej treści.
+- **Tryby Classic i Worker (strumieniowane przez `flush()`):** używa poprawnego zadeklarowanego nagłówka `Content-Length`, gdy PHP go wyśle, albo kodowania transferu chunked w HTTP/1.1 (zakończenia przez zamknięcie połączenia w HTTP/1.0). Jeśli strumień zakończy się przed zadeklarowanym `Content-Length`, Rapira zamyka połączenie. Jeśli PHP zapisze powyżej tej długości, Rapira zapisuje ostrzeżenie w logu i odrzuca nadmiarowe bajty.
 - **Tryb Dispatcher z zadeklarowanym `Content-Length`:** używa zadeklarowanej długości. Jeśli treść skończy się przedwcześnie, Rapira zamyka połączenie. Jeśli PHP zapisze powyżej zadeklarowanej długości, Rapira wysyła tylko mieszczące się bajty, kończy odpowiedź i rzuca `ContentLengthExceededError`.
 - **Tryb Dispatcher z pojedynczym końcowym zapisem:** oblicza `Content-Length` automatycznie, gdy pierwsze `writeBody()` lub `sendFile()` kończy odpowiedź przed wysłaniem nagłówka przez Rapirę. Odpowiedź zawierająca wyłącznie trailery dostaje `Content-Length: 0`.
 - **Strumieniowanie w trybie Dispatcher lub wczesne `flush()`:** używa kodowania transferu chunked w HTTP/1.1 oraz zamyka połączenie po treści w HTTP/1.0.
@@ -92,6 +93,8 @@ Dla odpowiedzi `204` i `304` Rapira zawsze usuwa `Content-Length` i nie wysyła 
 Rapira przekazuje pozostałe nagłówki PHP bez zmian, w tym powtarzane nagłówki `Set-Cookie`, `Vary` i `Link`. W trybach Classic i Worker nieprawidłowe nagłówki odpowiedzi są odrzucane z wpisem logu `debug`, podczas gdy reszta odpowiedzi nadal zostaje wysłana. Rapira nie emituje tymczasowych odpowiedzi `1xx` (`103 Early Hints`) ani trailerów HTTP z PHP.
 
 Jeśli worker zatrzyma się lub napotka błąd krytyczny po rozpoczęciu wyjścia, Rapira przerywa połączenie bez terminatora. Nieprzechwycony wyjątek w trybie Worker po rozpoczęciu wyjścia działa tak samo, dzięki czemu klient wykrywa niekompletną odpowiedź.
+
+W trybach Classic i Worker `flush()` uruchamia zarejestrowany callback `header_register_callback()` i blokuje nagłówki odpowiedzi (`headers_sent()` zwraca `true`). Gdy klient rozłączy się podczas zapisu strumieniowego, `connection_aborted()` zwraca `1`, a Rapira zatrzymuje PHP, chyba że ustawiono `ignore_user_abort(true)`.
 
 ## Odpowiedzi błędów
 

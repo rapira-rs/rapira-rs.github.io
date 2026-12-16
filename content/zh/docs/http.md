@@ -75,14 +75,15 @@ max_body_size_mb = 8
 
 响应缓冲取决于执行模式：
 
-- **Classic 和 Worker 模式：**Rapira 将完整响应缓存在内存中，并在请求结束或调用 `rapira_finish_request()` 时发送。若缓冲区超过 1 GiB，Rapira 会中止请求并返回不完整的响应。PHP `flush()` 不会向客户端流式传输数据。
+- **Classic 和 Worker 模式：**Rapira 在内存中将响应缓冲至最多 1 GiB，直到脚本结束或调用 `rapira_finish_request()`。调用 PHP `flush()` 或启用 `ob_implicit_flush(true)` 会立即发送响应头和已缓冲字节并开始流式传输。首次刷新后，Rapira 将写入合并至 64 KiB，每次调用 `flush()` 时清空缓冲，并直接流式发送更大的写入。如果未刷新的响应超过 1 GiB，Rapira 会中止请求并返回不完整的响应。
 - **Dispatcher 模式：**Rapira 在第一次写入响应体或调用 `Exchange::flush()` 时发送响应头，并在 PHP 写入每个分块时流式发送。
 
 `http.write_timeout_secs`（默认 `30` 秒）限制单次客户端写入可停滞的最长时间，超时后 Rapira 关闭连接。
 
 Rapira 控制 HTTP 消息分帧。它会移除 `Content-Length` 和逐跳连接头（`Transfer-Encoding`、`Connection`、`Keep-Alive`、`Upgrade`、`Trailer`、`TE`、`Proxy-Connection`；[RFC 9110 §7.6.1](https://www.rfc-editor.org/rfc/rfc9110#section-7.6.1)），同时移除 `Connection` 中列出的任何请求头。随后 Rapira 应用自己的分帧方式，使 `Connection: content-length` 无法破坏消息边界：
 
-- **Classic 和 Worker 模式：**将 `Content-Length` 设为已缓冲的响应体长度。
+- **Classic 和 Worker 模式（未刷新）：**将 `Content-Length` 设为已缓冲的响应体长度。
+- **Classic 和 Worker 模式（使用 `flush()` 流式传输）：**当 PHP 发送有效的 `Content-Length` 头时使用声明的长度，否则在 HTTP/1.1 上使用 chunked 传输编码（在 HTTP/1.0 上通过关闭连接界定）。如果流在达到声明的 `Content-Length` 前结束，Rapira 会关闭连接。如果 PHP 写入超出该长度，Rapira 会记录一条警告并丢弃多余字节。
 - **Dispatcher 模式且声明了 `Content-Length`：**使用声明的长度。如果响应体提前结束，Rapira 关闭连接；如果 PHP 写入超过声明长度，Rapira 仅发送符合长度的字节、结束响应并抛出 `ContentLengthExceededError`。
 - **Dispatcher 模式且单次终结写入：**如果第一次 `writeBody()` 或 `sendFile()` 在 Rapira 发送响应头前直接结束响应，则自动计算 `Content-Length`。仅包含 trailer 的响应会得到 `Content-Length: 0`。
 - **Dispatcher 模式流式写入或提前 `flush()`：**在 HTTP/1.1 上使用 chunked 传输编码，在 HTTP/1.0 上于响应体后关闭连接。
@@ -92,6 +93,8 @@ Rapira 控制 HTTP 消息分帧。它会移除 `Content-Length` 和逐跳连接�
 Rapira 原样转发其他 PHP 响应头，包括重复的 `Set-Cookie`、`Vary` 和 `Link` 头。在 Classic 和 Worker 模式下，无效响应头会被丢弃并记录一条 `debug` 日志，同时继续发送其余响应。Rapira 不会向客户端发送来自 PHP 的 `1xx` 临时响应（如 `103 Early Hints`）或 HTTP trailer。
 
 如果 worker 在输出开始后停止或遇到致命错误，Rapira 会直接切断连接而不发送结束标记。Worker 模式下输出开始后的未捕获异常也是如此，使客户端能检测到响应不完整。
+
+在 Classic 和 Worker 模式下，`flush()` 会运行已注册的 `header_register_callback()` 处理函数并锁定响应头（`headers_sent()` 返回 `true`）。当客户端在流式写入期间断开连接时，`connection_aborted()` 返回 `1`，除非设置了 `ignore_user_abort(true)`，否则 Rapira 会停止执行 PHP。
 
 ## 错误响应
 

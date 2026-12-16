@@ -78,7 +78,7 @@ Obiekty utworzone poza handlerem utrzymują się do zakończenia cyklu aplikacji
 
 Każda instancja aplikacji startuje w rozwiązanym katalogu skryptu wejściowego, a `chdir()` utrzymuje się w kolejnych żądaniach tej instancji aplikacji. Wywołanie `proc_open()` bez `$cwd` uruchamia proces potomny w katalogu startowym serwera. Przekaż `getcwd()` jako `$cwd`, aby użyć katalogu aplikacji.
 
-Otwieraj `php://input` wewnątrz handlera dla każdego żądania. Ponowne użycie uchwytu z wcześniejszego żądania lub startu może odczytać niewłaściwą treść lub zawieść.
+Otwieraj `php://input` wewnątrz handlera dla każdego żądania. Uchwyt z wcześniejszego żądania nadal odczytuje dane tego żądania. Uchwyt otwarty podczas uruchamiania pozostaje pusty. Po zakończeniu odczytu zamknij uchwyt, aby zwolnić jego odwołanie do treści żądania.
 
 > [!WARNING]
 > Właściwości statyczne, singletony, rejestry i zmiany `ini_set()` utrzymują się między żądaniami. Używaj [trybu Classic](/pl/docs/classic), dopóki aplikacja nie resetuje czysto stanu globalnego.

@@ -78,7 +78,7 @@ Objects created outside the handler persist until the app cycle ends, including 
 
 Each app instance starts in the resolved entry script directory, and `chdir()` persists across later requests of that app instance. Calling `proc_open()` without `$cwd` starts the child in the server startup directory. Pass `getcwd()` as `$cwd` to use the application directory.
 
-Open `php://input` inside the handler for each request. Reusing a handle from an earlier request or boot can read the wrong body or fail.
+Open `php://input` inside the handler for each request. A handle from an earlier request still reads that request's input. A handle that you open at startup stays empty. Close the handle when you finish reading to release its reference to the body.
 
 > [!WARNING]
 > Static properties, singletons, registries, and `ini_set()` changes persist across requests. Use [Classic mode](/docs/classic) until your application resets global state cleanly.

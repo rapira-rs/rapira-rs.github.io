@@ -83,9 +83,15 @@ Rapira 在写入前会校验 `rapira.toml`，并要求包含 `[http]` 或 `[grpc
 
 PHP `open_basedir` 适用于 VFS 文件打开、`stat`、`copy()`、`linkinfo()`、目录读取、`glob()`、`glob://`、`GlobIterator`、`realpath()`、`readlink()`、`chdir()`、`SplFileInfo` 和 `SplFileObject`。
 
+将 `$useIncludePath` 设为 `true`，即可通过 `SplFileObject` 或 `SplFileInfo::openFile()` 搜索 `include_path`。对于绝对路径和以 `./` 或 `../` 开头的路径，PHP 会跳过此搜索。`getPathname()` 会保留传入的名称。
+
+如果传入的路径指向目录，PHP 会在搜索前抛出 `LogicException`。如果只有搜索 `include_path` 才能找到该目录，PHP 可以用只读模式打开它。此时，`fread()` 会返回 `false` 并报告目录读取错误。
+
 ### 支持的 PHP API 与子进程
 
 VFS 挂钩覆盖普通文件流（`fopen`、`file_get_contents`、`parse_ini_file`、`fseek`、`feof`、带 `LOCK_SH`/`LOCK_UN` 的共享 `flock`）、`stat` 函数、`copy`、`linkinfo`、`realpath`、`readlink`、`SplFileInfo` 和 `SplFileObject`。目录遍历涵盖 `opendir`、`scandir`、`DirectoryIterator`、`FilesystemIterator` 和 `RecursiveDirectoryIterator`。模式匹配支持 `glob()`、`glob://` 和 `GlobIterator`（`GLOB_MARK`、`GLOB_NOSORT`、`GLOB_NOCHECK`、`GLOB_NOESCAPE`、`GLOB_BRACE`、`GLOB_ONLYDIR`）。排他锁 `flock(..., LOCK_EX)` 会以 `EROFS` 失败。
+
+使用 `GLOB_BRACE` 时，`glob()` 会按给定顺序处理各个备选模式，并保留重复的匹配项。默认情况下，它会分别对每个模式的匹配项进行排序。`GLOB_NOCHECK` 会将没有匹配项的模式保留在原位置。随后，PHP 会对所有结果（包括这些模式）应用 `open_basedir` 和 `GLOB_ONLYDIR`。
 
 `/app` VFS 仅存在于 Rapira 和 PHP 内部。通过 `proc_open()`、`exec()` 或原生扩展启动的子进程只能看到主机文件系统，并继承主机进程的工作目录。
 

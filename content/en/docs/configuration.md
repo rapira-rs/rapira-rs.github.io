@@ -163,7 +163,7 @@ Sets limits for host-side `multipart/form-data` parsing in Dispatcher mode. Clas
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `dir` | string | system temp directory | Spool directory for uploaded files. Relative paths use the configuration file directory as their base. Rapira creates `rapira-spool-<pid>` (or `rapira-spool-<pid>-<n>` if that name exists) with a shared lock and numbered subdirectories, and removes it at shutdown. Startup cleanup removes stale spool directories only after taking an exclusive lock. |
+| `dir` | string | system temp directory | Base directory for uploads. Relative paths start at the configuration file directory. Each server holds an exclusive lock on `rapira-spool-<pid>` or `rapira-spool-<pid>-<n>` if the name is in use. At startup, Rapira removes stale directories only if it can lock them. At shutdown, Rapira removes its directory after it releases the last upload. |
 | `max_file_size_mb` | integer | `2` | Maximum single file part in MiB. |
 | `max_field_size_kb` | integer | `256` | Maximum single form field in KiB. |
 | `max_files` | integer | `20` | Maximum file parts per request. |

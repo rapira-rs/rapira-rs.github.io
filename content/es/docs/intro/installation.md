@@ -57,7 +57,7 @@ Usa la [página de descargas](/es/download/) para elegir tu sistema operativo, a
 - **macOS:** [Homebrew](#homebrew) (PHP 8.5 y PHP 8.6) y archivos `.tar.gz` para Apple Silicon (`aarch64`) en macOS 26 o posterior.
 - **Windows:** instalador de PowerShell y archivos `.zip` para `x86_64` (Windows 10, Windows 11, Windows Server) y `arm64` (Windows 11).
 
-Los paquetes, archivos comprimidos, binarios estáticos e imágenes Docker de Linux `x86_64` y `arm64` usan Profile-Guided Optimization (PGO) en Rapira v0.12.0 y versiones posteriores. CI recopila cada perfil nativo sobre cargas reales de HTTP, gRPC y base de datos. Las compilaciones de macOS y Windows no usan PGO.
+Los paquetes, archivos comprimidos, binarios estáticos e imágenes Docker glibc (`trixie` y `distroless`) de Linux `x86_64` y `arm64` usan Profile-Guided Optimization (PGO) en Rapira v0.12.0 y versiones posteriores. CI recopila cada perfil nativo sobre cargas reales de HTTP, gRPC y base de datos. Las compilaciones de Alpine (`musl`), macOS y Windows no usan PGO.
 
 Comprueba cada archivo descargado con su archivo `SHA256SUMS.txt` antes de instalar. Consulta [Comprobar las sumas de verificación](#verifying-checksums).
 
@@ -270,7 +270,7 @@ if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $expected) { throw "Checksum
 
 ## Docker {#docker}
 
-La imagen `ghcr.io/rapira-rs/rapira` se basa en las [imágenes oficiales de PHP](https://hub.docker.com/_/php) sobre Debian Trixie: `php:8.4-zts-trixie`, `php:8.5-zts-trixie` y `php:8.6-cli-trixie`. La imagen CLI oficial de PHP 8.6 incluye ZTS y la biblioteca embed. Añade tu aplicación directamente sobre la imagen:
+El repositorio `ghcr.io/rapira-rs/rapira` publica imágenes multiarquitectura (`linux/amd64` y `linux/arm64`) para PHP 8.4, 8.5 y 8.6. Las variantes disponibles son Debian Trixie (`trixie`, predeterminada), Alpine (`alpine`, `musl`) y Distroless Debian 13 (`distroless`, `nonroot`). Las imágenes estándar `trixie` y `alpine` se basan en las [imágenes oficiales de PHP](https://hub.docker.com/_/php): `php:8.4-zts-trixie`, `php:8.5-zts-trixie` y `php:8.6-cli-trixie` para Debian, y `php:8.4-zts-alpine`, `php:8.5-zts-alpine` y `php:8.6-cli-alpine` para Alpine. Las imágenes CLI oficiales de PHP 8.6 incluyen ZTS y la biblioteca embed. Añade tu aplicación directamente sobre la imagen:
 
 > [!NOTE]
 > **¿Actualizas desde v0.9?** La imagen ahora es una imagen completa de PHP ZTS sobre Debian Trixie en lugar de una carga útil `scratch` para `COPY --from`. Consulta [Cambios incompatibles y cómo actualizar](/es/docs/releases/#v0-10-0-breaking-changes).
@@ -291,11 +291,11 @@ entrypoint = "/app/public/index.php"
 mode = "classic"
 ```
 
-La imagen contiene `/usr/local/bin/rapira`, PHP en `/usr/local` y `/usr/local/lib/libphp.so`. `PHP_VERSION` contiene la versión de parche exacta de PHP. En PHP 8.4, OPcache se distribuye como `opcache.so` con un archivo INI que lo activa; en PHP 8.5 y PHP 8.6, OPcache está compilado dentro de `libphp.so`. La imagen estándar conserva `/usr/local/bin/php` para comandos CLI como `bin/console` y `artisan`, pero omite Composer. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
+Cada imagen contiene `/usr/local/bin/rapira`, `/usr/local/lib/libphp.so`, las extensiones incluidas y `/usr/local/etc/php/conf.d`. La constante `PHP_VERSION` contiene la versión de parche exacta de PHP, y las imágenes estándar `trixie` y `alpine` también definen la variable de entorno `PHP_VERSION`. En PHP 8.4, OPcache se distribuye como `opcache.so` con un archivo INI que lo activa. PHP 8.5 y PHP 8.6 compilan OPcache dentro de `libphp.so`. Las imágenes estándar `trixie` y `alpine` conservan `/usr/local/bin/php` para comandos CLI (por ejemplo, `bin/console` y `artisan`), pero omiten Composer. Consulta [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
 
 Todas las imágenes incluyen `bcmath`, `intl`, `mbstring`, `pdo_pgsql`, `pgsql` y `sodium`. Las imágenes de PHP 8.6 compilan `mbstring` con `--disable-mbregex` (sin Oniguruma). Las imágenes de PHP 8.4 y PHP 8.5 también incluyen `igbinary`. Rapira no incluye la extensión `redis`.
 
-Las imágenes estándar conservan los scripts auxiliares oficiales de PHP: `docker-php-ext-install`, `docker-php-ext-enable`, `docker-php-ext-configure`, `docker-php-source` y `docker-php-entrypoint`. Instala solo extensiones compatibles con ZTS:
+Las imágenes estándar `trixie` y `alpine` conservan los scripts auxiliares oficiales de PHP: `docker-php-ext-install`, `docker-php-ext-enable`, `docker-php-ext-configure`, `docker-php-source` y `docker-php-entrypoint`. Instala solo extensiones compatibles con ZTS:
 
 ```dockerfile
 FROM ghcr.io/rapira-rs/rapira:php8.6
@@ -303,34 +303,43 @@ RUN docker-php-ext-install pdo_mysql
 COPY . /app
 ```
 
-Las imágenes de PHP 8.6 omiten `pecl` y `pear`, igual que la imagen oficial de PHP 8.6. Usa [PIE](https://github.com/php/pie) en PHP 8.6, o `pecl` en PHP 8.4 y 8.5, para extensiones como `mongodb` y `amqp`. Consulta [Imagen Docker estándar](/es/docs/php-extensions/#standard-docker).
+Las imágenes de PHP 8.6 omiten `pecl` y `pear`, igual que las imágenes oficiales de PHP 8.6. Usa [PIE](https://github.com/php/pie) en PHP 8.6, o `pecl` en PHP 8.4 y 8.5, para extensiones de terceros (por ejemplo, `mongodb` y `amqp`). Consulta [Imagen Docker estándar](/es/docs/php-extensions/#standard-docker).
 
-Tanto las imágenes estándar como las Distroless para `amd64` y `arm64` usan perfiles PGO nativos de Linux en Rapira v0.12.0 y versiones posteriores, y en las compilaciones nightly. Las imágenes nightly recurren a una compilación sin PGO si se publica una nueva cadena de herramientas de Rust antes de que exista un perfil compatible. Docker monta el perfil solo durante la compilación, por lo que los archivos del perfil no entran en las capas de la imagen.
+Las imágenes Docker glibc (`trixie` y `distroless`) tanto para `amd64` como para `arm64` usan perfiles PGO nativos de Linux en Rapira v0.12.0 y versiones posteriores, y en las compilaciones nightly. Las imágenes de Alpine (`musl`) no usan PGO. Las imágenes nightly con glibc recurren a una compilación sin PGO si se publica una nueva cadena de herramientas de Rust antes de que exista un perfil compatible. Docker monta el perfil solo durante la compilación, por lo que los archivos del perfil no entran en las capas de la imagen.
 
-Cada etiqueta identifica su versión menor de PHP y admite `amd64` y `arm64`:
+Todas las etiquetas publicadas son índices de imágenes OCI multiarquitectura (`linux/amd64` y `linux/arm64`). La variante predeterminada es `trixie` y la versión de PHP predeterminada para las etiquetas abreviadas es `8.6`:
 
 | Etiqueta | Destino |
 | --- | --- |
-| `X.Y.Z-php8.4`, `X.Y.Z-php8.5`, `X.Y.Z-php8.6` | Una versión. Para la versión más reciente, una actualización de PHP mueve esta etiqueta a una nueva compilación. |
-| `X.Y-php8.4`, `X.Y-php8.5`, `X.Y-php8.6` | Versión estable más reciente para esa versión `X.Y`. |
-| `php8.4`, `php8.5`, `php8.6` | Versión estable más reciente. |
-| `nightly-php8.4`, `nightly-php8.5`, `nightly-php8.6` | Compilación nightly más reciente. |
-| `X.Y.Z-php8.4-distroless`, `X.Y.Z-php8.5-distroless`, `X.Y.Z-php8.6-distroless` | Una versión en Distroless Debian 13 (`nonroot`). |
-| `X.Y-php8.4-distroless`, `X.Y-php8.5-distroless`, `X.Y-php8.6-distroless` | Versión estable de Distroless más reciente para esa versión `X.Y`. |
-| `php8.4-distroless`, `php8.5-distroless`, `php8.6-distroless` | Versión estable de Distroless más reciente. |
-| `nightly-php8.4-distroless`, `nightly-php8.5-distroless`, `nightly-php8.6-distroless` | Compilación nightly de Distroless más reciente. |
+| `X.Y.Z-php<minor>-trixie`, `X.Y.Z-php<minor>-alpine`, `X.Y.Z-php<minor>-distroless` | Un release para una versión menor de PHP (`8.4`, `8.5`, `8.6`) y una variante específicas. Para la versión más reciente, una actualización de la imagen base mueve estas etiquetas a una imagen recompilada. |
+| `X.Y-php<minor>-trixie`, `X.Y-php<minor>-alpine`, `X.Y-php<minor>-distroless` | Versión estable más reciente para esa versión `X.Y`, versión menor de PHP y variante. |
+| `php<minor>-trixie`, `php<minor>-alpine`, `php<minor>-distroless` | Versión estable más reciente para esa versión menor de PHP y variante. |
+| `X.Y.Z-php<minor>`, `X.Y-php<minor>`, `php<minor>` | Alias de la variante predeterminada (`trixie`) para cada versión menor de PHP. |
+| `X.Y.Z`, `X.Y`, `latest` | Etiquetas abreviadas de la versión de PHP (`8.6`) y variante (`trixie`) predeterminadas en v0.12.0 y versiones posteriores. |
+| `X.Y.Z-trixie`, `X.Y.Z-alpine`, `X.Y.Z-distroless`, `X.Y-trixie`, `X.Y-alpine`, `X.Y-distroless`, `trixie`, `alpine`, `distroless` | Etiquetas abreviadas de variante para la versión de PHP predeterminada (`8.6`) en v0.12.0 y versiones posteriores. |
+| `nightly-php<minor>-trixie`, `nightly-php<minor>-alpine`, `nightly-php<minor>-distroless`, `nightly-php<minor>` | Compilación nightly más reciente para cada versión menor de PHP y variante (`nightly-php<minor>` es un alias de `trixie`). |
+| `nightly`, `nightly-trixie`, `nightly-alpine`, `nightly-distroless` | Compilación nightly más reciente para la versión menor de PHP predeterminada (`8.6`); `nightly` es un alias de `trixie`. |
 
-El registro también publica etiquetas específicas por arquitectura, como `X.Y.Z-php8.6-amd64`, `X.Y.Z-php8.6-arm64`, `X.Y.Z-php8.6-distroless-amd64` y `X.Y.Z-php8.6-distroless-arm64`. No existe etiqueta `latest` porque cada compilación se enlaza con una única versión menor de ABI de PHP.
+En Rapira v0.12.0 y versiones posteriores, CI sube las imágenes por arquitectura mediante digest y no publica etiquetas `-amd64` ni `-arm64`. Fija una etiqueta explícita con la versión menor de PHP en producción (por ejemplo, `0.12-php8.6-alpine` o `php8.6-distroless`). Esto evita que una actualización futura de la versión predeterminada de PHP cambie tu ABI de PHP.
 
 ### Imágenes base y actualizaciones automáticas {#base-images}
 
-Las imágenes estándar se basan en las [imágenes oficiales de PHP](https://hub.docker.com/_/php) (`php:8.4-zts-trixie`, `php:8.5-zts-trixie` y `php:8.6-cli-trixie`). Las imágenes Distroless usan `gcr.io/distroless/cc-debian13:nonroot`. Un flujo de trabajo de GitHub Actions supervisa esos digests de origen. Cuando se actualiza una imagen base, CI reconstruye la versión más reciente de Rapira sobre ese digest y actualiza sus etiquetas. Las imágenes reciben parches de PHP y correcciones de Debian sin necesidad de un nuevo release de Rapira.
+Las imágenes de Debian Trixie usan las [imágenes oficiales de PHP](https://hub.docker.com/_/php) (`php:8.4-zts-trixie`, `php:8.5-zts-trixie` y `php:8.6-cli-trixie`). Las imágenes de Alpine usan `php:8.4-zts-alpine`, `php:8.5-zts-alpine` y `php:8.6-cli-alpine`. Las imágenes Distroless usan `gcr.io/distroless/cc-debian13:nonroot`. Un flujo de trabajo de GitHub Actions supervisa esos digests de origen. Cuando se actualiza una imagen base, CI reconstruye la versión más reciente de Rapira sobre ese digest y actualiza sus etiquetas. Las imágenes reciben parches de PHP y correcciones del sistema operativo base sin necesidad de un nuevo release de Rapira.
+
+### Imágenes Alpine {#alpine}
+
+Las etiquetas `-alpine` usan Alpine Linux (`musl`) con las imágenes oficiales de PHP Alpine. Cada imagen incluye `/usr/local/bin/rapira`, `/usr/local/bin/php`, las mismas extensiones de PHP incluidas, los scripts auxiliares `docker-php-ext-*` y `apk` en lugar de `apt-get`. Las imágenes de Alpine son más pequeñas que las imágenes de Debian Trixie y no usan PGO.
+
+```dockerfile
+FROM ghcr.io/rapira-rs/rapira:php8.6-alpine
+COPY . /app
+```
 
 ### Imágenes Distroless {#distroless}
 
 Las etiquetas `-distroless` usan `gcr.io/distroless/cc-debian13:nonroot` como etapa final. Cada imagen contiene `/usr/local/bin/rapira`, `/usr/local/lib/libphp.so`, las mismas extensiones de PHP que la imagen estándar, `/usr/local/etc/php/conf.d`, certificados de CA (`/etc/ssl/certs/ca-certificates.crt`) y datos de zona horaria. El contenedor se ejecuta con UID `65532` (`nonroot`) con `WORKDIR /app` e inicia `rapira serve /app/rapira.toml`.
 
-Las imágenes Distroless omiten `/bin/sh`, `apt`, el CLI de `php` y `docker-php-ext-install`. Compila dependencias, paquetes de Composer y cachés del framework en una etapa de compilación. Después copia la aplicación en la imagen Distroless:
+Las imágenes Distroless omiten `/bin/sh`, `apt`, el CLI de `php` y `docker-php-ext-install`. Compila dependencias, paquetes de Composer y cachés del framework en una etapa de compilación Debian `trixie` (por ejemplo, `php8.6` o `php8.6-trixie`, no `-alpine`). Después copia la aplicación en la imagen Distroless:
 
 ```dockerfile
 FROM ghcr.io/rapira-rs/rapira:php8.6 AS builder
@@ -342,7 +351,7 @@ FROM ghcr.io/rapira-rs/rapira:php8.6-distroless
 COPY --from=builder /app /app
 ```
 
-Para añadir extensiones de PHP como `mongodb` o `amqp` a un contenedor Distroless, compílalas en la etapa de compilación. Copia los archivos `.so`, `.ini` y cualquier biblioteca compartida de runtime adicional en Distroless. Consulta [Imagen Docker Distroless](/es/docs/php-extensions/#distroless-docker) y [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
+Para añadir extensiones de PHP (por ejemplo, `mongodb` o `amqp`) a un contenedor Distroless, compílalas en la etapa de compilación Debian `trixie`. Copia los archivos `.so`, `.ini` y cualquier biblioteca compartida de runtime adicional en Distroless. Consulta [Imagen Docker Distroless](/es/docs/php-extensions/#distroless-docker) y [Ejecutar comandos CLI de PHP](/es/docs/cli/#php-cli).
 
 Ejecuta el contenedor con un sistema de archivos raíz de solo lectura y un montaje `/tmp` con permisos de escritura:
 
@@ -356,12 +365,22 @@ El modo Dispatcher almacena temporalmente las subidas multiparte en `/tmp` por d
 
 En PHP 8.5 y PHP 8.6, puedes ejecutar `rapira pack` en la etapa de compilación. Después copia solo el binario empaquetado en la imagen Distroless sin directorio `/app`. Consulta [Empaquetar una aplicación](/es/docs/packing).
 
+### Verificar la procedencia de la imagen {#verify-image-provenance}
+
+En Rapira v0.12.0 y versiones posteriores, CI adjunta una atestación firmada de procedencia de compilación SLSA v1.0 a cada índice OCI en GHCR. Las compilaciones nightly también incluyen esta atestación. Verifica una imagen antes del despliegue con [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify oci://ghcr.io/rapira-rs/rapira:latest -R rapira-rs/rapira
+```
+
+Sustituye `latest` por una etiqueta de release de Rapira v0.12.0 o posterior (por ejemplo, `0.12.0`, `php8.6-distroless` o `php8.6-alpine`), o por una etiqueta `nightly` (`nightly-alpine`).
+
 <section class="faq-section">
 <details class="faq-item">
 <summary>¿A qué apunta una etiqueta nightly?</summary>
 <div class="faq-answer">
 
-Cada ejecución correcta de CI en `main` publica una etiqueta inmutable `X.Y.Z-nightly.<short-sha>-php8.6`, donde `<short-sha>` es el SHA corto de siete caracteres del commit. `nightly-php8.6` apunta a esa compilación. El registro conserva las diez compilaciones nightly más recientes.
+Cada ejecución correcta de CI en `main` publica las etiquetas inmutables `X.Y.Z-nightly.<short-sha>-php<minor>-trixie`, `X.Y.Z-nightly.<short-sha>-php<minor>-alpine`, `X.Y.Z-nightly.<short-sha>-php<minor>-distroless` y `X.Y.Z-nightly.<short-sha>-php<minor>`, donde `<short-sha>` es el SHA corto de siete caracteres del commit. Los alias móviles (por ejemplo, `nightly`, `nightly-alpine`, `nightly-distroless` y `nightly-php8.6`) apuntan a esa compilación. El registro conserva las diez compilaciones nightly más recientes.
 
 </div>
 </details>

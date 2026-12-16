@@ -5,7 +5,7 @@ description: 生产环境 Linux systemd unit、配置目录布局、反向代理
 
 本指南展示如何结合 systemd、反向代理、JSON 日志、健康探针和 worker 回收进行生产环境 Linux 部署。请先按[安装](/zh/docs/intro/installation)安装 Rapira。
 
-容器部署请使用 `ghcr.io/rapira-rs/rapira` 或非 root Distroless 标签（`php8.4-distroless`、`php8.5-distroless`、`php8.6-distroless`），配合 `--read-only --tmpfs /tmp:rw,mode=1777`。请始终传入 `--init` 以便 init 进程回收已退出的子进程，并使用容器运行时的重启策略替代 systemd。请参阅 [Docker](/zh/docs/intro/installation#docker) 和 [Distroless 镜像](/zh/docs/intro/installation#distroless)。
+容器部署请使用 `ghcr.io/rapira-rs/rapira`（`trixie`、`alpine` 或非 root `distroless` 标签，例如 `php8.6-distroless` 和 `distroless`），配合 `--read-only --tmpfs /tmp:rw,mode=1777`。请始终传入 `--init` 以便 init 进程回收已退出的子进程，并使用容器运行时的重启策略替代 systemd。请参阅 [Docker](/zh/docs/intro/installation#docker)、[Alpine 镜像](/zh/docs/intro/installation#alpine)和 [Distroless 镜像](/zh/docs/intro/installation#distroless)。
 
 ## systemd unit
 

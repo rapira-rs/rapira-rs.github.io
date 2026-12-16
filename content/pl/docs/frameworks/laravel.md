@@ -116,7 +116,7 @@ Sesje Laravela i tokeny CSRF działają przez skonfigurowany sterownik sesji bez
 
 ## Odpowiedzi
 
-Most obsługuje odpowiedzi buforowane, odpowiedzi strumieniowe (`response()->stream()`) oraz odpowiedzi plikowe (`response()->download()` / `response()->file()`, wysyłane przez `Exchange::sendFile()` w trybie Dispatcher z rezerwą w PHP). Przyrostowe strumieniowanie fragmentów za pomocą `ob_flush()`/`flush()` wymaga trybu Dispatcher; tryby Classic i Worker buforują całą odpowiedź, dopóki handler nie zwróci sterowania lub nie wywoła `rapira_finish_request()`. Wyjście kontrolera z `echo` wypisuje się przed treścią odpowiedzi buforowanych i strumieniowych.
+Most obsługuje odpowiedzi buforowane, odpowiedzi strumieniowe (`response()->stream()`) oraz odpowiedzi plikowe (`response()->download()` / `response()->file()`, wysyłane przez `Exchange::sendFile()` w trybie Dispatcher z rezerwą w PHP). Wywołaj `ob_flush()` oraz `flush()` wewnątrz callbacku strumieniowego, aby przesyłać fragmenty przyrostowo we wszystkich trzech trybach. Wyjście kontrolera z `echo` wypisuje się przed treścią odpowiedzi buforowanych i strumieniowych.
 
 W trybach Classic i Worker most wywołuje [`rapira_finish_request()`](/pl/docs/http#finishing-the-response-early) po wysłaniu odpowiedzi. Middleware terminable i sprzątanie Octane wykonują się wtedy po odebraniu treści przez klienta.
 

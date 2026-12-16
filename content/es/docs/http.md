@@ -75,14 +75,15 @@ max_body_size_mb = 8
 
 El almacenamiento en búfer de la respuesta depende del modo de ejecución:
 
-- **Modos Classic y Worker:** Rapira almacena en búfer la respuesta completa en memoria y la envía al terminar la petición o al llamar a `rapira_finish_request()`. Si el búfer supera 1 GiB, Rapira aborta la petición con una respuesta incompleta. `flush()` de PHP no transmite datos al cliente.
+- **Modos Classic y Worker:** Rapira almacena en búfer la respuesta en memoria hasta 1 GiB hasta que el script termina o llama a `rapira_finish_request()`. Llamar a `flush()` de PHP o activar `ob_implicit_flush(true)` envía de inmediato la cabecera de respuesta y los bytes en búfer e inicia el streaming. Tras el primer `flush()`, Rapira agrupa escrituras hasta 64 KiB, vacía el búfer en cada `flush()` y transmite directamente las escrituras mayores. Si una respuesta sin `flush()` supera 1 GiB, Rapira aborta la petición con una respuesta incompleta.
 - **Modo Dispatcher:** Rapira envía la cabecera con la primera escritura de cuerpo o con `Exchange::flush()`, y luego transmite cada fragmento conforme PHP lo escribe.
 
 `http.write_timeout_secs` (por defecto `30` segundos) limita cuánto puede bloquearse una escritura al cliente antes de que Rapira cierre la conexión.
 
 Rapira controla la delimitación de mensajes HTTP. Elimina `Content-Length` y cabeceras específicas de conexión (`Transfer-Encoding`, `Connection`, `Keep-Alive`, `Upgrade`, `Trailer`, `TE`, `Proxy-Connection`; [RFC 9110 §7.6.1](https://www.rfc-editor.org/rfc/rfc9110#section-7.6.1)). También elimina cualquier cabecera nombrada en `Connection`. Después Rapira aplica su propia delimitación para que `Connection: content-length` no pueda romper los límites de mensaje:
 
-- **Modos Classic y Worker:** Establece `Content-Length` con la longitud del cuerpo en búfer.
+- **Modos Classic y Worker (sin `flush()`):** Establece `Content-Length` con la longitud del cuerpo en búfer.
+- **Modos Classic y Worker (en streaming con `flush()`):** Usa una cabecera `Content-Length` declarada y válida cuando PHP la envía, o codificación chunked en HTTP/1.1 (delimitada por cierre en HTTP/1.0). Si el flujo termina antes de alcanzar un `Content-Length` declarado, Rapira cierra la conexión. Si PHP escribe más allá de esa longitud, Rapira registra una advertencia y descarta los bytes sobrantes.
 - **Modo Dispatcher con `Content-Length` declarado:** Usa la longitud declarada. Si el cuerpo termina antes, Rapira cierra la conexión. Si PHP escribe más allá de la longitud declarada, Rapira envía solo los bytes que caben, finaliza la respuesta y lanza `ContentLengthExceededError`.
 - **Modo Dispatcher con una única escritura final:** Calcula `Content-Length` automáticamente cuando el primer `writeBody()` o `sendFile()` finaliza la respuesta antes de que Rapira envíe la cabecera. Una respuesta solo con trailers recibe `Content-Length: 0`.
 - **Modo Dispatcher en streaming o `flush()` temprano:** Usa codificación chunked en HTTP/1.1 y cierra la conexión tras el cuerpo en HTTP/1.0.
@@ -92,6 +93,8 @@ Para respuestas `204` y `304`, Rapira siempre elimina `Content-Length` y no env�
 Rapira reenvía las demás cabeceras de PHP sin cambios, incluidas cabeceras repetidas `Set-Cookie`, `Vary` y `Link`. En los modos Classic y Worker, las cabeceras de respuesta no válidas se descartan con un registro `debug` mientras el resto de la respuesta se sigue enviando. Rapira no emite respuestas provisionales `1xx` (`103 Early Hints`) ni trailers HTTP desde PHP.
 
 Si un worker se detiene o sufre un error fatal tras empezar la salida, Rapira corta la conexión sin terminador. Una excepción no capturada en modo Worker tras empezar la salida hace lo mismo para que el cliente detecte la respuesta incompleta.
+
+En los modos Classic y Worker, `flush()` ejecuta cualquier manejador de `header_register_callback()` y bloquea las cabeceras de respuesta (`headers_sent()` devuelve `true`). Cuando un cliente se desconecta durante una escritura en streaming, `connection_aborted()` devuelve `1` y Rapira detiene PHP salvo que esté configurado `ignore_user_abort(true)`.
 
 ## Respuestas de error
 

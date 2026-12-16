@@ -62,9 +62,24 @@ Tabela `[http.uploads]` dotyczy wyłącznie trybu Dispatcher. Rapira odrzuca ją
 
 Rapira inicjalizuje PHP raz przed startem workerów, więc wszystkie wątki workerów współdzielą jeden obszar pamięci OPcache. Z włączonym OPcache żądania ponownie używają skompilowanego bajtkodu zamiast ponownej kompilacji niezmienionych skryptów. Reguły przeładowania OPcache opisuje strona [Wdrożenie produkcyjne](/pl/docs/deployment).
 
-## Duże odpowiedzi
+## Strumieniowanie i duże odpowiedzi {#large-responses}
 
-Tryb Classic buforuje całą odpowiedź w pamięci do zakończenia skryptu lub wywołania `rapira_finish_request()`, aż do limitu 1 GiB. Funkcja PHP `flush()` nie przesyła danych strumieniowo do klienta. Dla dużych plików lub odpowiedzi strumieniowych użyj [trybu Dispatcher](/pl/docs/dispatcher#send-a-file) (`Exchange::writeBody()` z `$eos = false` albo `Exchange::sendFile()`) lub nagłówka reverse proxy, takiego jak `X-Accel-Redirect` w nginx. Zobacz [Przesyłanie odpowiedzi](/pl/docs/http#response-transmission).
+Tryb Classic buforuje odpowiedź bez `flush()` w pamięci do zakończenia skryptu lub wywołania `rapira_finish_request()`, aż do limitu 1 GiB. Wywołaj `flush()`, aby natychmiast wysłać nagłówki i strumieniować fragmenty bez ograniczenia 1 GiB. Włączenie `ob_implicit_flush(true)` opróżnia wyjście po każdym zapisie.
+
+```php
+<?php
+// stream.php
+header('Content-Type: text/event-stream');
+header('Cache-Control: no-cache');
+
+for ($i = 1; $i <= 3; $i++) {
+    echo "data: event {$i}\n\n";
+    flush();
+    sleep(1);
+}
+```
+
+Gdy buforowanie wyjścia PHP jest aktywne (`ob_start()`), wywołaj `ob_flush()` przed `flush()`. Do strumieniowania plików bez kopiowania (`Exchange::sendFile()`) użyj [trybu Dispatcher](/pl/docs/dispatcher#send-a-file) lub nagłówka reverse proxy, takiego jak `X-Accel-Redirect`. Zobacz [Przesyłanie odpowiedzi](/pl/docs/http#response-transmission).
 
 ## Tryb Classic a tryb Worker
 

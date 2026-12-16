@@ -62,9 +62,24 @@ Rapira проверяет `http.max_body_size_mb` (по умолчанию `8` �
 
 Rapira инициализирует PHP один раз до запуска воркеров, поэтому все потоки воркеров разделяют общую область памяти OPcache. При включённом OPcache запросы повторно используют скомпилированный байт-код вместо перекомпиляции неизменённых скриптов. Правила перезагрузки OPcache описаны в разделе [Запуск в продакшене](/ru/docs/deployment/).
 
-## Большие ответы
+## Потоковые и большие ответы {#large-responses}
 
-Режим Classic буферизует весь ответ в памяти до завершения скрипта или вызова `rapira_finish_request()`, вплоть до предела в 1 ГиБ. Вызов PHP `flush()` не передаёт данные клиенту потоком. Для больших файлов или потоковых ответов используйте [режим Dispatcher](/ru/docs/dispatcher/#send-a-file) (`Exchange::writeBody()` с `$eos = false` либо `Exchange::sendFile()`) или заголовок обратного прокси, например `X-Accel-Redirect` в nginx. См. [Передача ответа](/ru/docs/http/#response-transmission).
+Режим Classic буферизует ответ без `flush()` в памяти до завершения скрипта или вызова `rapira_finish_request()`, вплоть до предела в 1 ГиБ. Вызовите `flush()`, чтобы сразу отправить заголовки и передавать фрагменты потоком без ограничения в 1 ГиБ. Включение `ob_implicit_flush(true)` выполняет сброс буфера после каждой записи вывода.
+
+```php
+<?php
+// stream.php
+header('Content-Type: text/event-stream');
+header('Cache-Control: no-cache');
+
+for ($i = 1; $i <= 3; $i++) {
+    echo "data: event {$i}\n\n";
+    flush();
+    sleep(1);
+}
+```
+
+Если включена буферизация вывода PHP (`ob_start()`), вызовите `ob_flush()` перед `flush()`. Для потоковой отправки файлов без копирования (`Exchange::sendFile()`) используйте [режим Dispatcher](/ru/docs/dispatcher/#send-a-file) или заголовок обратного прокси, например `X-Accel-Redirect`. См. [Передача ответа](/ru/docs/http/#response-transmission).
 
 ## Выбор между режимами Classic и Worker
 

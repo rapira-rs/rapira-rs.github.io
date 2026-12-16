@@ -116,7 +116,7 @@ Laravel session 和 CSRF 令牌通过已配置的 session 驱动正常工作，�
 
 ## 响应
 
-桥接包支持缓冲响应、流式响应（`response()->stream()`）和文件响应（`response()->download()` / `response()->file()`，在 Dispatcher 模式下通过 `Exchange::sendFile()` 发送并在需要时回退到 PHP）。使用 `ob_flush()`/`flush()` 进行增量分块流式传输需要 Dispatcher 模式；Classic 和 Worker 模式会缓冲完整响应，直到处理函数返回或调用 `rapira_finish_request()`。控制器中的 `echo` 输出会打印在缓冲和流式响应体之前。
+桥接包支持缓冲响应、流式响应（`response()->stream()`）和文件响应（`response()->download()` / `response()->file()`，在 Dispatcher 模式下通过 `Exchange::sendFile()` 发送并在需要时回退到 PHP）。在流式回调中调用 `ob_flush()` 和 `flush()` 可在全部三种模式下增量发送分块。控制器中的 `echo` 输出会打印在缓冲和流式响应体之前。
 
 在 Classic 和 Worker 模式下，桥接包会在发送响应后调用 [`rapira_finish_request()`](/zh/docs/http#finishing-the-response-early)。可终止中间件和 Octane 清理随后会在客户端收到响应体之后运行。
 

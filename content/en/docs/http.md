@@ -75,14 +75,15 @@ max_body_size_mb = 8
 
 Response buffering depends on the execution mode:
 
-- **Classic and Worker modes:** Rapira buffers the full response in memory and sends it when the request ends or calls `rapira_finish_request()`. If the buffer exceeds 1 GiB, Rapira aborts the request with an incomplete response. PHP `flush()` does not stream data to the client.
+- **Classic and Worker modes:** Rapira buffers the response in memory up to 1 GiB until the script ends or calls `rapira_finish_request()`. Calling PHP `flush()` or enabling `ob_implicit_flush(true)` sends the response head and buffered bytes immediately and starts streaming. After the first flush, Rapira coalesces writes up to 64 KiB, drains on each `flush()`, and streams larger writes directly. If an unflushed response exceeds 1 GiB, Rapira aborts the request with an incomplete response.
 - **Dispatcher mode:** Rapira sends the head on the first body write or `Exchange::flush()`, then streams each chunk as PHP writes it.
 
 `http.write_timeout_secs` (default `30` seconds) limits how long one client write can stall before Rapira closes the connection.
 
 Rapira controls HTTP message framing. It strips `Content-Length` and connection-specific headers (`Transfer-Encoding`, `Connection`, `Keep-Alive`, `Upgrade`, `Trailer`, `TE`, `Proxy-Connection`; [RFC 9110 §7.6.1](https://www.rfc-editor.org/rfc/rfc9110#section-7.6.1)). It also strips any header named in `Connection`. Rapira then applies its own framing so `Connection: content-length` cannot break message boundaries:
 
-- **Classic and Worker modes:** Sets `Content-Length` to the buffered body length.
+- **Classic and Worker modes (unflushed):** Sets `Content-Length` to the buffered body length.
+- **Classic and Worker modes (streamed with `flush()`):** Uses a valid declared `Content-Length` header when PHP sends one, or chunked transfer coding on HTTP/1.1 (close-delimited on HTTP/1.0). If the stream ends short of a declared `Content-Length`, Rapira closes the connection. If PHP writes past it, Rapira logs a warning and drops the extra bytes.
 - **Dispatcher mode with declared `Content-Length`:** Uses the declared length. If the body finishes short, Rapira closes the connection. If PHP writes past the declared length, Rapira sends only the bytes that fit, ends the response, and throws `ContentLengthExceededError`.
 - **Dispatcher mode with single final write:** Computes `Content-Length` automatically when the first `writeBody()` or `sendFile()` ends the response before Rapira sends the head. A trailers-only response gets `Content-Length: 0`.
 - **Dispatcher mode streaming or early `flush()`:** Uses chunked transfer coding on HTTP/1.1 and closes the connection after the body on HTTP/1.0.
@@ -92,6 +93,8 @@ For `204` and `304` responses, Rapira always removes `Content-Length` and sends 
 Rapira forwards other PHP headers unchanged, including repeated `Set-Cookie`, `Vary`, and `Link` headers. In Classic and Worker modes, invalid response headers are dropped with a `debug` log record while the rest of the response still sends. Rapira does not emit interim `1xx` responses (`103 Early Hints`) or HTTP trailers from PHP.
 
 If a worker stops or hits a fatal error after output starts, Rapira cuts the connection without a terminator. An uncaught Worker-mode exception after output starts does the same, so the client detects the incomplete response.
+
+In Classic and Worker modes, `flush()` runs any `header_register_callback()` handler and locks response headers (`headers_sent()` returns `true`). When a client disconnects during a streamed write, `connection_aborted()` returns `1` and Rapira stops PHP unless `ignore_user_abort(true)` is set.
 
 ## Error responses
 

@@ -5,7 +5,7 @@ description: Production Linux systemd unit, configuration layout, reverse proxy,
 
 This guide shows a production Linux deployment using systemd, a reverse proxy, JSON logs, health probes, and worker recycling. Install Rapira first as described in [Installation](/docs/intro/installation).
 
-For containers, use `ghcr.io/rapira-rs/rapira` or non-root Distroless tags (`php8.4-distroless`, `php8.5-distroless`, `php8.6-distroless`) with `--read-only --tmpfs /tmp:rw,mode=1777`. Always pass `--init` so an init process reaps exited child processes. Use your container runtime's restart policy instead of systemd. See [Docker](/docs/intro/installation#docker) and [Distroless images](/docs/intro/installation#distroless).
+For containers, use `ghcr.io/rapira-rs/rapira` (`trixie`, `alpine`, or non-root `distroless` tags, for example `php8.6-distroless` and `distroless`) with `--read-only --tmpfs /tmp:rw,mode=1777`. Always pass `--init` so an init process reaps exited child processes. Use your container runtime's restart policy instead of systemd. See [Docker](/docs/intro/installation#docker), [Alpine images](/docs/intro/installation#alpine), and [Distroless images](/docs/intro/installation#distroless).
 
 ## Systemd unit
 

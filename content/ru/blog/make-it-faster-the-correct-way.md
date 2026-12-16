@@ -210,12 +210,14 @@ llvm-profdata show --counts --function=check_request merged.profdata
 llvm-profdata show --counts --function=status_in_trailers merged.profdata
 ```
 
-Эти две проверки `llvm-profdata show` подтверждают ненулевые счётчики блоков внутри горячих функций HTTP (`check_request`) и gRPC (`status_in_trailers`), чтобы пустые профили сразу приводили к ошибке. CI загружает `merged.profdata` и `pgo.json` (где зафиксированы точный SHA коммита, версии `rustc`, LLVM и PHP) как артефакт `pgo-<sha7>` со сроком хранения 90 дней. При пересборке этого коммита примените профиль с тем же флагом `-disable-vp`:
+Эти две проверки `llvm-profdata show` подтверждают ненулевые счётчики блоков внутри горячих функций HTTP (`check_request`) и gRPC (`status_in_trailers`), чтобы пустые профили сразу приводили к ошибке. CI собирает нативные профили `x86_64` на GCE и нативные профили `aarch64` на раннерах Linux ARM64. Он публикует неизменяемые архивы `pgo-<sha7>-<digest8>-linux-<arch>.tar.gz` и `pgo-index.json` в [релиз `pgo` репозитория `rapira-rs/benchmarks`](https://github.com/rapira-rs/benchmarks/releases/tag/pgo). Рабочие процессы релиза проверяют совпадение версий `rustc` и LLVM и применяют профиль к бинарникам Linux, статическим бинарникам и образам Docker. Чтобы применить подходящий профиль Linux локально, передайте `-Cprofile-use`, `-Cllvm-args=-disable-vp` и `--target`:
 
 ```bash
 RUSTFLAGS="--cfg tokio_unstable -Cprofile-use=/abs/path/merged.profdata -Cllvm-args=-disable-vp" \
-cargo build --release --locked --bin rapira
+cargo build --release --locked --bin rapira --target x86_64-unknown-linux-gnu
 ```
+
+В парных A/B-прогонах на GCE на `x86_64` PGO повысила пропускную способность на величину от `1.3%` до `7.2%` на 12 из 13 целей. Она также снизила задержку `p99` на величину до `9.4%` и размер бинарника на `4.4%` без регрессий. См. раздел [Сборка с PGO (Linux)](/ru/docs/intro/build-from-source/#pgo), чтобы применить опубликованный профиль или собрать профиль для вашей нагрузки.
 
 ## Чек-лист перед тем, как сказать "сделай быстрее"
 

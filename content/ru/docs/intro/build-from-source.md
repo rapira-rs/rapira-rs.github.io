@@ -109,7 +109,7 @@ export RUSTFLAGS="--cfg tokio_unstable -L native=$HOME/.local/phplib"
 export LD_LIBRARY_PATH="$HOME/.local/phplib:/usr/lib"
 ```
 
-## Сборка Rapira
+## Сборка Rapira {#building-rapira}
 
 Укажите в `PHP_CONFIG` путь к установленному `php-config` на Linux или macOS (или передайте пути к PHP devel/runtime в `dev.ps1` на Windows), затем выполните сборку:
 
@@ -147,6 +147,59 @@ cargo build --release
 
 > [!TIP]
 > Запустите `make test` на Linux или macOS (или `.\dev.ps1 -Devel ... -Runtime ... -Task test` на Windows), чтобы проверить конфигурацию сборки.
+
+### Сборка с PGO (Linux) {#pgo}
+
+На Linux `x86_64` и `aarch64` вы можете применить профильную оптимизацию (Profile-Guided Optimization, PGO), чтобы повысить пропускную способность и снизить хвостовую задержку. Передайте `--target "$TRIPLE"` в Cargo, чтобы флаги PGO не применялись к сборочным скриптам или процедурным макросам. Cargo записывает итоговый бинарник в `target/$TRIPLE/release/rapira`. Выполните шаги из раздела [Сборка Rapira](#building-rapira), чтобы задать `PHP_CONFIG` и `LD_LIBRARY_PATH` перед этими командами.
+
+#### Использование опубликованного профиля
+
+CI публикует нативные профили Linux для `x86_64` и `aarch64` в [релиз `pgo` репозитория `rapira-rs/benchmarks`](https://github.com/rapira-rs/benchmarks/releases/tag/pgo). Выполните `rustc -vV` на сборочном хосте. Выберите в `pgo-index.json` архив, который соответствует вашим параметрам `target`, релизу `rustc` и `LLVM version`. Не применяйте профиль `x86_64` к сборке `aarch64`.
+
+Распакуйте подходящий архив. Убедитесь, что поля его файла `pgo.json` совпадают с выводом `rustc -vV`. Затем скомпилируйте Rapira с флагами `-Cprofile-use` и `-Cllvm-args=-disable-vp`:
+
+```bash
+mkdir -p /tmp/rapira-pgo
+tar xzf pgo-<sha7>-<digest8>-linux-x86_64.tar.gz -C /tmp/rapira-pgo
+TRIPLE="$(rustc -vV | awk '/^host:/ { print $2 }')"
+RUSTFLAGS="--cfg tokio_unstable -Cprofile-use=/tmp/rapira-pgo/merged.profdata -Cllvm-args=-disable-vp" \
+  cargo build --release --locked --bin rapira --target "$TRIPLE"
+```
+
+#### Сбор профиля для вашей нагрузки
+
+Установите компонент `llvm-tools` для Rust, чтобы версия `llvm-profdata` совпадала с версией LLVM в вашем `rustc`:
+
+```bash
+rustup component add llvm-tools
+TRIPLE="$(rustc -vV | awk '/^host:/ { print $2 }')"
+LLVM_PROFDATA="$(rustc --print sysroot)/lib/rustlib/$TRIPLE/bin/llvm-profdata"
+mkdir -p /tmp/rapira-pgo-data
+```
+
+Соберите инструментированный бинарник в непрерывном режиме профилирования LLVM (`-Cllvm-args=-runtime-counter-relocation -Cllvm-args=-disable-vp`):
+
+```bash
+RUSTFLAGS="--cfg tokio_unstable -Cprofile-generate=/tmp/rapira-pgo-data -Cllvm-args=-runtime-counter-relocation -Cllvm-args=-disable-vp" \
+  cargo build --release --locked --bin rapira --target "$TRIPLE"
+```
+
+Запустите инструментированный бинарник с переменной `LLVM_PROFILE_FILE` в непрерывном режиме (`%c`). Отправьте репрезентативный трафик на ваше приложение:
+
+```bash
+LLVM_PROFILE_FILE="/tmp/rapira-pgo-data/rapira-%p%c.profraw" \
+  "./target/$TRIPLE/release/rapira" serve /path/to/app/rapira.toml
+```
+
+Остановите сервер после завершения трафика. Объедините файлы `.profraw` в `merged.profdata`. Затем пересоберите Rapira с флагом `-Cprofile-use`:
+
+```bash
+"$LLVM_PROFDATA" merge -o /tmp/rapira-pgo-data/merged.profdata /tmp/rapira-pgo-data/*.profraw
+RUSTFLAGS="--cfg tokio_unstable -Cprofile-use=/tmp/rapira-pgo-data/merged.profdata -Cllvm-args=-disable-vp" \
+  cargo build --release --locked --bin rapira --target "$TRIPLE"
+```
+
+Непрерывный режим (`%c`) отображает счётчики напрямую на диск, поэтому завершение процессов через `_exit` не теряет данные профиля. Поскольку непрерывный режим отключает профилирование значений на Linux, передавайте `-Cllvm-args=-disable-vp` как при инструментировании, так и при финальной компиляции.
 
 ## Запуск бинарника
 

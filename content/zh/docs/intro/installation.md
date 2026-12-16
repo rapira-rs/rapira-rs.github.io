@@ -57,6 +57,8 @@ PHP 二进制接口（ABI）会在次版本之间发生变化。每个 `rapira` 
 - **macOS：**[Homebrew](#homebrew)（PHP 8.5 和 PHP 8.6）以及适用于 macOS 26 或更高版本的 Apple Silicon（`aarch64`）`.tar.gz` 归档文件。
 - **Windows：**适用于 `x86_64`（Windows 10、Windows 11、Windows Server）和 `arm64`（Windows 11）的 PowerShell 安装脚本和 `.zip` 归档文件。
 
+在 Rapira v0.12.0 及更高版本中，Linux `x86_64` 和 `arm64` 软件包、归档文件、静态二进制文件和 Docker 镜像使用配置文件引导优化（PGO）。CI 会在真实的 HTTP、gRPC 和数据库工作负载上采集每个原生配置文件。macOS 和 Windows 构建不使用 PGO。
+
 安装前，请根据对应的 `SHA256SUMS.txt` 文件校验每个下载文件。请参阅[验证校验和](#verifying-checksums)。
 
 ## Debian 与 Ubuntu
@@ -119,7 +121,7 @@ brew link rapira-php85
 
 每个归档文件都会解压到一个自包含目录：
 
-- **Linux 和 macOS（`.tar.gz`）：**`bin/rapira`、`lib/rapira/`（`libphp.so` 或 `libphp.dylib`、运行时库以及 PHP 8.4 上的 `opcache.so`）、`share/php/PHP_VERSION.txt`、`README.md` 和 `LICENSE`。
+- **Linux 和 macOS（`.tar.gz`）：**`bin/rapira`、`lib/rapira/`（`libphp.so` 或 `libphp.dylib`、运行时库以及 PHP 8.4 上的 `opcache.so`）、`share/php/PHP_VERSION.txt`、`share/rapira/pgo.json`（在 PGO 优化的 Linux 归档文件中）、`README.md` 和 `LICENSE`。
 - **Windows（`.zip`）：**`rapira.exe`、`php8ts.dll`、运行时 DLL、`ext\`、`php.ini`、`PHP_VERSION.txt`、`README.md` 和 `LICENSE`。
 
 按平台安装 Rapira：
@@ -153,7 +155,7 @@ rapira --version
 
 ### 静态 Linux 二进制文件 {#static-linux}
 
-带标签的发布包含适用于 PHP 8.5 和 PHP 8.6、架构为 `x86_64` 和 `aarch64` 的静态 Linux 归档文件（`-static.tar.gz`）。每个归档文件将 `libphp.a` 及其扩展库链接到单个 `rapira` 可执行文件中，没有 `lib/rapira/` 目录。nightly 构建不包含静态归档文件。
+带标签的发布包含适用于 PHP 8.5 和 PHP 8.6、架构为 `x86_64` 和 `aarch64` 的静态 Linux 归档文件（`-static.tar.gz`）。每个归档文件将 `libphp.a` 及其扩展库链接到单个 `rapira` 可执行文件中，没有 `lib/rapira/` 目录。在 Rapira v0.12.0 及更高版本中，静态归档文件使用原生 Linux PGO 配置文件，并在 `share/rapira/pgo.json` 中记录来源信息。nightly 构建不包含静态归档文件。
 
 将静态二进制文件安装到 `PATH`：
 
@@ -302,6 +304,8 @@ COPY . /app
 ```
 
 PHP 8.6 镜像不含 `pecl` 和 `pear`，与官方 PHP 8.6 镜像保持一致。如需安装 `mongodb` 和 `amqp` 等扩展，请在 PHP 8.6 上使用 [PIE](https://github.com/php/pie)，或在 PHP 8.4 和 8.5 上使用 `pecl`。请参阅[标准 Docker 镜像](/zh/docs/php-extensions/#standard-docker)。
+
+在 Rapira v0.12.0 及更高版本以及 nightly 构建中，`amd64` 和 `arm64` 架构的标准镜像和 Distroless 镜像均使用原生 Linux PGO 配置文件。如果新的 Rust 工具链发布时还没有匹配的配置文件，nightly 镜像会回退到非 PGO 编译。Docker 仅在编译期间挂载配置文件，因此配置文件不会进入镜像层。
 
 每个标签都标明其 PHP 次版本，并支持 `amd64` 和 `arm64`：
 
@@ -456,6 +460,6 @@ PHP 先检查 `php-<sapi-name>.ini`，然后检查 `php.ini`。由于 PHP 8.4 �
 - **Linux 软件包：**尚无 `apt` 或 `yum` 软件源。请下载并安装新的 `.deb` 或 `.rpm` 文件进行就地升级。
 - **Homebrew：**运行 `brew update` 和 `brew upgrade rapira`（或 `rapira-php85`）进行就地升级。
 - **归档文件：**将新版本解压到旧目录旁边并切换符号链接，保留上一个目录以便回滚。
-- **Nightly 构建：**`main` 分支上成功的 CI 运行会将归档文件和校验和上传到 `nightly` 预发布（不包含 `.deb`、`.rpm` 或静态 Linux 归档文件）。nightly 归档链接见[下载页](/zh/download/)，nightly 容器标签见 [Docker](#docker)。
+- **Nightly 构建：**`main` 分支上成功的 CI 运行会将 PGO 优化的 Linux 归档文件和校验和上传到 `nightly` 预发布（不包含 `.deb`、`.rpm` 或静态 Linux 归档文件）。如果新的 Rust 工具链发布时 CI 尚未发布匹配的配置文件，nightly 构建会回退到非 PGO 编译。nightly 归档链接见[下载页](/zh/download/)，nightly 容器标签见 [Docker](#docker)。
 - **macOS：**支持 **macOS 26 或更高版本**上的 **Apple Silicon**（`aarch64`），不提供 Intel 构建。二进制文件采用未经公证的 ad hoc 签名，因此首次运行时 macOS 可能会提示确认。
 - **Windows：**支持 Windows 10、Windows 11 和 Windows Server 上的 `x86_64`，以及 Windows 11 上的 `arm64`。需要安装 [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)。

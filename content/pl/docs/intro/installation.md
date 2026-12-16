@@ -57,6 +57,8 @@ Użyj [strony pobierania](/pl/download/), aby wybrać system operacyjny, archite
 - **macOS:** [Homebrew](#homebrew) (PHP 8.5 i PHP 8.6) oraz archiwa `.tar.gz` dla Apple Silicon (`aarch64`) i macOS 26 lub nowszego.
 - **Windows:** instalator PowerShell oraz archiwa `.zip` dla `x86_64` (Windows 10, Windows 11, Windows Server) i `arm64` (Windows 11).
 
+Pakiety, archiwa, statyczne binarki i obrazy Docker dla Linuksa `x86_64` i `arm64` używają optymalizacji sterowanej profilem (PGO) w wersji Rapira v0.12.0 i nowszych. CI zbiera każdy natywny profil na rzeczywistych obciążeniach HTTP, gRPC i bazodanowych. Kompilacje dla macOS i Windowsa nie używają PGO.
+
 Przed instalacją zweryfikuj każdy pobrany plik względem jego pliku `SHA256SUMS.txt`. Zobacz [Weryfikacja sum kontrolnych](#verifying-checksums).
 
 ## Debian i Ubuntu
@@ -119,7 +121,7 @@ brew link rapira-php85
 
 Każde archiwum rozpakowuje się do samowystarczalnego katalogu:
 
-- **Linux i macOS (`.tar.gz`):** `bin/rapira`, `lib/rapira/` (`libphp.so` lub `libphp.dylib`, biblioteki uruchomieniowe oraz `opcache.so` dla PHP 8.4), `share/php/PHP_VERSION.txt`, `README.md` i `LICENSE`.
+- **Linux i macOS (`.tar.gz`):** `bin/rapira`, `lib/rapira/` (`libphp.so` lub `libphp.dylib`, biblioteki uruchomieniowe oraz `opcache.so` dla PHP 8.4), `share/php/PHP_VERSION.txt`, `share/rapira/pgo.json` (w archiwach dla Linuksa zoptymalizowanych przy użyciu PGO), `README.md` i `LICENSE`.
 - **Windows (`.zip`):** `rapira.exe`, `php8ts.dll`, biblioteki DLL środowiska uruchomieniowego, `ext\`, `php.ini`, `PHP_VERSION.txt`, `README.md` i `LICENSE`.
 
 Zainstaluj Rapirę dla swojej platformy:
@@ -153,7 +155,7 @@ rapira --version
 
 ### Statyczne binarki dla Linuksa {#static-linux}
 
-Otagowane wydania zawierają statyczne archiwa dla Linuksa z PHP 8.5 i PHP 8.6 dla architektur `x86_64` i `aarch64` (`-static.tar.gz`). Każde archiwum linkuje `libphp.a` oraz biblioteki jej rozszerzeń w jeden plik wykonywalny `rapira` bez katalogu `lib/rapira/`. Buildy nocne nie zawierają archiwów statycznych.
+Otagowane wydania zawierają statyczne archiwa dla Linuksa z PHP 8.5 i PHP 8.6 dla architektur `x86_64` i `aarch64` (`-static.tar.gz`). Każde archiwum linkuje `libphp.a` oraz biblioteki jej rozszerzeń w jeden plik wykonywalny `rapira` bez katalogu `lib/rapira/`. Statyczne archiwa w wersji Rapira v0.12.0 i nowszych używają natywnych profili PGO dla Linuksa oraz zapisują informacje o pochodzeniu w pliku `share/rapira/pgo.json`. Buildy nocne nie zawierają archiwów statycznych.
 
 Zainstaluj statyczną binarkę w `PATH`:
 
@@ -302,6 +304,8 @@ COPY . /app
 ```
 
 Obrazy PHP 8.6 nie zawierają `pecl` ani `pear`, zgodnie z oficjalnym obrazem PHP 8.6. Użyj [PIE](https://github.com/php/pie) w PHP 8.6 albo `pecl` w PHP 8.4 i 8.5 dla rozszerzeń takich jak `mongodb` i `amqp`. Zobacz [Standardowy obraz Docker](/pl/docs/php-extensions/#standard-docker).
+
+Zarówno standardowe obrazy `amd64` i `arm64`, jak i obrazy Distroless używają natywnych profili PGO dla Linuksa w wersji Rapira v0.12.0 i nowszych oraz w buildach nocnych. Obrazy nocne wracają do kompilacji bez PGO, jeśli nowy zestaw narzędzi Rusta zostanie wydany, zanim powstanie pasujący profil. Docker montuje profil wyłącznie podczas kompilacji, więc pliki profilu nie trafiają do warstw obrazu.
 
 Każdy tag określa wersję pomocniczą PHP i obsługuje architektury `amd64` oraz `arm64`:
 
@@ -456,6 +460,6 @@ Do wdrożeń produkcyjnych używaj Linuksa. Kompilacji dla macOS i Windowsa uży
 - **Pakiety dla Linuksa:** nie istnieje jeszcze repozytorium `apt` ani `yum`. Pobierz i zainstaluj nowy plik `.deb` lub `.rpm`, aby zaktualizować w miejscu.
 - **Homebrew:** aktualizuj w miejscu poleceniami `brew update` oraz `brew upgrade rapira` (lub `rapira-php85`).
 - **Archiwa:** rozpakuj nową wersję obok starego katalogu i przełącz dowiązanie symboliczne. Zachowaj poprzedni katalog do wycofania zmian.
-- **Buildy nocne:** udane przebiegi CI na `main` wysyłają archiwa i sumy kontrolne do wydania wstępnego `nightly` (bez `.deb`, `.rpm` ani statycznych archiwów dla Linuksa). Użyj [strony pobierania](/pl/download/) dla linków do archiwów nocnych oraz sekcji [Docker](#docker) dla tagów nocnych kontenerów.
+- **Buildy nocne:** udane przebiegi CI na `main` wysyłają zoptymalizowane przy użyciu PGO archiwa dla Linuksa i sumy kontrolne do wydania wstępnego `nightly` (bez `.deb`, `.rpm` ani statycznych archiwów dla Linuksa). Buildy nocne wracają do kompilacji bez PGO, jeśli nowy zestaw narzędzi Rusta zostanie wydany, zanim CI opublikuje pasujący profil. Użyj [strony pobierania](/pl/download/) dla linków do archiwów nocnych oraz sekcji [Docker](#docker) dla tagów nocnych kontenerów.
 - **macOS:** obsługuje **Apple Silicon** (`aarch64`) w systemie **macOS 26 lub nowszym**. Brak kompilacji dla Intela. Plik binarny używa podpisu ad hoc bez notaryzacji, więc macOS może poprosić o potwierdzenie przy pierwszym uruchomieniu.
 - **Windows:** obsługuje `x86_64` w Windows 10, Windows 11 i Windows Server oraz `arm64` w Windows 11. Wymaga [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).

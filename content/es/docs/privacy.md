@@ -3,7 +3,7 @@ title: Privacidad
 description: Cómo procesa el servidor Rapira los datos de las solicitudes y qué controla el operador del servicio.
 ---
 
-Rapira se ejecuta en la infraestructura del operador del servicio. Por defecto, Rapira no envía datos de solicitudes, registros ni trazas al equipo que mantiene Rapira.
+Rapira se ejecuta en la infraestructura del operador del servicio. Rapira no tiene ninguna función que envíe datos de solicitudes, registros ni trazas al equipo que mantiene Rapira.
 
 ## Datos de las solicitudes
 

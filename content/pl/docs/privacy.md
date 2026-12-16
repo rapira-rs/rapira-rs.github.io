@@ -3,7 +3,7 @@ title: Prywatność
 description: Jak serwer Rapira przetwarza dane żądań i o czym decyduje operator usługi.
 ---
 
-Rapira działa w infrastrukturze operatora usługi. Domyślnie Rapira nie wysyła danych żądań, logów ani śladów do zespołu utrzymującego projekt Rapira.
+Rapira działa w infrastrukturze operatora usługi. Rapira nie ma funkcji, która wysyła dane żądań, logi lub ślady do zespołu utrzymującego projekt Rapira.
 
 ## Dane żądań
 

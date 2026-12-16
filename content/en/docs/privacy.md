@@ -3,7 +3,7 @@ title: Privacy
 description: How the Rapira server handles request data and what the operator controls.
 ---
 
-Rapira runs on the infrastructure of the service operator. By default, Rapira does not send request data, logs, or traces to the Rapira maintainers.
+Rapira runs on the infrastructure of the service operator. Rapira has no feature that sends request data, logs, or traces to its maintainers.
 
 ## Request data
 

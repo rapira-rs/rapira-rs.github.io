@@ -57,6 +57,8 @@ Use the [Download page](/download/) to pick your operating system, architecture,
 - **macOS:** [Homebrew](#homebrew) (PHP 8.5 and PHP 8.6) and Apple Silicon (`aarch64`) `.tar.gz` archives for macOS 26 or newer.
 - **Windows:** PowerShell installer and `.zip` archives for `x86_64` (Windows 10, Windows 11, Windows Server) and `arm64` (Windows 11).
 
+Linux `x86_64` and `arm64` packages, archives, static binaries, and Docker images use Profile-Guided Optimization (PGO) in Rapira v0.12.0 and later. CI collects each native profile on real HTTP, gRPC, and database workloads. macOS and Windows builds do not use PGO.
+
 Verify every downloaded file against its `SHA256SUMS.txt` file before installation. See [Verifying checksums](#verifying-checksums).
 
 ## Debian and Ubuntu
@@ -119,7 +121,7 @@ brew link rapira-php85
 
 Each archive unpacks into a self-contained directory:
 
-- **Linux and macOS (`.tar.gz`):** `bin/rapira`, `lib/rapira/` (`libphp.so` or `libphp.dylib`, runtime libraries, and `opcache.so` on PHP 8.4), `share/php/PHP_VERSION.txt`, `README.md`, and `LICENSE`.
+- **Linux and macOS (`.tar.gz`):** `bin/rapira`, `lib/rapira/` (`libphp.so` or `libphp.dylib`, runtime libraries, and `opcache.so` on PHP 8.4), `share/php/PHP_VERSION.txt`, `share/rapira/pgo.json` (on PGO-optimized Linux archives), `README.md`, and `LICENSE`.
 - **Windows (`.zip`):** `rapira.exe`, `php8ts.dll`, runtime DLLs, `ext\`, `php.ini`, `PHP_VERSION.txt`, `README.md`, and `LICENSE`.
 
 Install Rapira for your platform:
@@ -153,7 +155,7 @@ rapira --version
 
 ### Static Linux binaries {#static-linux}
 
-Tagged releases include static Linux archives for PHP 8.5 and PHP 8.6 on `x86_64` and `aarch64` (`-static.tar.gz`). Each archive links `libphp.a` and its extension libraries into one `rapira` executable with no `lib/rapira/` directory. Nightly builds do not include static archives.
+Tagged releases include static Linux archives for PHP 8.5 and PHP 8.6 on `x86_64` and `aarch64` (`-static.tar.gz`). Each archive links `libphp.a` and its extension libraries into one `rapira` executable with no `lib/rapira/` directory. Static archives in Rapira v0.12.0 and later use native Linux PGO profiles and record provenance in `share/rapira/pgo.json`. Nightly builds do not include static archives.
 
 Install the static binary on `PATH`:
 
@@ -302,6 +304,8 @@ COPY . /app
 ```
 
 PHP 8.6 images omit `pecl` and `pear`, matching the official PHP 8.6 image. Use [PIE](https://github.com/php/pie) on PHP 8.6, or `pecl` on PHP 8.4 and 8.5, for extensions such as `mongodb` and `amqp`. See [Standard Docker image](/docs/php-extensions/#standard-docker).
+
+Both `amd64` and `arm64` standard and Distroless images use native Linux PGO profiles in Rapira v0.12.0 and later, and in nightly builds. Nightly images fall back to non-PGO compilation if a new Rust toolchain ships before a matching profile exists. Docker mounts the profile only during compilation, so profile files do not enter image layers.
 
 Each tag identifies its PHP minor version and supports `amd64` and `arm64`:
 
@@ -456,6 +460,6 @@ Use Linux for production deployments. Use macOS and Windows builds for local dev
 - **Linux packages:** No `apt` or `yum` repository exists yet. Download and install the new `.deb` or `.rpm` file to upgrade in place.
 - **Homebrew:** Upgrade in place with `brew update` and `brew upgrade rapira` (or `rapira-php85`).
 - **Archives:** Extract the new version beside the old directory and switch the symbolic link. Keep the previous directory for rollback.
-- **Nightly builds:** Successful CI runs on `main` upload archives and checksums to the `nightly` prerelease (without `.deb`, `.rpm`, or static Linux archives). Use the [Download page](/download/) for nightly archive links and [Docker](#docker) for nightly container tags.
+- **Nightly builds:** Successful CI runs on `main` upload PGO-optimized Linux archives and checksums to the `nightly` prerelease (without `.deb`, `.rpm`, or static Linux archives). Nightly builds fall back to non-PGO compilation if a new Rust toolchain ships before CI publishes a matching profile. Use the [Download page](/download/) for nightly archive links and [Docker](#docker) for nightly container tags.
 - **macOS:** Supports **Apple Silicon** (`aarch64`) on **macOS 26 or newer**. There is no Intel build. The binary uses an ad hoc signature without notarization, so macOS can prompt for confirmation on first run.
 - **Windows:** Supports `x86_64` on Windows 10, Windows 11, and Windows Server, and `arm64` on Windows 11. Requires the [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).

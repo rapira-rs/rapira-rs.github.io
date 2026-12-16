@@ -210,12 +210,14 @@ llvm-profdata show --counts --function=check_request merged.profdata
 llvm-profdata show --counts --function=status_in_trailers merged.profdata
 ```
 
-这两条 `llvm-profdata show` 检查用于确认热门 HTTP 函数（`check_request`）和 gRPC 函数（`status_in_trailers`）内部存在非零基本块计数，从而在产生空配置文件时立即失败。CI 会将 `merged.profdata` 和 `pgo.json`（记录精确的提交 SHA、`rustc`、LLVM 版本和 PHP 版本）作为保留 90 天的 `pgo-<sha7>` 构件上传。重新构建该提交时，只需附上匹配的 `-disable-vp` 参数即可应用该配置文件：
+这两条 `llvm-profdata show` 检查用于确认热门 HTTP 函数（`check_request`）和 gRPC 函数（`status_in_trailers`）内部存在非零基本块计数，从而在产生空配置文件时立即失败。CI 会在 GCE 上采集原生 `x86_64` 配置文件，并在 Linux ARM64 runner 上采集原生 `aarch64` 配置文件。它会将不可变的 `pgo-<sha7>-<digest8>-linux-<arch>.tar.gz` 归档文件和 `pgo-index.json` 发布到 [`rapira-rs/benchmarks` 中的 `pgo` 发布版本](https://github.com/rapira-rs/benchmarks/releases/tag/pgo)。发布工作流会校验匹配的 `rustc` 和 LLVM 版本，并将该配置文件应用于 Linux 二进制文件、静态二进制文件和 Docker 镜像。要在本地应用匹配的 Linux 配置文件，请传入 `-Cprofile-use`、`-Cllvm-args=-disable-vp` 和 `--target`：
 
 ```bash
 RUSTFLAGS="--cfg tokio_unstable -Cprofile-use=/abs/path/merged.profdata -Cllvm-args=-disable-vp" \
-cargo build --release --locked --bin rapira
+cargo build --release --locked --bin rapira --target x86_64-unknown-linux-gnu
 ```
+
+在 `x86_64` 上成对执行的 GCE A/B 测试中，PGO 使 13 个测试目标中的 12 个容量提升了 `1.3%` 到 `7.2%`。它还将 `p99` 延迟降低了最高 `9.4%`，二进制文件体积减小了 `4.4%`，且零性能回退。请参阅[使用 PGO 构建（Linux）](/zh/docs/intro/build-from-source/#pgo)，了解如何应用已发布的配置文件或为你的工作负载采集配置文件。
 
 ## 在说出「让它更快」之前的检查清单
 

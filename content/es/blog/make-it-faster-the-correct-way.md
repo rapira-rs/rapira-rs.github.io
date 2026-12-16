@@ -210,12 +210,14 @@ llvm-profdata show --counts --function=check_request merged.profdata
 llvm-profdata show --counts --function=status_in_trailers merged.profdata
 ```
 
-Esas dos comprobaciones de `llvm-profdata show` confirman conteos de bloques distintos de cero dentro de funciones calientes de HTTP (`check_request`) y gRPC (`status_in_trailers`) para que los perfiles vacíos fallen de inmediato. CI sube `merged.profdata` y `pgo.json` (registrando el SHA exacto del commit, `rustc`, la versión de LLVM y la versión de PHP) como un artefacto `pgo-<sha7>` con retención de 90 días. Aplica el perfil con la flag `-disable-vp` correspondiente al recompilar ese commit:
+Esas dos comprobaciones de `llvm-profdata show` confirman conteos de bloques distintos de cero dentro de funciones calientes de HTTP (`check_request`) y gRPC (`status_in_trailers`) para que los perfiles vacíos fallen de inmediato. CI recopila perfiles nativos `x86_64` en GCE y perfiles nativos `aarch64` en runners de Linux ARM64. Publica archivos inmutables `pgo-<sha7>-<digest8>-linux-<arch>.tar.gz` y `pgo-index.json` en la [release `pgo` de `rapira-rs/benchmarks`](https://github.com/rapira-rs/benchmarks/releases/tag/pgo). Los flujos de trabajo de lanzamiento validan las versiones coincidentes de `rustc` y LLVM y aplican el perfil a binarios de Linux, binarios estáticos e imágenes Docker. Para aplicar un perfil de Linux compatible en local, pasa `-Cprofile-use`, `-Cllvm-args=-disable-vp` y `--target`:
 
 ```bash
 RUSTFLAGS="--cfg tokio_unstable -Cprofile-use=/abs/path/merged.profdata -Cllvm-args=-disable-vp" \
-cargo build --release --locked --bin rapira
+cargo build --release --locked --bin rapira --target x86_64-unknown-linux-gnu
 ```
+
+En ejecuciones A/B emparejadas en GCE sobre `x86_64`, PGO aumentó la capacidad entre un `1.3%` y un `7.2%` en 12 de 13 objetivos. También redujo la latencia `p99` hasta un `9.4%` y el tamaño del binario en un `4.4%`, con cero regresiones. Consulta [Compilar con PGO (Linux)](/es/docs/intro/build-from-source/#pgo) para aplicar un perfil publicado o recopilar uno para tu carga de trabajo.
 
 ## Lista de comprobación antes de decir "hazlo más rápido"
 

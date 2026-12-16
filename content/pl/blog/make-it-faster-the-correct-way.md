@@ -210,12 +210,14 @@ llvm-profdata show --counts --function=check_request merged.profdata
 llvm-profdata show --counts --function=status_in_trailers merged.profdata
 ```
 
-Te dwa sprawdzenia `llvm-profdata show` potwierdzają niezerowe liczniki bloków w gorących funkcjach HTTP (`check_request`) i gRPC (`status_in_trailers`), dzięki czemu puste profile natychmiast kończą się błędem. CI wysyła `merged.profdata` oraz `pgo.json` (zapisujące dokładny SHA commita, `rustc`, wersję LLVM oraz wersję PHP) jako 90-dniowy artefakt `pgo-<sha7>`. Podczas ponownego budowania tego commita zastosuj profil z pasującą flagą `-disable-vp`:
+Te dwa sprawdzenia `llvm-profdata show` potwierdzają niezerowe liczniki bloków w gorących funkcjach HTTP (`check_request`) i gRPC (`status_in_trailers`), dzięki czemu puste profile natychmiast kończą się błędem. CI zbiera natywne profile `x86_64` na GCE oraz natywne profile `aarch64` na linuksowych runnerach ARM64. Publikuje niezmienne archiwa `pgo-<sha7>-<digest8>-linux-<arch>.tar.gz` oraz `pgo-index.json` w [wydaniu `pgo` w repozytorium `rapira-rs/benchmarks`](https://github.com/rapira-rs/benchmarks/releases/tag/pgo). Workflowy wydań sprawdzają zgodność wersji `rustc` oraz LLVM i stosują profil do plików binarnych dla Linuksa, statycznych plików binarnych oraz obrazów Docker. Aby zastosować pasujący profil dla Linuksa lokalnie, przekaż `-Cprofile-use`, `-Cllvm-args=-disable-vp` oraz `--target`:
 
 ```bash
 RUSTFLAGS="--cfg tokio_unstable -Cprofile-use=/abs/path/merged.profdata -Cllvm-args=-disable-vp" \
-cargo build --release --locked --bin rapira
+cargo build --release --locked --bin rapira --target x86_64-unknown-linux-gnu
 ```
+
+W sparowanych przebiegach A/B na GCE w architekturze `x86_64` PGO zwiększyło przepustowość o `1.3%` do `7.2%` w 12 z 13 celów. Zmniejszyło też opóźnienie `p99` nawet o `9.4%` oraz rozmiar pliku binarnego o `4.4%` bez żadnych regresji. Zobacz [Budowanie z PGO (Linux)](/pl/docs/intro/build-from-source/#pgo), aby zastosować opublikowany profil lub zebrać własny dla swojego obciążenia.
 
 ## Lista kontrolna przed powiedzeniem "zrób to szybciej"
 

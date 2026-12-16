@@ -210,12 +210,14 @@ llvm-profdata show --counts --function=check_request merged.profdata
 llvm-profdata show --counts --function=status_in_trailers merged.profdata
 ```
 
-Those two `llvm-profdata show` checks confirm non-zero block counts inside hot HTTP (`check_request`) and gRPC (`status_in_trailers`) functions so empty profiles fail immediately. CI uploads `merged.profdata` and `pgo.json` (recording the exact commit SHA, `rustc`, LLVM version, and PHP version) as a 90-day `pgo-<sha7>` artifact. Apply the profile with the matching `-disable-vp` flag when rebuilding that commit:
+Those two `llvm-profdata show` checks confirm non-zero block counts inside hot HTTP (`check_request`) and gRPC (`status_in_trailers`) functions so empty profiles fail immediately. CI collects native `x86_64` profiles on GCE and native `aarch64` profiles on Linux ARM64 runners. It publishes immutable `pgo-<sha7>-<digest8>-linux-<arch>.tar.gz` archives and `pgo-index.json` to the [`pgo` release in `rapira-rs/benchmarks`](https://github.com/rapira-rs/benchmarks/releases/tag/pgo). Release workflows validate the matching `rustc` and LLVM versions and apply the profile to Linux binaries, static binaries, and Docker images. To apply a matching Linux profile locally, pass `-Cprofile-use`, `-Cllvm-args=-disable-vp`, and `--target`:
 
 ```bash
 RUSTFLAGS="--cfg tokio_unstable -Cprofile-use=/abs/path/merged.profdata -Cllvm-args=-disable-vp" \
-cargo build --release --locked --bin rapira
+cargo build --release --locked --bin rapira --target x86_64-unknown-linux-gnu
 ```
+
+In paired GCE A/B runs on `x86_64`, PGO increased capacity by `1.3%` to `7.2%` across 12 of 13 targets. It also reduced `p99` latency by up to `9.4%` and binary size by `4.4%` with zero regressions. See [Building with PGO (Linux)](/docs/intro/build-from-source/#pgo) to apply a published profile or collect one for your workload.
 
 ## Checklist before you say "make it faster"
 

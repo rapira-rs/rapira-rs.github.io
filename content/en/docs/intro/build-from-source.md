@@ -148,6 +148,59 @@ Keep `--cfg tokio_unstable` in `RUSTFLAGS` on Linux so the Tokio file reader can
 > [!TIP]
 > Run `make test` on Linux or macOS (or `.\dev.ps1 -Devel ... -Runtime ... -Task test` on Windows) to validate your build configuration.
 
+### Building with PGO (Linux) {#pgo}
+
+On Linux `x86_64` and `aarch64`, you can apply Profile-Guided Optimization (PGO) to improve throughput and tail latency. Pass `--target "$TRIPLE"` to Cargo so PGO flags do not apply to build scripts or procedural macros. Cargo writes the resulting binary to `target/$TRIPLE/release/rapira`. Follow [Building Rapira](#building-rapira) to set `PHP_CONFIG` and `LD_LIBRARY_PATH` before these steps.
+
+#### Using a published profile
+
+CI publishes native `x86_64` and `aarch64` Linux profiles to the [`pgo` release in `rapira-rs/benchmarks`](https://github.com/rapira-rs/benchmarks/releases/tag/pgo). Run `rustc -vV` on your build host. Select the archive in `pgo-index.json` that matches your `target`, `rustc` release, and `LLVM version`. Do not apply an `x86_64` profile to an `aarch64` build.
+
+Extract the matching archive. Verify that its `pgo.json` fields match `rustc -vV`. Then compile Rapira with `-Cprofile-use` and `-Cllvm-args=-disable-vp`:
+
+```bash
+mkdir -p /tmp/rapira-pgo
+tar xzf pgo-<sha7>-<digest8>-linux-x86_64.tar.gz -C /tmp/rapira-pgo
+TRIPLE="$(rustc -vV | awk '/^host:/ { print $2 }')"
+RUSTFLAGS="--cfg tokio_unstable -Cprofile-use=/tmp/rapira-pgo/merged.profdata -Cllvm-args=-disable-vp" \
+  cargo build --release --locked --bin rapira --target "$TRIPLE"
+```
+
+#### Collecting a profile for your workload
+
+Install Rust's `llvm-tools` component so `llvm-profdata` matches your `rustc` LLVM version:
+
+```bash
+rustup component add llvm-tools
+TRIPLE="$(rustc -vV | awk '/^host:/ { print $2 }')"
+LLVM_PROFDATA="$(rustc --print sysroot)/lib/rustlib/$TRIPLE/bin/llvm-profdata"
+mkdir -p /tmp/rapira-pgo-data
+```
+
+Build an instrumented binary with LLVM continuous profile mode (`-Cllvm-args=-runtime-counter-relocation -Cllvm-args=-disable-vp`):
+
+```bash
+RUSTFLAGS="--cfg tokio_unstable -Cprofile-generate=/tmp/rapira-pgo-data -Cllvm-args=-runtime-counter-relocation -Cllvm-args=-disable-vp" \
+  cargo build --release --locked --bin rapira --target "$TRIPLE"
+```
+
+Start the instrumented binary with `LLVM_PROFILE_FILE` in continuous mode (`%c`). Send representative traffic to your application:
+
+```bash
+LLVM_PROFILE_FILE="/tmp/rapira-pgo-data/rapira-%p%c.profraw" \
+  "./target/$TRIPLE/release/rapira" serve /path/to/app/rapira.toml
+```
+
+Stop the server after traffic finishes. Merge the `.profraw` files into `merged.profdata`. Then rebuild Rapira with `-Cprofile-use`:
+
+```bash
+"$LLVM_PROFDATA" merge -o /tmp/rapira-pgo-data/merged.profdata /tmp/rapira-pgo-data/*.profraw
+RUSTFLAGS="--cfg tokio_unstable -Cprofile-use=/tmp/rapira-pgo-data/merged.profdata -Cllvm-args=-disable-vp" \
+  cargo build --release --locked --bin rapira --target "$TRIPLE"
+```
+
+Continuous mode (`%c`) maps counters directly to disk so `_exit` process exits do not drop profile data. Because continuous mode disables value profiling on Linux, pass `-Cllvm-args=-disable-vp` during both instrumentation and final compilation.
+
 ## Running the binary
 
 Rapira loads its PHP library at startup (`libphp.so`, `libphp.dylib`, or `php8ts.dll`). If the library sits outside a standard search path, set the dynamic loader path. The runtime library must match the PHP minor version used at compile time, or Rapira exits at startup.

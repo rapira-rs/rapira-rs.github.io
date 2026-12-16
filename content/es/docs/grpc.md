@@ -304,7 +304,7 @@ Reglas de server-streaming:
 | `$call->isCancelled()` | Informa de cancelación del cliente, conexión cerrada o plazo vencido. |
 | `$call->isFinalized()` | Informa si la llamada ha terminado. |
 
-Una segunda finalización lanza `Rapira\Exception\AlreadyFinalizedError`. Responder tras una cancelación lanza `WorkDiscardedException`.
+Una segunda finalización, o añadir metadatos de respuesta tras la finalización o cancelación, lanza `Rapira\Exception\AlreadyFinalizedError`. Llamar a `respond()` o `fail()` tras una cancelación lanza `WorkDiscardedException`.
 
 Si PHP suelta una llamada sin finalizarla o lanza un throwable no capturado, el cliente recibe `INTERNAL` (`internal error`) sin el mensaje de PHP.
 
@@ -435,7 +435,7 @@ Lee los metadatos de la petición desde `$call->getContext()->metadata`. `values
 
 Rapira elimina las cabeceras de transporte (`grpc-timeout`, `content-type`, `te`) y descarta los valores de texto ASCII no imprimibles. Para claves `-bin`, Rapira divide los valores por `,`, decodifica cada fragmento de base64 a bytes sin procesar y descarta los fragmentos que fallan al decodificarse. Cuando [OpenTelemetry](/es/docs/opentelemetry/#host-spans) está activado, Rapira sustituye los metadatos `traceparent` entrantes por el contexto del span de servidor del host y conserva `tracestate` y `baggage`. Cuando OpenTelemetry está desactivado, las cabeceras de traza pasan a PHP sin cambios.
 
-Establece los metadatos de respuesta antes de llamar a `respond()` o `fail()`:
+Establece los metadatos de respuesta antes de llamar a `respond()` o `fail()`. Añadir metadatos de respuesta tras la finalización, desconexión del cliente o vencimiento del plazo lanza `Rapira\Exception\AlreadyFinalizedError`:
 
 ```php
 $requestId = $call->getContext()->metadata->values('x-request-id')[0] ?? '';
@@ -509,7 +509,7 @@ Rapira carga el archivo de tokens una vez al arrancar y compara resúmenes SHA-2
 
 ## Plazos y cancelación
 
-Los clientes fijan timeouts con `grpc-timeout` (gRPC, gRPC-Web) o `connect-timeout-ms` (Connect). `grpc.default_timeout_secs` establece un plazo de respaldo cuando los clientes no envían ninguno, y `grpc.max_timeout_secs` limita los timeouts del cliente. Ambos están sin definir por defecto (sin plazo ni límite de tiempo de lectura de petición); define ambos para clientes no confiables.
+Los clientes fijan timeouts con `grpc-timeout` (gRPC, gRPC-Web) o `connect-timeout-ms` (Connect). `grpc.default_timeout_secs` establece un plazo de respaldo cuando los clientes no envían ninguno, y `grpc.max_timeout_secs` limita los timeouts del cliente. Ambos están sin definir por defecto (sin plazo ni límite de tiempo de lectura de petición); define ambos para clientes no confiables. Los plazos se aplican a llamadas unarias, streams de servidor PHP, `grpc.health.v1.Health/Watch` integrado y streams de reflexión integrados.
 
 `$call->getContext()->deadline` contiene el plazo como marca de tiempo Unix en segundos o `null`. `receivedAt` contiene la marca de tiempo cuando Rapira terminó de leer el mensaje de petición.
 
@@ -580,7 +580,7 @@ grpcurl -plaintext -import-path proto -proto echo.proto -d '{"text":"hello"}' 12
 
 ## Comprobaciones de salud
 
-Rapira atiende el [protocolo de comprobación de salud de gRPC](https://github.com/grpc/grpc/blob/master/doc/health-checking.md) (`grpc.health.v1.Health`) en la escucha gRPC. `Check` y `Watch` devuelven `SERVING` para `""` y cada servicio atendido, y `NOT_SERVING` durante el apagado.
+Rapira atiende el [protocolo de comprobación de salud de gRPC](https://github.com/grpc/grpc/blob/master/doc/health-checking.md) (`grpc.health.v1.Health`) en la escucha gRPC. `Check` y `Watch` devuelven `SERVING` para `""` y cada servicio atendido, y `NOT_SERVING` durante el apagado. Los plazos de llamada (`grpc-timeout`, `connect-timeout-ms` y los timeouts configurados) también terminan los streams `Watch` con `DEADLINE_EXCEEDED`.
 
 El servicio de salud no sondea a PHP; si PHP falla al arrancar, el estado sigue siendo `SERVING` mientras las llamadas RPC devuelven `UNAVAILABLE`. `grpc.services` no puede listar los servicios integrados de salud ni de reflexión.
 

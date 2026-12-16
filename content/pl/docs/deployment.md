@@ -79,7 +79,7 @@ listen = "127.0.0.1:8000"
 # listen = "unix:/run/rapira/rapira.sock"
 ```
 
-Rapira tworzy gniazda Unix z uprawnieniami `0666`. Ogranicz dostęp uprawnieniami katalogu: ustaw `RuntimeDirectoryMode=0750` i ustaw `Group=` na grupę zawierającą użytkownika proxy.
+Rapira tworzy gniazda Unix z uprawnieniami `0666`. Ogranicz dostęp uprawnieniami katalogu: ustaw `RuntimeDirectoryMode=0750` i ustaw `Group=` na grupę zawierającą użytkownika proxy. Przy starcie Rapira usuwa istniejącą ścieżkę tylko wtedy, gdy jest nieaktywnym gniazdem Unix, zachowując zwykłe pliki, dowiązania symboliczne i aktywne nasłuchy.
 
 Używaj nagłówków proxy z łącznikami, takich jak `X-Forwarded-For`, nigdy z podkreśleniami (`X_Forwarded_For`). W trybach Classic i Worker Rapira usuwa nagłówki żądań zawierające znaki inne niż litery ASCII, cyfry i łączniki. Zobacz [Nazwy nagłówków i klucze `$_SERVER`](/pl/docs/http).
 

@@ -30,7 +30,7 @@ Run the packed executable with no arguments:
 | `--php-ini <REL>` | unset | Optional `php.ini` path relative to `APP_DIR`. |
 | `--level <1..=22>` | `3` | Zstd compression level for the embedded payload. |
 
-Rapira validates `rapira.toml` before writing and requires `[http]` or `[grpc]`. If you pass `--php-ini`, the file must exist as a regular file inside `APP_DIR`.
+Rapira validates `rapira.toml` before writing and requires `[http]` or `[grpc]`. Both `--config` and `--php-ini` reject leading or trailing slashes, backslashes, `//`, and `.` or `..` segments (pass `rapira.toml`, not `./rapira.toml`). If you pass `--php-ini`, the file must exist as a regular file inside `APP_DIR`.
 
 If `--output` lies inside `APP_DIR`, Rapira skips it automatically so it does not pack itself. Running `./my-app serve /path/to/rapira.toml` ignores the embedded bundle and serves that external file. Rapira refuses to repack an already-packed executable. Pass `--base` with a clean `rapira` binary when running `pack` from a packed binary.
 

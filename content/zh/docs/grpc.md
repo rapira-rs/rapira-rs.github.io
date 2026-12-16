@@ -304,7 +304,7 @@ grpcurl -plaintext -d '{"text":"hello"}' 127.0.0.1:50051 example.v1.Echo/Watch
 | `$call->isCancelled()` | 报告客户端取消、连接关闭或截止时间到期。 |
 | `$call->isFinalized()` | 报告调用是否已结束。 |
 
-重复终结会抛出 `Rapira\Exception\AlreadyFinalizedError`。取消后再响应会抛出 `WorkDiscardedException`。
+重复终结，或在终结或取消后添加响应元数据，都会抛出 `Rapira\Exception\AlreadyFinalizedError`。在取消后调用 `respond()` 或 `fail()` 会抛出 `WorkDiscardedException`。
 
 如果 PHP 丢弃未终结的调用或抛出未捕获的异常，客户端会收到不带 PHP 消息的 `INTERNAL`（`internal error`）。
 
@@ -435,7 +435,7 @@ Rapira 不会自动捕获 `Rapira\Grpc\Exception\GrpcException`。请自行捕�
 
 Rapira 会移除传输层请求头（`grpc-timeout`、`content-type`、`te`），并丢弃非可打印 ASCII 的文本值。对于 `-bin` 键，Rapira 按 `,` 分割值、对每段进行 base64 解码为原始字节，并丢弃解码失败的段。启用 [OpenTelemetry](/zh/docs/opentelemetry/#host-spans) 时，Rapira 会将传入的 `traceparent` 元数据替换为宿主服务端 span 上下文，同时保留 `tracestate` 和 `baggage`。禁用 OpenTelemetry 时，追踪请求头会原样传递给 PHP。
 
-在调用 `respond()` 或 `fail()` 前设置响应元数据：
+在调用 `respond()` 或 `fail()` 前设置响应元数据。在终结、客户端断开连接或截止时间到期后添加响应元数据会抛出 `Rapira\Exception\AlreadyFinalizedError`：
 
 ```php
 $requestId = $call->getContext()->metadata->values('x-request-id')[0] ?? '';
@@ -509,7 +509,7 @@ Rapira 在启动时加载一次令牌文件，并以常量时间比较 SHA-256 �
 
 ## 截止时间与取消
 
-客户端使用 `grpc-timeout`（gRPC、gRPC-Web）或 `connect-timeout-ms`（Connect）设置超时。`grpc.default_timeout_secs` 在客户端未指定超时时设置兜底截止时间，而 `grpc.max_timeout_secs` 用于限制客户端超时上限。两者默认均未设置（无截止时间且无读取请求限时）；面对不可信客户端时请同时设置两者。
+客户端使用 `grpc-timeout`（gRPC、gRPC-Web）或 `connect-timeout-ms`（Connect）设置超时。`grpc.default_timeout_secs` 在客户端未指定超时时设置兜底截止时间，而 `grpc.max_timeout_secs` 用于限制客户端超时上限。两者默认均未设置（无截止时间且无读取请求限时）；面对不可信客户端时请同时设置两者。截止时间适用于一元调用、PHP 服务端流、内置的 `grpc.health.v1.Health/Watch` 以及内置反射流。
 
 `$call->getContext()->deadline` 保存秒级 Unix 时间戳形式的截止时间，或 `null`。`receivedAt` 保存 Rapira 读完请求消息的时间戳。
 
@@ -580,7 +580,7 @@ grpcurl -plaintext -import-path proto -proto echo.proto -d '{"text":"hello"}' 12
 
 ## 健康检查
 
-Rapira 在 gRPC 监听器上提供 [gRPC 健康检查协议](https://github.com/grpc/grpc/blob/master/doc/health-checking.md)（`grpc.health.v1.Health`）。`Check` 和 `Watch` 对 `""` 和每个所提供服务返回 `SERVING`，并在停机期间返回 `NOT_SERVING`。
+Rapira 在 gRPC 监听器上提供 [gRPC 健康检查协议](https://github.com/grpc/grpc/blob/master/doc/health-checking.md)（`grpc.health.v1.Health`）。`Check` 和 `Watch` 对 `""` 和每个所提供服务返回 `SERVING`，并在停机期间返回 `NOT_SERVING`。调用截止时间（`grpc-timeout`、`connect-timeout-ms` 以及已配置的超时）也会使 `Watch` 流以 `DEADLINE_EXCEEDED` 结束。
 
 健康检查服务不会探测 PHP；如果 PHP 启动失败，健康状态仍保持 `SERVING`，而 RPC 调用会返回 `UNAVAILABLE`。`grpc.services` 不能列出内置的健康检查或反射服务。
 

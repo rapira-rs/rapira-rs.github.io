@@ -178,7 +178,7 @@ Targets omitted from `RUST_LOG` emit nothing. For example, `RUST_LOG=php=info` h
 <summary>How does Rapira serialize large or non-UTF-8 log contexts?</summary>
 <div class="faq-answer">
 
-Rapira encodes context arrays with `JSON_PARTIAL_OUTPUT_ON_ERROR`. Resources and invalid UTF-8 strings become `null`, and `NAN`/`INF` become `0`, while other keys remain intact. Rapira does not truncate arrays or strings, so log identifiers instead of large objects.
+Rapira normalizes a private copy of the context array without mutating caller data, then encodes it with `JSON_PARTIAL_OUTPUT_ON_ERROR`. Resources, invalid UTF-8 strings, `NAN`, `INF`, `-INF`, pure enums, cycles, and over-nested values become `null`. Other keys remain intact. Rapira does not truncate arrays or strings, so log identifiers instead of large objects.
 
 </div>
 </details>

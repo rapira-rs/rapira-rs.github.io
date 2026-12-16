@@ -48,9 +48,9 @@ Requests that fall through reach PHP unchanged. See [HTTP requests and responses
 A static file response sets these headers (a middleware `500` response omits them):
 
 - **`Content-Type`:** Derived from the file extension, defaulting to `application/octet-stream`.
-- **`ETag` and `Last-Modified`:** Derived from modification time and length (`ETag`), omitted if modification time is absent or outside years 1970 through 9999.
-- **Conditional requests:** Matching `If-None-Match` (or `If-Modified-Since` when `If-None-Match` is absent) returns `304 Not Modified` with `ETag`, `Last-Modified`, and no body. Failed `If-Match` or `If-Unmodified-Since` returns `412 Precondition Failed`.
-- **Byte ranges:** Sets `Accept-Ranges: bytes`. Valid single-range requests return `206 Partial Content` with `Content-Range`. Invalid or unsatisfiable single ranges return `416 Range Not Satisfiable` without invoking PHP. For multi-range requests, Rapira ignores `Range` and returns `200 OK` with the complete file.
+- **`ETag` and `Last-Modified`:** Omitted if modification time is absent or outside years 1970 through 9999. Cached disk files use a strong SHA-256 `ETag` of their bytes, and `/app` VFS files use the bundle digest and inode. Uncached disk streams omit `ETag`, and compression weakens strong `ETag` values.
+- **Conditional requests:** Rapira evaluates `If-Match` or `If-Unmodified-Since` before `If-None-Match` or `If-Modified-Since`. A failed `If-Match` or `If-Unmodified-Since` returns `412 Precondition Failed`. Matching `If-None-Match`, or `If-Modified-Since` when `If-None-Match` is absent, returns `304 Not Modified` with `ETag`, `Last-Modified`, and no body. Rapira ignores repeated `If-Modified-Since` or `If-Unmodified-Since` headers.
+- **Byte ranges:** Sets `Accept-Ranges: bytes` on `200` and `206` uncompressed responses. On `GET`, one valid `bytes` range (case-insensitive unit) returns `206 Partial Content` with `Content-Range`, clamping oversized suffix ranges on non-empty files to the file size. Invalid ranges, `bytes=-0`, and ranges on empty files return `416 Range Not Satisfiable` without invoking PHP. Rapira ignores `Range` on `HEAD`, unknown range units, multi-range headers, and mismatched strong `If-Range` values, returning `200 OK` with the full file.
 
 The middleware does not set `Cache-Control`; configure it at your reverse proxy if needed.
 
@@ -62,7 +62,7 @@ All HTTP I/O shards share one fixed in-memory file cache:
 - Maximum cached file size: `256` KiB (larger files stream from disk on each request).
 - Total cache capacity: `16` MiB.
 
-After one second, the next request runs `stat` to check device ID, inode, modification time, and length. If they match, Rapira keeps the cached bytes; otherwise it reloads the file. Deleted files stop serving within one second. When full, the cache evicts expired entries first and skips caching new files if still full. Restarting Rapira clears the cache; a reload keeps it.
+After one second, the next request runs `stat` to check device ID, inode, modification time, status change time (`ctime`), and length. If all values match, Rapira keeps the cached bytes; otherwise it reloads the file. Deleted files pass to PHP within one second. When full, the cache evicts expired entries first and skips caching new files if still full. Restarting Rapira clears the cache; a reload keeps it.
 
 Store `root` on local storage. Because `stat` and `open` run on the connection's I/O shard thread, slow storage delays other connections on that shard.
 
@@ -73,7 +73,7 @@ When `http.static.root` points under `/app` in VFS mode, the middleware serves i
 <summary>Why did the cache not detect my changed file?</summary>
 <div class="faq-answer">
 
-The cache compares device number, inode number, modification time, and file length. It misses an in-place edit that preserves modification time and length. Because `ETag` uses only modification time and length, revalidating clients keep their copy after a rename with matching metadata. Permission-only changes also keep the cached entry. Delete the file, update its modification time, or restart Rapira to evict the entry.
+Rapira can serve a cached file for up to one second after a change. After expiry, the cache compares device number, inode number, modification time, status change time (`ctime`), and file length. Write to a temporary file first. Then rename it over the target to replace the file atomically. Rapira detects the new inode and updates the SHA-256 `ETag` even if modification time and length stay identical.
 
 </div>
 </details>

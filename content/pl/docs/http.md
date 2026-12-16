@@ -87,7 +87,7 @@ Rapira kontroluje ramkowanie wiadomości HTTP. Usuwa `Content-Length` oraz nagł
 - **Tryb Dispatcher z pojedynczym końcowym zapisem:** oblicza `Content-Length` automatycznie, gdy pierwsze `writeBody()` lub `sendFile()` kończy odpowiedź przed wysłaniem nagłówka przez Rapirę. Odpowiedź zawierająca wyłącznie trailery dostaje `Content-Length: 0`.
 - **Strumieniowanie w trybie Dispatcher lub wczesne `flush()`:** używa kodowania transferu chunked w HTTP/1.1 oraz zamyka połączenie po treści w HTTP/1.0.
 
-Dla odpowiedzi `204` i `304` Rapira zawsze usuwa `Content-Length` i nie wysyła treści. Dla odpowiedzi PHP na `HEAD` Rapira nie wysyła treści i nie wylicza `Content-Length` z odrzuconego wyjścia. Zachowuje `Content-Length` jawnie zadeklarowany przez PHP, chyba że status to `204`/`304` lub kompresja koduje odpowiedź. Odpowiedzi `HEAD` dla plików statycznych zachowują długość pliku; zobacz [Pliki statyczne](/pl/docs/static-files).
+Dla odpowiedzi `204` i `304` Rapira zawsze usuwa `Content-Length` i nie wysyła treści. Dla odpowiedzi PHP na `HEAD` Rapira nie wysyła treści i nigdy nie wylicza `Content-Length` z odrzuconego wyjścia. Rapira zachowuje `Content-Length` jawnie zadeklarowany przez PHP, chyba że status to `204`/`304` lub ma zastosowanie `[http.compress]`. Dla kwalifikujących się odpowiedzi `304` oraz odpowiedzi `HEAD` o nieznanej długości `[http.compress]` pomija `Content-Encoding` i dodaje `Vary: Accept-Encoding`. Osłabia także silne wartości `ETag`, gdy klient akceptuje kompresję. Odpowiedzi `HEAD` dla plików statycznych zachowują długość pliku; zobacz [Pliki statyczne](/pl/docs/static-files).
 
 Rapira przekazuje pozostałe nagłówki PHP bez zmian, w tym powtarzane nagłówki `Set-Cookie`, `Vary` i `Link`. W trybach Classic i Worker nieprawidłowe nagłówki odpowiedzi są odrzucane z wpisem logu `debug`, podczas gdy reszta odpowiedzi nadal zostaje wysłana. Rapira nie emituje tymczasowych odpowiedzi `1xx` (`103 Early Hints`) ani trailerów HTTP z PHP.
 
@@ -128,7 +128,8 @@ $metrics->flush();
 
 `rapira_finish_request()` działa w trybach Classic i Worker, a w trybie Dispatcher rzuca `\Error` (zamiast tego sfinalizuj wymianę). Zobacz [`rapira.stub.php`](https://github.com/rapira-rs/rapira/blob/main/crates/sapi/rapira.stub.php).
 
-Obowiązują dwa ograniczenia:
+Obowiązują trzy ograniczenia:
 
 - **Brak późniejszego wyjścia:** Rapira odrzuca każde wyjście wypisane po `rapira_finish_request()`.
 - **Brak dodatkowej współbieżności:** worker pozostaje zajęty aż do powrotu z handlera i nie może wcześniej przyjąć kolejnego żądania. Przenieś wolne zadania do kolejki w tle. Zobacz [Model procesów](/pl/docs/process-model).
+- **Błędy handlera bufora wyjścia:** jeśli callback `ob_start()` zawiedzie lub wywoła `exit()` podczas `rapira_finish_request()`, Rapira tłumi wyjście rezerwowe oraz nagłówki i wysyła `500`. Wykonanie odwija stos poza każdy otaczający blok `try`/`catch`, a tryb Worker poddaje instancję aplikacji recyklingowi.

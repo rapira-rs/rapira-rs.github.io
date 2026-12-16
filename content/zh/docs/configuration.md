@@ -139,6 +139,8 @@ http = "warn"
 
 根据 `Accept-Encoding` 使用 `zstd` 或 `gzip` 压缩 HTTP 响应。将 `"compress"` 添加到 `http.middleware` 即可启用默认设置；`[http.compress]` 表本身是可选的。`http.middleware` 按从外到内执行。将 `"compress"` 放在 `"static"` 之前（`["compress", "static"]`）可同时压缩静态文件和 PHP 响应；放在 `"static"` 之后则仅压缩 PHP 响应。
 
+Rapira 仅压缩除 `204` 到 `206` 之外的 `2xx` 响应。它会跳过 `Cache-Control: no-transform`、已有的 `Content-Encoding` 或 `Content-Range`、`Content-Digest` 或 `Repr-Digest`，以及 Dispatcher 的 `sendFile()` 字节切片。完整文件的 `sendFile()` 调用和流式 Dispatcher 响应会正常压缩。对于非 `304` 的 `HEAD` 响应，Rapira 会在已知被省略响应体长度时对照该长度检查 `min_size`，并在长度未知时省略 `Content-Encoding`。符合条件的 `304` 和长度未知的 `HEAD` 响应仍会收到 `Vary: Accept-Encoding`。当客户端接受压缩时，Rapira 会弱化它们的强 `ETag` 值。
+
 | 键 | 类型 | 默认值 | 含义 |
 | --- | --- | --- | --- |
 | `min_size` | 整数 | `1024` | 触发压缩的最小响应字节大小。 |
@@ -161,7 +163,7 @@ http = "warn"
 
 | 键 | 类型 | 默认值 | 含义 |
 | --- | --- | --- | --- |
-| `dir` | 字符串 | 系统临时目录 | 上传文件的暂存目录。相对路径以配置文件所在目录为基准。Rapira 会创建 `rapira-spool-<pid>` 及编号子目录，并在停机时清理。 |
+| `dir` | 字符串 | 系统临时目录 | 上传文件的暂存目录。相对路径以配置文件所在目录为基准。Rapira 会创建带共享锁和编号子目录的 `rapira-spool-<pid>`（若该名称已存在，则为 `rapira-spool-<pid>-<n>`），并在停机时清理。启动清理仅在获取排他锁后才移除陈旧的暂存目录。 |
 | `max_file_size_mb` | 整数 | `2` | 单个文件部分最大大小，单位 MiB。 |
 | `max_field_size_kb` | 整数 | `256` | 单个表单字段部分最大大小，单位 KiB。 |
 | `max_files` | 整数 | `20` | 每次请求最多包含的文件部分数量。 |

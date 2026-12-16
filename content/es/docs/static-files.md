@@ -48,9 +48,9 @@ Las peticiones que continúan llegan a PHP sin cambios. Consulta [Peticiones y r
 Una respuesta de archivo estático fija estas cabeceras (una respuesta `500` del middleware las omite):
 
 - **`Content-Type`:** Derivado de la extensión del archivo, con `application/octet-stream` por defecto.
-- **`ETag` y `Last-Modified`:** Derivados de la hora de modificación y la longitud (`ETag`), omitidos si falta la hora de modificación o queda fuera de los años 1970 a 9999.
-- **Peticiones condicionales:** Un `If-None-Match` coincidente (o `If-Modified-Since` cuando falta `If-None-Match`) devuelve `304 Not Modified` con `ETag`, `Last-Modified` y sin cuerpo. Un `If-Match` o `If-Unmodified-Since` fallido devuelve `412 Precondition Failed`.
-- **Rangos de bytes:** Define `Accept-Ranges: bytes`. Peticiones válidas de un solo rango devuelven `206 Partial Content` con `Content-Range`. Rangos únicos no válidos o no satisfacibles devuelven `416 Range Not Satisfiable` sin invocar a PHP. Para peticiones de múltiples rangos, Rapira ignora `Range` y devuelve `200 OK` con el archivo completo.
+- **`ETag` y `Last-Modified`:** Omitidos si falta la hora de modificación o queda fuera de los años 1970 a 9999. Los archivos en caché en disco usan un `ETag` SHA-256 fuerte de sus bytes, y los archivos del VFS `/app` usan el resumen del paquete y el inodo. Los streams desde disco sin caché omiten `ETag`, y la compresión debilita los valores `ETag` fuertes.
+- **Peticiones condicionales:** Rapira evalúa `If-Match` o `If-Unmodified-Since` antes que `If-None-Match` o `If-Modified-Since`. Un `If-Match` o `If-Unmodified-Since` fallido devuelve `412 Precondition Failed`. Un `If-None-Match` coincidente, o `If-Modified-Since` cuando falta `If-None-Match`, devuelve `304 Not Modified` con `ETag`, `Last-Modified` y sin cuerpo. Rapira ignora cabeceras `If-Modified-Since` o `If-Unmodified-Since` repetidas.
+- **Rangos de bytes:** Define `Accept-Ranges: bytes` en respuestas `200` y `206` sin comprimir. En `GET`, un único rango `bytes` válido (unidad sin distinguir mayúsculas/minúsculas) devuelve `206 Partial Content` con `Content-Range`, limitando al tamaño del archivo los rangos de sufijo sobredimensionados en archivos no vacíos. Los rangos no válidos, `bytes=-0` y los rangos en archivos vacíos devuelven `416 Range Not Satisfiable` sin invocar a PHP. Rapira ignora `Range` en `HEAD`, unidades de rango desconocidas, cabeceras con múltiples rangos y valores `If-Range` fuertes que no coinciden, devolviendo `200 OK` con el archivo completo.
 
 El middleware no define `Cache-Control`; configúralo en tu proxy inverso si hace falta.
 
@@ -62,7 +62,7 @@ Todos los shards de E/S HTTP comparten una caché fija de archivos en memoria:
 - Tamaño máximo de archivo en caché: `256` KiB (archivos mayores se transmiten desde disco en cada petición).
 - Capacidad total de caché: `16` MiB.
 
-Pasado un segundo, la siguiente petición ejecuta `stat` para comprobar ID de dispositivo, inodo, hora de modificación y longitud. Si coinciden, Rapira conserva los bytes en caché; de lo contrario recarga el archivo. Los archivos borrados dejan de servirse en un segundo como máximo. Cuando está llena, la caché expulsa primero entradas caducadas y omite guardar archivos nuevos si sigue llena. Reiniciar Rapira vacía la caché; una recarga la conserva.
+Pasado un segundo, la siguiente petición ejecuta `stat` para comprobar ID de dispositivo, inodo, hora de modificación, hora de cambio de estado (`ctime`) y longitud. Si todos los valores coinciden, Rapira conserva los bytes en caché; de lo contrario recarga el archivo. Los archivos borrados pasan a PHP en un segundo como máximo. Cuando está llena, la caché expulsa primero entradas caducadas y omite guardar archivos nuevos si sigue llena. Reiniciar Rapira vacía la caché; una recarga la conserva.
 
 Almacena `root` en almacenamiento local porque `stat` y `open` se ejecutan en el hilo del shard de E/S de la conexión y un almacenamiento lento retrasa otras conexiones en ese shard.
 
@@ -73,7 +73,7 @@ Cuando `http.static.root` apunta bajo `/app` en modo VFS, el middleware sirve by
 <summary>¿Por qué la caché no detectó mi archivo modificado?</summary>
 <div class="faq-answer">
 
-La caché compara el número de dispositivo, número de inodo, hora de modificación y longitud del archivo. No detecta una edición en el sitio que preserve hora de modificación y longitud. Como `ETag` usa solo hora de modificación y longitud, los clientes que revalidan conservan su copia tras un renombrado con metadatos idénticos. Cambios solo de permisos también mantienen la entrada en caché. Borra el archivo, actualiza su hora de modificación o reinicia Rapira para expulsar la entrada.
+Rapira puede servir un archivo en caché durante un máximo de un segundo tras un cambio. Tras caducar, la caché compara el número de dispositivo, número de inodo, hora de modificación, hora de cambio de estado (`ctime`) y longitud del archivo. Escribe primero en un archivo temporal. Después renómbralo sobre el destino para reemplazar el archivo atómicamente. Rapira detecta el nuevo inodo y actualiza el `ETag` SHA-256 aunque la hora de modificación y la longitud sigan siendo idénticas.
 
 </div>
 </details>

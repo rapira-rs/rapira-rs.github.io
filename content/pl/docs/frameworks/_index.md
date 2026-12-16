@@ -82,8 +82,8 @@ Rapira uruchamia nowy zegar `max_execution_time` dla każdego żądania i zatrzy
 
 ## Obsługa błędów
 
-- **`exit` lub `die` wewnątrz handlera** wysyła bieżący status i wyjście, zwiększa `handled` i utrzymuje pracę workera.
-- **Nieprzechwycony wyjątek lub `Error`** wywołuje `set_exception_handler()`, jeśli jest zarejestrowany. W przeciwnym razie zwraca `500` przed rozpoczęciem wyjścia (pusta treść z `display_errors = 0`) albo ucina odpowiedź po rozpoczęciu wyjścia. Zwiększa `errors` i utrzymuje pracę workera.
+- **`exit` lub `die` wewnątrz handlera** wysyła bieżący status i wyjście, zwiększa `handled` i utrzymuje pracę workera. Jeśli callback `ob_start()` wywoła `exit()` podczas zamykania żądania lub `rapira_finish_request()`, Rapira ucina rozpoczęte wyjście albo tłumi wyjście rezerwowe i zwraca `500`. Rapira zwiększa `errors`, a tryb Worker poddaje aplikację recyklingowi przy wywołaniu wewnątrz `rapira_finish_request()`.
+- **Nieprzechwycony wyjątek lub `Error`** wywołuje `set_exception_handler()`, jeśli jest zarejestrowany. W przeciwnym razie zachowuje ustawiony już status inny niż `200` i nagłówki albo zwraca `500` (pusta treść z `display_errors = 0`). Jeśli wyjście już się rozpoczęło, Rapira ucina odpowiedź. Zwiększa `errors` i utrzymuje pracę workera.
 - **Błąd krytyczny PHP** kończy skrypt rezydentny, restartuje aplikację w tym samym wątku i zwiększa `recycles`. Zobacz [Model procesów](/pl/docs/process-model).
 
 ## Pliki statyczne {#static-files}

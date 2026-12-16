@@ -82,8 +82,8 @@ Rapira starts a fresh `max_execution_time` timer for each request and pauses it 
 
 ## Error handling
 
-- **`exit` or `die` inside the handler** sends the current status and output, increments `handled`, and keeps the worker running.
-- **An uncaught exception or `Error`** invokes `set_exception_handler()` if registered. Otherwise it returns `500` before output starts (empty body with `display_errors = 0`), or cuts the response after output starts. It increments `errors` and keeps the worker running.
+- **`exit` or `die` inside the handler** sends the current status and output, increments `handled`, and keeps the worker running. If an `ob_start()` callback calls `exit()` during teardown or `rapira_finish_request()`, Rapira cuts started output or suppresses fallback output and returns `500`. Rapira increments `errors`, and Worker mode recycles the app when called inside `rapira_finish_request()`.
+- **An uncaught exception or `Error`** invokes `set_exception_handler()` if registered. Otherwise it keeps any non-`200` status and headers already set, or returns `500` (empty body with `display_errors = 0`). If output already started, Rapira cuts the response. It increments `errors` and keeps the worker running.
 - **A PHP fatal error** ends the persistent script, restarts the app on the same thread, and increments `recycles`. See [Process model](/docs/process-model).
 
 ## Static files {#static-files}

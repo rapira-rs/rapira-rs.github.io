@@ -82,8 +82,8 @@ Rapira 为每个请求启动新的 `max_execution_time` 计时器，并在等待
 
 ## 错误处理
 
-- **处理器中的 `exit` 或 `die`** 会发送当前状态与输出、增加 `handled` 计数，并让 worker 继续运行。
-- **未捕获的异常或 `Error`** 在已注册时调用 `set_exception_handler()`；否则在输出开始前返回 `500`（当 `display_errors = 0` 时为空响应体），在输出开始后截断响应。它会增加 `errors` 计数并让 worker 继续运行。
+- **处理器中的 `exit` 或 `die`** 会发送当前状态与输出、增加 `handled` 计数，并让 worker 继续运行。如果 `ob_start()` 回调在清理阶段或 `rapira_finish_request()` 期间调用 `exit()`，Rapira 会截断已开始的输出或抑制兜底输出并返回 `500`。Rapira 会增加 `errors` 计数，且在 `rapira_finish_request()` 内部调用时，Worker 模式会回收应用。
+- **未捕获的异常或 `Error`** 在已注册时调用 `set_exception_handler()`；否则会保留已设置的非 `200` 状态码和响应头，或返回 `500`（当 `display_errors = 0` 时为空响应体）。如果输出已经开始，Rapira 会截断响应。它会增加 `errors` 计数并让 worker 继续运行。
 - **PHP 致命错误** 会终止常驻脚本、在同一线程上重启应用，并增加 `recycles` 计数。请参阅[进程模型](/zh/docs/process-model)。
 
 ## 静态文件 {#static-files}

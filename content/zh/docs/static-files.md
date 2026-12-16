@@ -48,9 +48,9 @@ forbid = [".php"]   # 可选。替换默认列表。
 静态文件响应会设置以下响应头（中间件的 `500` 响应不包含这些响应头）：
 
 - **`Content-Type`：**根据文件扩展名推断，默认为 `application/octet-stream`。
-- **`ETag` 和 `Last-Modified`：**根据修改时间和文件长度生成（`ETag`）；如果缺少修改时间或超出 1970 至 9999 年范围，则省略。
-- **条件请求：**匹配的 `If-None-Match`（或缺失 `If-None-Match` 时的 `If-Modified-Since`）返回带 `ETag`、`Last-Modified` 且无响应体的 `304 Not Modified`。未满足 `If-Match` 或 `If-Unmodified-Since` 时返回 `412 Precondition Failed`。
-- **字节范围：**设置 `Accept-Ranges: bytes`。有效的单范围请求返回带 `Content-Range` 的 `206 Partial Content`。无效或无法满足的单范围请求直接返回 `416 Range Not Satisfiable`，不会调用 PHP。对于多范围请求，Rapira 会忽略 `Range` 并以 `200 OK` 返回完整文件。
+- **`ETag` 和 `Last-Modified`：**如果缺少修改时间或超出 1970 至 9999 年范围，则省略。缓存的磁盘文件使用其字节内容的强 SHA-256 `ETag`，而 `/app` VFS 文件使用应用包摘要和 inode。未缓存的磁盘流会省略 `ETag`，且压缩会弱化强 `ETag` 值。
+- **条件请求：**Rapira 会先评估 `If-Match` 或 `If-Unmodified-Since`，再评估 `If-None-Match` 或 `If-Modified-Since`。未满足 `If-Match` 或 `If-Unmodified-Since` 时返回 `412 Precondition Failed`。匹配的 `If-None-Match`（或缺失 `If-None-Match` 时的 `If-Modified-Since`）会返回带 `ETag`、`Last-Modified` 且无响应体的 `304 Not Modified`。Rapira 会忽略重复的 `If-Modified-Since` 或 `If-Unmodified-Since` 请求头。
+- **字节范围：**在未压缩的 `200` 和 `206` 响应上设置 `Accept-Ranges: bytes`。对于 `GET`，单个有效的 `bytes` 范围（单位不区分大小写）会返回带 `Content-Range` 的 `206 Partial Content`，并将非空文件上过大的后缀范围钳位至文件大小。无效范围、`bytes=-0` 以及空文件上的范围会直接返回 `416 Range Not Satisfiable`，不会调用 PHP。对于 `HEAD`、未知范围单位、多范围请求头以及不匹配的强 `If-Range` 值，Rapira 会忽略 `Range` 并以 `200 OK` 返回完整文件。
 
 中间件不会设置 `Cache-Control`；如有需要请在反向代理处配置。
 
@@ -62,7 +62,7 @@ forbid = [".php"]   # 可选。替换默认列表。
 - 单个缓存文件上限：`256` KiB（更大的文件会在每次请求时从磁盘流式读取）。
 - 总缓存容量：`16` MiB。
 
-超过 1 秒后，下一次请求会执行 `stat` 检查设备 ID、inode、修改时间和长度。如果全部匹配，Rapira 保留缓存字节；否则重新加载文件。已删除的文件会在 1 秒内停止提供服务。缓存满时，先淘汰过期条目；若仍满，则跳过缓存新文件。重启 Rapira 会清空缓存；重载会保留缓存。
+超过 1 秒后，下一次请求会执行 `stat` 检查设备 ID、inode、修改时间、状态变更时间（`ctime`）和长度。如果全部匹配，Rapira 保留缓存字节；否则重新加载文件。已删除的文件会在 1 秒内传递给 PHP。缓存满时，先淘汰过期条目；若仍满，则跳过缓存新文件。重启 Rapira 会清空缓存；重载会保留缓存。
 
 请将 `root` 存放在本地存储上，因为 `stat` 和 `open` 在连接的 I/O 分片线程上执行，较慢的存储会阻塞该分片上的其他连接。
 
@@ -73,7 +73,7 @@ forbid = [".php"]   # 可选。替换默认列表。
 <summary>为什么缓存没有检测到我修改的文件？</summary>
 <div class="faq-answer">
 
-缓存对比设备号、inode 号、修改时间和文件长度，因此会忽略保留了修改时间和长度的原地修改。由于 `ETag` 仅使用修改时间和长度，客户端在重命名替换后若元数据相同仍会保留副本。仅更改权限也会保留缓存条目。删除文件、更新其修改时间或重启 Rapira 即可使条目失效。
+文件修改后，Rapira 最多可在 1 秒内继续提供已缓存的文件。过期后，缓存会对比设备号、inode 号、修改时间、状态变更时间（`ctime`）和文件长度。请先写入临时文件，再将其重命名覆盖目标文件以实现原子替换。即使修改时间和文件长度保持不变，Rapira 也能检测到新的 inode 并更新 SHA-256 `ETag`。
 
 </div>
 </details>

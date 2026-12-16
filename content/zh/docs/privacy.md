@@ -3,7 +3,7 @@ title: 隐私
 description: Rapira 服务器如何处理请求数据，以及服务运营者可以控制哪些事项。
 ---
 
-Rapira 在服务运营者的基础设施上运行。Rapira 维护者不会从你的服务器收集任何数据，包括 OpenTelemetry 数据。Rapira 也没有为维护者提供收集这些数据的途径。
+Rapira 在服务运营者的基础设施上运行。Rapira 维护者不会从你的服务器收集任何数据，包括 OpenTelemetry 数据。
 
 ## 请求数据
 

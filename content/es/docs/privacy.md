@@ -3,7 +3,7 @@ title: Privacidad
 description: Cómo procesa el servidor Rapira los datos de las solicitudes y qué controla el operador del servicio.
 ---
 
-Rapira se ejecuta en la infraestructura del operador del servicio. El equipo que mantiene Rapira no recopila ningún dato de tu servidor, incluidos los datos de OpenTelemetry. Rapira no ofrece al equipo ningún medio para recopilar esos datos.
+Rapira se ejecuta en la infraestructura del operador del servicio. El equipo que mantiene Rapira no recopila ningún dato de tu servidor, incluidos los datos de OpenTelemetry.
 
 ## Datos de las solicitudes
 

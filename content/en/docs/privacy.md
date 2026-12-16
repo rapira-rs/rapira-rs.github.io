@@ -3,7 +3,7 @@ title: Privacy
 description: How the Rapira server handles request data and what the operator controls.
 ---
 
-Rapira runs on the infrastructure of the service operator. The Rapira maintainers do not collect any data from your server, including OpenTelemetry data. Rapira gives them no way to collect it.
+Rapira runs on the infrastructure of the service operator. The Rapira maintainers do not collect any data from your server, including OpenTelemetry data.
 
 ## Request data
 

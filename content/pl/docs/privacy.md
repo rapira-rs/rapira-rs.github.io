@@ -3,7 +3,7 @@ title: Prywatność
 description: Jak serwer Rapira przetwarza dane żądań i o czym decyduje operator usługi.
 ---
 
-Rapira działa w infrastrukturze operatora usługi. Zespół utrzymujący projekt Rapira nie zbiera żadnych danych z Twojego serwera, w tym danych OpenTelemetry. Rapira nie daje zespołowi możliwości zbierania tych danych.
+Rapira działa w infrastrukturze operatora usługi. Zespół utrzymujący projekt Rapira nie zbiera żadnych danych z Twojego serwera, w tym danych OpenTelemetry.
 
 ## Dane żądań
 

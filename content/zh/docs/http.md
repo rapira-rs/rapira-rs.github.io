@@ -5,6 +5,8 @@ description: "Rapira 如何将 HTTP 请求映射到 PHP 并返回响应，包括
 
 Rapira 的 HTTP 服务器在专用的单线程 I/O 分片（每个 CPU 一个，范围 `1` 到 `16`）上使用 [hyper](https://hyper.rs) 提供 HTTP/1.1 和 HTTP/1.0 服务。内置中间件（[静态文件](/zh/docs/static-files)和[压缩](/zh/docs/configuration#http-compress)）可以在 PHP 运行前应答或转换请求。
 
+在 Linux 和 macOS 上，即使没有客户端连接，Rapira 也会监控每个 HTTP I/O 线程。如果某个线程意外退出，Rapira 会记录其编号，并以[退出码 `1`](/zh/docs/cli/#exit-codes) 停止服务器。
+
 > [!NOTE]
 > HTTP 服务器仅接受明文 HTTP。请在[反向代理](/zh/docs/deployment)处终结 TLS。
 
@@ -87,7 +89,9 @@ Rapira 控制 HTTP 消息分帧。它会移除 `Content-Length` 和逐跳连接�
 - **Dispatcher 模式且单次终结写入：**如果第一次 `writeBody()` 或 `sendFile()` 在 Rapira 发送响应头前直接结束响应，则自动计算 `Content-Length`。仅包含 trailer 的响应会得到 `Content-Length: 0`。
 - **Dispatcher 模式流式写入或提前 `flush()`：**在 HTTP/1.1 上使用 chunked 传输编码，在 HTTP/1.0 上于响应体后关闭连接。
 
-对于 `204` 和 `304` 响应，Rapira 始终移除 `Content-Length` 且不发送响应体。对于 `HEAD` PHP 响应，Rapira 不发送响应体，也从不根据被丢弃的输出计算 `Content-Length`。除非状态为 `204`/`304` 或 `[http.compress]` 适用，否则 Rapira 会保留 PHP 显式声明的 `Content-Length`。对于符合条件的 `304` 响应和长度未知的 `HEAD` 响应，`[http.compress]` 会省略 `Content-Encoding` 并添加 `Vary: Accept-Encoding`。当客户端接受压缩时，它还会弱化强 `ETag` 值。静态文件 `HEAD` 响应会保留文件长度；请参阅[静态文件](/zh/docs/static-files)。
+对于 `204` 和 `304` 响应，Rapira 始终移除 `Content-Length` 且不发送响应体。对于 `HEAD` PHP 响应，Rapira 不发送响应体，也从不根据被丢弃的输出计算 `Content-Length`。除非状态为 `204`/`304` 或 `[http.compress]` 适用，否则 Rapira 会保留 PHP 显式声明的 `Content-Length`。对于符合条件的 `304` 响应和长度未知的 `HEAD` 响应，`[http.compress]` 会省略 `Content-Encoding` 并添加 `Vary: Accept-Encoding`。当客户端接受压缩时，它还会弱化强 `ETag` 值。
+
+对于[静态文件](/zh/docs/static-files/)，只有当 Rapira 选择未压缩的响应时，`HEAD` 才会返回文件大小。如果 Rapira 选择压缩，则会发送 `Content-Encoding` 并省略 `Content-Length`。
 
 Rapira 原样转发其他 PHP 响应头，包括重复的 `Set-Cookie`、`Vary` 和 `Link` 头。在 Classic 和 Worker 模式下，无效响应头会被丢弃并记录一条 `debug` 日志，同时继续发送其余响应。Rapira 不会向客户端发送来自 PHP 的 `1xx` 临时响应（如 `103 Early Hints`）或 HTTP trailer。
 

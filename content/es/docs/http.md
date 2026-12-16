@@ -5,6 +5,8 @@ description: "Cómo asigna Rapira las peticiones HTTP a PHP y devuelve las respu
 
 El servidor HTTP de Rapira usa [hyper](https://hyper.rs) en shards de E/S dedicados de un solo hilo (uno por CPU, de `1` a `16`) y atiende HTTP/1.1 y HTTP/1.0. El middleware integrado ([archivos estáticos](/es/docs/static-files) y [compresión](/es/docs/configuration#http-compress)) puede responder o transformar peticiones antes de que PHP se ejecute.
 
+En Linux y macOS, Rapira supervisa cada hilo de E/S de HTTP, incluso cuando no se conecta ningún cliente. Si un hilo se detiene de forma inesperada, Rapira registra su número y detiene el servidor con el [código de salida `1`](/es/docs/cli/#exit-codes).
+
 > [!NOTE]
 > El servidor HTTP acepta únicamente HTTP sin cifrar. Termina TLS en un [proxy inverso](/es/docs/deployment).
 
@@ -87,7 +89,9 @@ Rapira controla la delimitación de mensajes HTTP. Elimina `Content-Length` y ca
 - **Modo Dispatcher con una única escritura final:** Calcula `Content-Length` automáticamente cuando el primer `writeBody()` o `sendFile()` finaliza la respuesta antes de que Rapira envíe la cabecera. Una respuesta solo con trailers recibe `Content-Length: 0`.
 - **Modo Dispatcher en streaming o `flush()` temprano:** Usa codificación chunked en HTTP/1.1 y cierra la conexión tras el cuerpo en HTTP/1.0.
 
-Para respuestas `204` y `304`, Rapira siempre elimina `Content-Length` y no envía cuerpo. Para respuestas PHP a `HEAD`, Rapira no envía cuerpo y nunca calcula `Content-Length` a partir de salida descartada. Rapira conserva un `Content-Length` declarado explícitamente por PHP salvo que el estado sea `204`/`304` o se aplique `[http.compress]`. Para respuestas `304` elegibles y respuestas `HEAD` sin longitud conocida, `[http.compress]` omite `Content-Encoding` y añade `Vary: Accept-Encoding`. También debilita los valores `ETag` fuertes cuando el cliente acepta compresión. Las respuestas `HEAD` de archivos estáticos conservan la longitud del archivo; consulta [Archivos estáticos](/es/docs/static-files).
+Para respuestas `204` y `304`, Rapira siempre elimina `Content-Length` y no envía cuerpo. Para respuestas PHP a `HEAD`, Rapira no envía cuerpo y nunca calcula `Content-Length` a partir de salida descartada. Rapira conserva un `Content-Length` declarado explícitamente por PHP salvo que el estado sea `204`/`304` o se aplique `[http.compress]`. Para respuestas `304` elegibles y respuestas `HEAD` sin longitud conocida, `[http.compress]` omite `Content-Encoding` y añade `Vary: Accept-Encoding`. También debilita los valores `ETag` fuertes cuando el cliente acepta compresión.
+
+Para [archivos estáticos](/es/docs/static-files/), `HEAD` devuelve el tamaño del archivo solo si Rapira selecciona la respuesta sin comprimir. Si Rapira selecciona la compresión, envía `Content-Encoding` y omite `Content-Length`.
 
 Rapira reenvía las demás cabeceras de PHP sin cambios, incluidas cabeceras repetidas `Set-Cookie`, `Vary` y `Link`. En los modos Classic y Worker, las cabeceras de respuesta no válidas se descartan con un registro `debug` mientras el resto de la respuesta se sigue enviando. Rapira no emite respuestas provisionales `1xx` (`103 Early Hints`) ni trailers HTTP desde PHP.
 

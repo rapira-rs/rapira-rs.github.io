@@ -13,7 +13,7 @@ Symfony работает в режиме Worker без изменения код
 
 ## Предварительные требования
 
-Установите [Rapira](/ru/docs/intro/installation/) и поместите `worker.php` рядом с `composer.json`. Для обслуживания HTTP не требуется бинарник `php` на хосте. В Rapira пока нет подкоманды PHP CLI. Запускайте Composer и `bin/console` в стандартном образе Docker или с помощью бинарника `php` на хосте. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
+Установите [Rapira](/ru/docs/intro/installation/) и поместите `worker.php` рядом с `composer.json`. Для обслуживания HTTP не требуется бинарник `php` на хосте. Запускайте `bin/console` командой `rapira php bin/console`, доступной в Rapira v0.12.0 и новее. Запускайте Composer в стандартном образе Docker или с помощью бинарника `php` на хосте. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
 
 Symfony требует нативные расширения `ctype` и `iconv` (включены во все релизы Rapira). Включите оба в PHP CLI на хосте и при [сборке из исходников](/ru/docs/intro/build-from-source/).
 
@@ -115,7 +115,7 @@ rapira serve rapira.toml
 
 ```sh
 composer install --no-dev --optimize-autoloader
-APP_ENV=prod php bin/console cache:warmup
+APP_ENV=prod rapira php bin/console cache:warmup
 ```
 
 Задайте `DEFAULT_URI` равным origin вашего приложения (Symfony по умолчанию ставит `router.default_uri` в `http://localhost` для консольных и почтовых URL).

@@ -13,7 +13,7 @@ description: 使用基于 Laravel Octane 的 rapira/laravel 桥接包，在 Clas
 - Laravel 11、12 或 13。
 - Rapira 0.9 或更高版本。请参阅[安装](/zh/docs/intro/installation)。
 
-提供 HTTP 服务无需主机 `php` 二进制文件。Rapira 目前没有 PHP CLI 子命令。请使用标准 Docker 镜像或主机 `php` 二进制文件运行 Composer 和 `artisan`。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
+提供 HTTP 服务无需主机 `php` 二进制文件。请使用 `rapira php artisan` 运行 `artisan`（在 Rapira v0.12.0 及更高版本中可用）。请使用标准 Docker 镜像或主机 `php` 二进制文件运行 Composer。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
 
 全新的 `laravel/laravel` 应用需要 `pdo_sqlite`（所有 Rapira 发布均已包含）。如果[从源码构建](/zh/docs/intro/build-from-source)，请启用驱动所需的扩展。
 
@@ -129,8 +129,8 @@ Laravel session 和 CSRF 令牌通过已配置的 session 驱动正常工作，�
 在启动 Rapira 前预热 Laravel 缓存：
 
 ```sh
-php artisan config:cache
-php artisan route:cache
+rapira php artisan config:cache
+rapira php artisan route:cache
 ```
 
 在 `rapira.toml` 中配置 worker 数量和回收策略：
@@ -147,7 +147,7 @@ max_requests = 500
 
 部署后发送 `SIGUSR2` 重载应用并重置 OPcache。有关 `opcache.file_cache`、`opcache.restrict_api` 和 `opcache.preload` 的重启规则，请参阅[零停机部署](/zh/docs/deployment#zero-downtime-deploys)。
 
-在只读的 [Distroless 容器](/zh/docs/intro/installation#distroless)中，请在运行 `php artisan config:cache` 前设置 `LOG_CHANNEL=stderr`，并运行 `php artisan view:cache`。请使用外部 session、cache 和 queue 驱动（或可写的外部数据库）代替 SQLite，并在运行时以可写方式挂载 `/tmp`。
+在只读的 [Distroless 容器](/zh/docs/intro/installation#distroless)中，请在运行 `rapira php artisan config:cache` 前设置 `LOG_CHANNEL=stderr`，并运行 `rapira php artisan view:cache`。请使用外部 session、cache 和 queue 驱动（或可写的外部数据库）代替 SQLite，并在运行时以可写方式挂载 `/tmp`。
 
 Laravel 的 `/up` 健康检查会使用 `tempnam()` 编译未缓存的 vendor Blade 视图，这需要可写的 `/app/storage/framework/views` 挂载。由于空 `tmpfs` 会遮蔽构建期已编译的视图，请使用 Rapira 的 `/livez` 和 `/readyz` 探针或非 Blade 健康检查路由以保持视图目录只读。如果使用基于文件的 session 或 cache 驱动，请以可写方式挂载 `/app/storage`。
 

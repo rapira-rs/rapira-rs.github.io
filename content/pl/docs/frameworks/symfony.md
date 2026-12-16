@@ -13,7 +13,7 @@ Dla każdego żądania handler buduje `Request` ze zmiennych superglobalnych, wy
 
 ## Wymagania wstępne
 
-Zainstaluj [Rapirę](/pl/docs/intro/installation) i umieść `worker.php` obok `composer.json`. Obsługa HTTP nie wymaga pliku binarnego `php` na hoście. Rapira nie ma obecnie podpolecenia PHP CLI. Uruchamiaj Composera i `bin/console` za pomocą standardowego obrazu Docker lub pliku binarnego `php` na hoście. Zobacz [Uruchamianie poleceń PHP CLI](/pl/docs/cli/#php-cli).
+Zainstaluj [Rapirę](/pl/docs/intro/installation) i umieść `worker.php` obok `composer.json`. Obsługa HTTP nie wymaga pliku binarnego `php` na hoście. Uruchamiaj `bin/console` za pomocą polecenia `rapira php bin/console`, dostępnego w wersji Rapira v0.12.0 i nowszych. Uruchamiaj Composera za pomocą standardowego obrazu Docker lub pliku binarnego `php` na hoście. Zobacz [Uruchamianie poleceń PHP CLI](/pl/docs/cli/#php-cli).
 
 Symfony wymaga natywnych rozszerzeń `ctype` i `iconv` (dołączonych we wszystkich wydaniach Rapiry). Włącz oba w PHP CLI na hoście oraz podczas [budowania ze źródeł](/pl/docs/intro/build-from-source).
 
@@ -115,7 +115,7 @@ Zainstaluj zależności produkcyjne i rozgrzej pamięć podręczną przed urucho
 
 ```sh
 composer install --no-dev --optimize-autoloader
-APP_ENV=prod php bin/console cache:warmup
+APP_ENV=prod rapira php bin/console cache:warmup
 ```
 
 Ustaw `DEFAULT_URI` na origin swojej aplikacji (Symfony przyjmuje domyślnie `http://localhost` dla `router.default_uri` w URL-ach konsoli i e-maili).

@@ -6,7 +6,7 @@ aliases: ["/zh/docs/"]
 
 RoadRunner 维护者设计并实现了用 Rust 编写的 PHP 应用服务器 Rapira。单个服务器进程运行嵌入式的线程安全（ZTS）PHP worker 线程的 HTTP 和 [gRPC](/zh/docs/grpc) 线程池。每种协议都有自己的监听器、队列和 worker 线程池。
 
-由于 Rapira 嵌入或随附了 `libphp`，提供 HTTP 和 gRPC 服务无需在主机上单独安装 `php` 二进制文件。如需添加 `mongodb` 或 `amqp` 等扩展，可在 Docker 中安装或通过 `php.ini` 加载 ZTS 扩展。请参阅 [PHP 扩展](/zh/docs/php-extensions/)。由于 `rapira` 尚未提供 PHP CLI 子命令，请使用 Docker 或主机 `php` 二进制文件运行 `bin/console`、`artisan` 或 Composer。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
+由于 Rapira 嵌入或随附了 `libphp`，提供 HTTP 和 gRPC 服务无需在主机上单独安装 `php` 二进制文件。如需添加 `mongodb` 或 `amqp` 等扩展，可在 Docker 中安装或通过 `php.ini` 加载 ZTS 扩展。请参阅 [PHP 扩展](/zh/docs/php-extensions/)。请使用 `rapira php` 直接运行 `bin/console`、`artisan` 或 PHP 脚本（在 Rapira v0.12.0 及更高版本中可用）。请使用 Docker 或主机 `php` 二进制文件运行 Composer。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
 
 ## HTTP
 

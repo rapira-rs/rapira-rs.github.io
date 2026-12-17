@@ -57,6 +57,10 @@ key = "sidebar_group_writing"
   page = "/docs/grpc"
   key = "sidebar_grpc"
 
+  [[groups.items]]
+  page = "/docs/kv"
+  key = "sidebar_kv"
+
 [[groups]]
 key = "sidebar_group_running"
 

@@ -54,6 +54,7 @@ sidebar_worker = "Worker mode"
 sidebar_dispatcher = "Dispatcher mode"
 sidebar_http = "HTTP requests and responses"
 sidebar_grpc = "gRPC"
+sidebar_kv = "Key-value storage"
 
 sidebar_group_running = "Running the server"
 sidebar_cli = "Command line"

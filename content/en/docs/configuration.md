@@ -9,7 +9,7 @@ Pass the configuration file path as the sole argument to `rapira serve` (a packe
 rapira serve /etc/rapira/rapira.toml
 ```
 
-Configure at least one protocol section: `[http]`, `[grpc]`, or both. Optional sections are `[observability]` (metrics and health probes), `[otel]` (OpenTelemetry trace export), `[server]` (server-wide settings), and `[log]` (stderr logging). Omitted keys use built-in defaults.
+Configure at least one protocol section: `[http]`, `[grpc]`, or both. Optional sections are `[kv.<name>]` (key-value storage), `[observability]` (metrics and health probes), `[otel]` (OpenTelemetry trace export), `[server]` (server-wide settings), and `[log]` (stderr logging). Omitted keys use built-in defaults.
 
 > [!NOTE]
 > **Upgrading from v0.9?** v0.10 renames `[supervisor]` to `[server]`, `process_control_timeout_secs` to `stop_timeout_secs`, and `processes` to `workers`, and removes `max_memory_mb` and `io_threads`. See [Breaking changes and how to upgrade](/docs/releases/#v0-10-0-breaking-changes).
@@ -98,6 +98,19 @@ service_name = "my-php-app"           # Optional. Overrides OTEL_SERVICE_NAME.
 
 [otel.headers]                        # Optional. Metadata headers for OTLP requests.
 authorization = "Bearer ..."
+
+[kv.cache]                            # Optional. Shared in-memory KV storage.
+driver = "memory"
+memory_limit_mb = 64                  # Optional. Weight limit in MiB. Default: 64.
+max_key_bytes = 4096                  # Optional. Maximum key bytes. Default: 4096.
+sweep_interval_sec = 60               # Optional. Expiry sweep interval in seconds. 0 disables.
+
+[kv.sessions]                         # Optional. Redis or Valkey KV storage.
+driver = "redis"
+url = "redis://127.0.0.1:6379/0"      # One of url, cluster, or sentinel is required.
+prefix = "sess:"                      # Optional. Byte prefix prepended to keys.
+timeout_ms = 5000                     # Optional. Per-operation timeout in ms.
+connect_timeout_ms = 2000             # Optional. Startup connect timeout in ms.
 
 [server]                              # Optional. Server-wide settings.
 pidfile = "/run/rapira.pid"           # Optional. Relative paths use this file's directory.
@@ -263,6 +276,39 @@ Configures OTLP trace export for host HTTP and gRPC server spans and PHP `Rapira
 
 Rapira activates OpenTelemetry when `[otel]` is present, `OTEL_TRACES_EXPORTER=otlp`, or an OTLP endpoint variable is non-empty, unless `OTEL_SDK_DISABLED=true` or `OTEL_TRACES_EXPORTER=none`. Configure sampling, batching, compression, export timeouts, span limits, and resource attributes through standard `OTEL_*` environment variables. See [Configuration and `OTEL_*` environment variables](/docs/opentelemetry/#configuration).
 
+## The `[kv]` section {#kv}
+
+Configures named key-value storages accessed from PHP through `\Rapira\Kv\get_client()`. Requires `[http]` or `[grpc]` in the same file. Add one or more `[kv.<name>]` sub-tables with a required `driver` key (`"memory"` or `"redis"`). An empty `[kv]` table fails startup. See [Key-value storage](/docs/kv/).
+
+### `driver = "memory"`
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `driver` | string | required | Must be `"memory"`. |
+| `memory_limit_mb` | integer | `64` | Maximum byte weight in MiB (minimum `1`). |
+| `max_key_bytes` | integer | `4096` | Maximum key length in bytes (minimum `1`). |
+| `max_value_mb` | integer | per-shard cap | Maximum value size in MiB (minimum `1`). |
+| `sweep_interval_sec` | integer | `60` | Background expiry scan interval in seconds (`0` through `86400`; `0` disables). |
+
+### `driver = "redis"`
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `driver` | string | required | Must be `"redis"`. |
+| `url` | string | unset | Standalone `redis://`, `rediss://`, or `redis+unix://` URL. |
+| `cluster` | list of strings | unset | Non-empty list of Redis Cluster seed URLs. |
+| `sentinel` | list of strings | unset | Non-empty list of Redis Sentinel URLs (requires `service_name`). |
+| `service_name` | string | unset | Sentinel primary service name (Sentinel mode only). |
+| `username` | string | unset | Redis ACL username. |
+| `password` | string | unset | Redis password (redacted from startup errors and logs). |
+| `db` | integer | `0` (or URL path) | Database index (`>= 0`; rejected in Cluster mode). |
+| `prefix` | string | `""` | Byte prefix prepended to every key. |
+| `timeout_ms` | integer | `5000` | Per-operation timeout in milliseconds (`1` through `86400000`). |
+| `connect_timeout_ms` | integer | `2000` | Startup and Sentinel refresh connection timeout in milliseconds (`1` through `86400000`). |
+| `resp3` | boolean | `false` | Enables RESP3 when `true`; `false` forces RESP2. |
+| `max_key_bytes` | integer | `524288` | Maximum key length in bytes (minimum `1`). |
+| `max_value_mb` | integer | `512` | Maximum value size in MiB (`1` through `512`). |
+
 ## The `[server]` section
 
 Server-wide process settings. See [Running in production](/docs/deployment).
@@ -295,7 +341,9 @@ Controls stderr logging. See [Logging](/docs/logging).
 
 ## Validation rules
 
-Rapira rejects unknown tables, unknown keys, misplaced keys, and invalid values at startup instead of falling back to defaults. The only open-key tables are `[http.pool.env]`, `[grpc.pool.env]`, `[otel.headers]`, and `[log.targets]`. Pool `env` tables reject empty names, names with `=` or NUL, and values with NUL. `[otel.headers]` requires valid HTTP header names and values. `[log.targets]` accepts target names matching [`[log]`](#log). Worker counts, body sizes, and upload limits must be at least `1`; every `*_secs` key must be `1` through `86400` (`request_terminate_timeout_secs` also accepts `0`).
+Rapira rejects unknown tables, unknown keys, misplaced keys, and invalid values at startup instead of falling back to defaults. The only open-key tables are `[http.pool.env]`, `[grpc.pool.env]`, `[otel.headers]`, `[kv]` (whose keys name `[kv.<name>]` storage tables with strict per-driver keys), and `[log.targets]`. Pool `env` tables reject empty names, names with `=` or NUL, and values with NUL. `[otel.headers]` requires valid HTTP header names and values. `[log.targets]` accepts target names matching [`[log]`](#log).
+
+Worker counts, body sizes, and upload limits must be at least `1`. Every `*_secs` key accepts `1` through `86400`, and `request_terminate_timeout_secs` and `sweep_interval_sec` also accept `0`.
 
 > [!WARNING]
 > Rapira reads `rapira.toml` once at startup. Reload signals (`SIGHUP`, `SIGUSR2`) do not reload configuration; restart Rapira after editing `rapira.toml`.

@@ -54,6 +54,7 @@ sidebar_worker = "Tryb Worker"
 sidebar_dispatcher = "Tryb Dispatcher"
 sidebar_http = "Żądania i odpowiedzi HTTP"
 sidebar_grpc = "gRPC"
+sidebar_kv = "Magazyn klucz-wartość"
 
 sidebar_group_running = "Uruchamianie serwera"
 sidebar_cli = "Wiersz poleceń"

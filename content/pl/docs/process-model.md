@@ -20,9 +20,9 @@ Uruchamianie przebiega w tej kolejności:
 3. **Jednorazowa inicjalizacja PHP.** Wątek główny uruchamia `MINIT` i tworzy współdzieloną pamięć OPcache.
 4. **Uruchomienie środowisk I/O i wątków workerów.** Każda pula uruchamia skonfigurowane wątki workerów PHP.
 
-{{< process-diagram server_title="proces serwera" server_sub="wątek główny · sygnały · MINIT" io_label="shardy I/O HTTP (1..=16) / środowisko I/O gRPC" queue_label="kolejka puli" worker_label="wątek workera PHP" pull_label="pobieranie" >}}
+{{< process-diagram server_title="proces serwera" server_sub="wątek główny · sygnały · MINIT" io_label="shardy I/O HTTP (1..=16) / współdzielone asynchroniczne środowisko I/O" queue_label="kolejka puli" worker_label="wątek workera PHP" pull_label="pobieranie" >}}
 
-Wtyczka HTTP uruchamia dedykowane jednowątkowe shardy I/O (po jednym na CPU, ograniczone do zakresu `1` do `16`). Wtyczka gRPC uruchamia wielowątkowe środowisko I/O (po jednym wątku na CPU). Każdy wątek workera PHP pobiera jednostki pracy z kolejki swojej puli.
+Wtyczka HTTP uruchamia dedykowane jednowątkowe shardy I/O (po jednym na CPU, ograniczone do zakresu `1` do `16`). Wtyczka gRPC i asynchroniczne wtyczki klienckie (takie jak [sterownik klucz-wartość](/pl/docs/kv/) `redis`) współdzielą wielowątkowe środowisko I/O (po jednym wątku na CPU). Każdy wątek workera PHP pobiera jednostki pracy z kolejki swojej puli.
 
 Każdy wątek workera PHP ma własny katalog roboczy oraz lokalną dla wątku warstwę `putenv()`. Wszystkie wątki współdzielą identyfikator procesu, `umask()` i `setlocale()`. Przy zamykaniu wątek główny wykonuje zamykanie modułów PHP (`MSHUTDOWN`) po zakończeniu wszystkich wątków workerów.
 
@@ -60,7 +60,7 @@ kill -TERM "$(cat /run/rapira.pid)"   # Wygaś połączenia i zatrzymaj.
 
 ### Zatrzymywanie
 
-Po sygnale `SIGTERM`, `SIGINT`, `SIGQUIT` (lub `Ctrl-C` / `Ctrl-Break` na Windowsie) Rapira przestaje przyjmować nowe połączenia. Wygasza otwarte połączenia przez `[server].stop_timeout_secs - 5` sekund (lub połowę limitu, gdy poniżej 10 sekund). Domyślne `30` sekund daje 25 sekund na wygaszanie i 5 sekund na zamknięcie PHP. Gdy włączone jest [OpenTelemetry](/pl/docs/opentelemetry/#monitoring), Rapira opróżnia zbuforowane spany w pozostałym budżecie czasu `stop_timeout_secs` po zatrzymaniu workerów PHP.
+Po sygnale `SIGTERM`, `SIGINT`, `SIGQUIT` (lub `Ctrl-C` / `Ctrl-Break` na Windowsie) Rapira przestaje przyjmować nowe połączenia. Wygasza otwarte połączenia przez `[server].stop_timeout_secs - 5` sekund (lub połowę limitu, gdy poniżej 10 sekund). Domyślne `30` sekund daje 25 sekund na wygaszanie i 5 sekund na zamknięcie PHP. Po zatrzymaniu workerów PHP Rapira wygasza trwające w tle operacje `Future`, zamyka [magazyny klucz-wartość](/pl/docs/kv/#logging-and-shutdown) oraz opróżnia zbuforowane spany [OpenTelemetry](/pl/docs/opentelemetry/#monitoring) w pozostałym budżecie czasu `stop_timeout_secs`.
 
 Jeśli upłynie limit czasu zatrzymania, Rapira kończy działanie natychmiast (kod `0` przy zatrzymaniu przez operatora albo `1` po awarii nasłuchu). Zobacz [Kody wyjścia](/pl/docs/cli#exit-codes).
 

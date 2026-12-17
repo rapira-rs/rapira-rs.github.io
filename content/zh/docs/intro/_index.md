@@ -31,3 +31,7 @@ HTTP 和 gRPC 可以使用不同的入口脚本在同一台服务器中同时运
 ## OpenTelemetry
 
 可选的 `[otel]` 配置节（或 `OTEL_TRACES_EXPORTER=otlp`、`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 或 `OTEL_EXPORTER_OTLP_ENDPOINT`）在 Rapira `v0.11.0` 及更高版本中通过 OTLP（`http/protobuf`、`http/json` 或 `grpc`）导出分布式追踪。Rapira 会为 HTTP 和 gRPC 请求创建宿主服务端 span、替换传入的 `traceparent` 请求头，并允许 PHP 通过 `Rapira\OpenTelemetry\export_span()` 提交子 span。请参阅 [OpenTelemetry](/zh/docs/opentelemetry/)。
+
+## 键值存储
+
+可选的 `[kv.<name>]` 配置表在 Rapira `v0.12.0` 及更高版本中配置基于进程级内存缓存（`memory`）或 Redis 与 Valkey（`redis`）的共享键值存储。PHP 可在任意执行模式下通过 `\Rapira\Kv\get_client()` 访问已配置的存储，并通过 `Rapira\Future` 获取结果。请参阅[键值存储](/zh/docs/kv/)。

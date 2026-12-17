@@ -54,6 +54,7 @@ sidebar_worker = "Modo Worker"
 sidebar_dispatcher = "Modo Dispatcher"
 sidebar_http = "Peticiones y respuestas HTTP"
 sidebar_grpc = "gRPC"
+sidebar_kv = "Almacenamiento clave-valor"
 
 sidebar_group_running = "Ejecutar el servidor"
 sidebar_cli = "Línea de comandos"

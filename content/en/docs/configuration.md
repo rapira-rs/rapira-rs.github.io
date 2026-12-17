@@ -102,7 +102,7 @@ authorization = "Bearer ..."
 [kv.cache]                            # Optional. Shared in-memory KV storage.
 driver = "memory"
 memory_limit_mb = 64                  # Optional. Weight limit in MiB. Default: 64.
-max_key_bytes = 4096                  # Optional. Maximum key bytes. Default: 4096.
+key_limit_bytes = 4096                # Optional. Maximum key bytes. Default: 4096.
 sweep_interval_sec = 60               # Optional. Expiry sweep interval in seconds. 0 disables.
 
 [kv.sessions]                         # Optional. Redis or Valkey KV storage.
@@ -280,17 +280,17 @@ Rapira activates OpenTelemetry when `[otel]` is present, `OTEL_TRACES_EXPORTER=o
 
 Configures named key-value storages accessed from PHP through `\Rapira\Kv\get_client()`. Requires `[http]` or `[grpc]` in the same file. Add one or more `[kv.<name>]` sub-tables with a required `driver` key (`"memory"` or `"redis"`). An empty `[kv]` table fails startup. See [Key-value storage](/docs/kv/).
 
-### `driver = "memory"`
+### `driver = "memory"` {#kv-memory}
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `driver` | string | required | Must be `"memory"`. |
-| `memory_limit_mb` | integer | `64` | Maximum byte weight in MiB (minimum `1`). |
-| `max_key_bytes` | integer | `4096` | Maximum key length in bytes (minimum `1`). |
-| `max_value_mb` | integer | per-shard cap | Maximum value size in MiB (minimum `1`). |
+| `memory_limit_mb` | integer | `64` | Maximum byte weight in MiB across all shards (minimum `1`). |
+| `key_limit_bytes` | integer | `4096` | Maximum key length in bytes (minimum `1`). |
+| `value_limit_mb` | integer | per-shard cap | Maximum value size in MiB (minimum `1`). Default subtracts `key_limit_bytes` and `128` bytes overhead from shard admission capacity. |
 | `sweep_interval_sec` | integer | `60` | Background expiry scan interval in seconds (`0` through `86400`; `0` disables). |
 
-### `driver = "redis"`
+### `driver = "redis"` {#kv-redis}
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -302,14 +302,14 @@ Configures named key-value storages accessed from PHP through `\Rapira\Kv\get_cl
 | `username` | string | unset | Redis ACL username. |
 | `password` | string | unset | Redis password (redacted from startup errors and logs). |
 | `db` | integer | `0` (or URL path) | Database index (`>= 0`; rejected in Cluster mode). |
-| `prefix` | string | `""` | Byte prefix prepended to every key. |
+| `prefix` | string | `""` | Byte prefix prepended to every key and stripped from results. |
 | `timeout_ms` | integer | `5000` | Per-operation timeout in milliseconds (`1` through `86400000`). |
 | `connect_timeout_ms` | integer | `2000` | Startup and Sentinel refresh connection timeout in milliseconds (`1` through `86400000`). |
-| `resp3` | boolean | `false` | Enables RESP3 when `true`; `false` forces RESP2. |
-| `max_key_bytes` | integer | `524288` | Maximum key length in bytes (minimum `1`). |
-| `max_value_mb` | integer | `512` | Maximum value size in MiB (`1` through `512`). |
+| `resp3` | boolean | URL parameter (or `false`) | `true` enables RESP3 in all topologies. Explicit `false` forces RESP2 in standalone mode; Cluster inherits seed URL protocol when `false` and rejects mixed seed protocols. |
+| `key_limit_bytes` | integer | `524288` | Maximum key length in bytes (minimum `1`; default 512 KiB). |
+| `value_limit_mb` | integer | `512` | Maximum value size in MiB (`1` through `512`). |
 
-## The `[server]` section
+## The `[server]` section {#server}
 
 Server-wide process settings. See [Running in production](/docs/deployment).
 
@@ -343,7 +343,7 @@ Controls stderr logging. See [Logging](/docs/logging).
 
 Rapira rejects unknown tables, unknown keys, misplaced keys, and invalid values at startup instead of falling back to defaults. The only open-key tables are `[http.pool.env]`, `[grpc.pool.env]`, `[otel.headers]`, `[kv]` (whose keys name `[kv.<name>]` storage tables with strict per-driver keys), and `[log.targets]`. Pool `env` tables reject empty names, names with `=` or NUL, and values with NUL. `[otel.headers]` requires valid HTTP header names and values. `[log.targets]` accepts target names matching [`[log]`](#log).
 
-Worker counts, body sizes, and upload limits must be at least `1`. Every `*_secs` key accepts `1` through `86400`, and `request_terminate_timeout_secs` and `sweep_interval_sec` also accept `0`.
+Worker counts, body sizes, and upload limits must be at least `1`. Every `*_secs` key and `sweep_interval_sec` accept `1` through `86400`, and `request_terminate_timeout_secs` and `sweep_interval_sec` also accept `0`. Every `*_ms` key accepts `1` through `86400000`.
 
 > [!WARNING]
 > Rapira reads `rapira.toml` once at startup. Reload signals (`SIGHUP`, `SIGUSR2`) do not reload configuration; restart Rapira after editing `rapira.toml`.

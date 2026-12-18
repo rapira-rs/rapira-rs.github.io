@@ -39,7 +39,7 @@ http = "warn"
 | `rapira` | 服务器启动、`SIGUSR1` 线程池状态、worker 生命周期、看门狗超时、停机 |
 | `http` | HTTP 监听器、请求头处理、静态文件、停机 |
 | `grpc` | gRPC 监听器、传输故障、停机 |
-| `net` | HTTP 和 gRPC 监听器的 accept 循环和 accept 错误 |
+| `net` | 监听器的 accept 循环和 accept 错误（`EMFILE` 和 `ENFILE` 记录为 `error`，持续发生时每 5 秒记录一次；其他临时错误记录为 `warn`） |
 | `observability` | [指标与探针监听器](/zh/docs/observability)：监听器、排空、故障 |
 | `otel` | [OpenTelemetry](/zh/docs/opentelemetry/#monitoring)：无效 PHP span ID 警告与停机刷新警告 |
 | `php` | 来自 PHP 的输出与诊断信息 |

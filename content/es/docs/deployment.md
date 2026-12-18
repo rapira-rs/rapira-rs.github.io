@@ -52,6 +52,8 @@ Ajustes clave de la unidad:
 
 Define `MemoryMax=` y `CPUQuota=` en la unidad (o límites de contenedor) para acotar los recursos del servidor.
 
+Todos los escuchas, sockets de cliente y workers de PHP ZTS comparten una misma tabla de descriptores de archivos del proceso. Rapira sube el límite blando `RLIMIT_NOFILE` hacia el límite duro al arrancar, hasta `524288`. Sube el límite duro con `LimitNOFILE=` en systemd o `--ulimit nofile=` en contenedores para mayor concurrencia.
+
 > [!TIP]
 > **Ejecutar como usuario sin privilegios root**
 >

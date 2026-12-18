@@ -52,6 +52,8 @@ Key unit settings:
 
 Set `MemoryMax=` and `CPUQuota=` on the unit (or container limits) to bound server resources.
 
+All listeners, client sockets, and ZTS PHP workers share one process file descriptor table. Rapira raises the soft `RLIMIT_NOFILE` limit toward the hard limit at startup, up to `524288`. Raise the hard limit with `LimitNOFILE=` in systemd or `--ulimit nofile=` in containers for higher concurrency.
+
 > [!TIP]
 > **Running as a non-root user**
 >

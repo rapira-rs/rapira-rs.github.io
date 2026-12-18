@@ -52,6 +52,8 @@ sudo systemctl enable --now rapira
 
 请在 unit 上设置 `MemoryMax=` 和 `CPUQuota=`（或容器限制）以约束服务器资源。
 
+所有监听器、客户端套接字和 ZTS PHP worker 共享同一个进程文件描述符表。Rapira 在启动时将软限制 `RLIMIT_NOFILE` 提高到接近硬限制，最高为 `524288`。要支持更高的并发，请在 systemd 中设置 `LimitNOFILE=`，或在容器中使用 `--ulimit nofile=` 提高硬限制。
+
 > [!TIP]
 > **以非 root 用户运行**
 >

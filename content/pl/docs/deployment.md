@@ -52,6 +52,8 @@ Kluczowe ustawienia jednostki:
 
 Ustaw `MemoryMax=` i `CPUQuota=` w jednostce (lub limity kontenera), aby ograniczyć zasoby serwera.
 
+Wszystkie nasłuchy, gniazda klientów i workery PHP ZTS współdzielą jedną tablicę deskryptorów plików procesu. Rapira podnosi przy starcie miękki limit `RLIMIT_NOFILE` w stronę twardego limitu, maksymalnie do `524288`. Podnieś twardy limit przez `LimitNOFILE=` w systemd lub `--ulimit nofile=` w kontenerach, aby obsłużyć większą współbieżność.
+
 > [!TIP]
 > **Uruchamianie jako użytkownik inny niż root**
 >

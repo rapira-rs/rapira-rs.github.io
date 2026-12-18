@@ -39,7 +39,7 @@ Las claves coinciden **por prefijo**, de modo que `h2` también coincide con `h2
 | `rapira` | Arranque del servidor, estado del pool en `SIGUSR1`, ciclo de vida de workers, timeouts del watchdog, apagado |
 | `http` | Escuchas HTTP, procesamiento de cabeceras, archivos estáticos, apagado |
 | `grpc` | Escuchas gRPC, fallos de transporte, apagado |
-| `net` | Bucles de aceptación y errores de aceptación de escuchas HTTP y gRPC |
+| `net` | Bucles de aceptación y errores de aceptación de escuchas (`EMFILE` y `ENFILE` en `error`, una vez cada 5 segundos mientras persistan; otros errores transitorios en `warn`) |
 | `observability` | [Escucha de métricas y sondas](/es/docs/observability): escucha, drenaje, fallos |
 | `otel` | [OpenTelemetry](/es/docs/opentelemetry/#monitoring): advertencias de ID de span PHP no válido y advertencias de vaciado en el apagado |
 | `php` | Salida y diagnósticos de PHP |

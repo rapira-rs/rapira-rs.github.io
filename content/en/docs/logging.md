@@ -39,7 +39,7 @@ Keys match **by prefix**, so `h2` also matches `h2::codec` and `h2::proto`.
 | `rapira` | Server startup, `SIGUSR1` pool status, worker lifecycle, watchdog timeouts, shutdown |
 | `http` | HTTP listeners, header processing, static files, shutdown |
 | `grpc` | gRPC listeners, transport failures, shutdown |
-| `net` | HTTP and gRPC listener accept loops and accept errors |
+| `net` | Listener accept loops and accept errors (`EMFILE` and `ENFILE` at `error`, once per 5 seconds while sustained; other transient errors at `warn`) |
 | `observability` | [Metrics and probe listener](/docs/observability): listener, drain, failures |
 | `otel` | [OpenTelemetry](/docs/opentelemetry/#monitoring): invalid PHP span ID warnings and shutdown flush warnings |
 | `php` | Output and diagnostics from PHP |

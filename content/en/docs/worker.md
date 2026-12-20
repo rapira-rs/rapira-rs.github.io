@@ -55,7 +55,7 @@ See [Configuration](/docs/configuration#http-pool) for all pool keys.
 - **Signals shutdown:** Returns `true` after each request and `false` when the worker stops or restarts the app. Exit the loop and script on `false`.
 - **Top-level loop only:** Calling `handle_request()` inside its handler, a shutdown function, or a destructor throws `\Error`.
 
-After each handler returns, Rapira runs request shutdown functions, flushes output buffers, closes the session, and sends the response.
+After each handler returns, Rapira runs request shutdown functions, flushes output buffers, closes the session, sends the response, and restores runtime INI changes.
 
 Before the first `handle_request()` call, `$_SERVER` holds the startup and pool environment plus the entry script path, like the PHP CLI. See [`$_SERVER` before the first request](/docs/execution-modes#server-before-the-first-request).
 
@@ -80,8 +80,10 @@ Each app instance starts in the resolved entry script directory, and `chdir()` p
 
 Open `php://input` inside the handler for each request. Reusing a handle from an earlier request or boot can read the wrong body or fail.
 
+Rapira restores runtime INI changes made during a request after the response finishes. This covers `ini_set()`, `error_reporting()`, `set_time_limit()`, `set_include_path()`, and `session_set_save_handler()` calls made inside the handler. INI settings and `session_set_save_handler()` calls made before the loop stay active as the baseline for the cycle. When the cycle ends, PHP restores those settings to the `php.ini` startup values. If a request raises `memory_limit` and keeps live memory above the baseline, the worker recycles cleanly after sending the response.
+
 > [!WARNING]
-> Static properties, singletons, registries, and `ini_set()` changes persist across requests. Use [Classic mode](/docs/classic) until your application resets global state cleanly.
+> Static properties, singletons, and registries persist across requests. Use [Classic mode](/docs/classic) until your application resets global state cleanly.
 
 ## Shutdown functions {#shutdown-functions}
 

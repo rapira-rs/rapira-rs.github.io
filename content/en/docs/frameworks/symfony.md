@@ -145,7 +145,7 @@ In a read-only [Distroless container](/docs/intro/installation#distroless), pre-
 
 ## What resets between requests
 
-`services_resetter` calls `reset()` on every service tagged `kernel.reset` (such as buffered log handlers and debug collectors). It does not reset static properties, globals, library registries, or `ini_set()` changes; reset those in application code. See [Framework integration](/docs/frameworks/).
+`services_resetter` calls `reset()` on every service tagged `kernel.reset` (such as buffered log handlers and debug collectors). Rapira restores per-request `ini_set()` changes automatically. Static properties, globals, and library registries still require reset in application code. See [Framework integration](/docs/frameworks/).
 
 If process memory grows over time, application code or a bundle is retaining request state. Use [live object inspection](/docs/worker#object-inspection) and `max_requests` to isolate and bound leaks.
 

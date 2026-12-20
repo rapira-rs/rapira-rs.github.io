@@ -61,7 +61,8 @@ Rapira rebuilds the left column for every request; the right column stays in mem
 | Session data (`session_start()`, cookies) | Open resources (database connections, cache clients, streams) |
 | Status code, headers, `setcookie()`, and output buffers | Resident ZTS PHP worker thread |
 | Shutdown functions registered **inside** the handler | `$_ENV` values loaded before the loop |
-| `max_execution_time` timer, re-armed per request | |
+| `max_execution_time` timer, re-armed per request | INI settings and `session_set_save_handler()` set before the loop |
+| Runtime INI changes (`ini_set()`, `error_reporting()`, `set_time_limit()`, `set_include_path()`, midstream `session_set_save_handler()`), restored to the boot baseline | |
 
 Rapira starts a fresh `max_execution_time` timer for each request and pauses it while waiting for work or response stream space. `http.pool.execution_clock` defaults to `"wall"`; set `"cpu"` on Linux for worker thread CPU time. When per-thread timers are unavailable in multi-worker pools, Rapira sets `max_execution_time=0` and `max_input_time=-1` while `request_terminate_timeout_secs` still applies.
 

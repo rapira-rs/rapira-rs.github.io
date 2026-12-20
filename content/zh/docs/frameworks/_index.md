@@ -61,7 +61,8 @@ Rapira 为每个请求重建左列内容；右列内容在请求之间保留在�
 | Session 数据（`session_start()`、cookie） | 打开的资源（数据库连接、缓存客户端、流） |
 | 状态码、响应头、`setcookie()` 与输出缓冲区 | 常驻 ZTS PHP worker 线程 |
 | 在处理函数**内部**注册的 shutdown 函数 | 循环前加载的 `$_ENV` 值 |
-| 每次请求重置的 `max_execution_time` 计时器 | |
+| 每次请求重置的 `max_execution_time` 计时器 | 在循环之前设置的 INI 项和 `session_set_save_handler()` |
+| 运行时 INI 更改（`ini_set()`、`error_reporting()`、`set_time_limit()`、`set_include_path()`、处理函数内调用的 `session_set_save_handler()`），恢复到启动基线 | |
 
 Rapira 为每个请求启动新的 `max_execution_time` 计时器，并在等待工作任务或响应流空间时暂停它。`http.pool.execution_clock` 默认为 `"wall"`；在 Linux 上可设为 `"cpu"` 以仅统计 worker 线程 CPU 时间。当多 worker 线程池无法使用每线程计时器时，Rapira 会设置 `max_execution_time=0` 和 `max_input_time=-1`，同时 `request_terminate_timeout_secs` 依然有效。
 

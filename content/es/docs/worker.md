@@ -55,7 +55,7 @@ Consulta [Configuración](/es/docs/configuration#http-pool) para ver todas las c
 - **Señala el cierre:** Devuelve `true` tras cada petición y `false` cuando el worker se detiene o reinicia la aplicación. Sal del bucle y del script cuando devuelva `false`.
 - **Solo en el bucle de nivel superior:** Llamar a `handle_request()` dentro de su handler, una función de shutdown o un destructor lanza `\Error`.
 
-Después de que cada handler retorne, Rapira ejecuta las funciones de shutdown de la petición, vacía los búferes de salida, cierra la sesión y envía la respuesta.
+Después de que cada handler retorne, Rapira ejecuta las funciones de shutdown de la petición, vacía los búferes de salida, cierra la sesión, envía la respuesta y restaura los cambios INI en tiempo de ejecución.
 
 Antes de la primera llamada a `handle_request()`, `$_SERVER` contiene el entorno de arranque y del pool más la ruta del script de entrada, como en el PHP CLI. Consulta [`$_SERVER` antes de la primera petición](/es/docs/execution-modes#server-before-the-first-request).
 
@@ -80,8 +80,10 @@ Cada instancia de aplicación comienza en el directorio resuelto del script de e
 
 Abre `php://input` dentro del handler para cada petición. Reutilizar un manejador de una petición anterior o del arranque puede leer el cuerpo equivocado o fallar.
 
+Rapira restaura los cambios INI en tiempo de ejecución hechos durante una petición después de finalizar la respuesta. Esto cubre las llamadas a `ini_set()`, `error_reporting()`, `set_time_limit()`, `set_include_path()` y `session_set_save_handler()` realizadas dentro del handler. Los ajustes INI y las llamadas a `session_set_save_handler()` realizados antes del bucle permanecen activos como línea base del ciclo. Cuando termina el ciclo, PHP restaura esos ajustes a los valores iniciales de `php.ini`. Si una petición aumenta `memory_limit` y mantiene memoria activa por encima de la línea base, el worker se recicla limpiamente tras enviar la respuesta.
+
 > [!WARNING]
-> Las propiedades estáticas, los singletons, los registros y los cambios de `ini_set()` persisten entre peticiones. Usa el [modo Classic](/es/docs/classic) hasta que tu aplicación reinicie el estado global limpiamente.
+> Las propiedades estáticas, los singletons y los registros persisten entre peticiones. Usa el [modo Classic](/es/docs/classic) hasta que tu aplicación reinicie el estado global limpiamente.
 
 ## Funciones de shutdown {#shutdown-functions}
 

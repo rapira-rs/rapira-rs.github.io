@@ -145,7 +145,7 @@ APP_ENV = "prod"
 
 ## 请求之间的状态重置
 
-`services_resetter` 会对每个标记为 `kernel.reset` 的服务（如缓冲日志处理器和调试收集器）调用 `reset()`。它不会重置静态属性、全局变量、库注册表或 `ini_set()` 更改；请在应用代码中重置这些状态。请参阅[框架集成](/zh/docs/frameworks/)。
+`services_resetter` 会对每个标记为 `kernel.reset` 的服务（如缓冲日志处理器和调试收集器）调用 `reset()`。Rapira 会自动恢复每个请求的 `ini_set()` 更改。静态属性、全局变量和库注册表仍需在应用代码中重置。请参阅[框架集成](/zh/docs/frameworks/)。
 
 如果进程内存随时间增长，说明应用代码或某个 bundle 保留了请求状态。请使用[存活对象检查](/zh/docs/worker#object-inspection)和 `max_requests` 来定位并限制泄漏。
 

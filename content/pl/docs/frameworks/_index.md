@@ -61,7 +61,8 @@ Rapira odbudowuje lewą kolumnę dla każdego żądania; prawa kolumna pozostaje
 | Dane sesji (`session_start()`, ciasteczka) | Otwarte zasoby (połączenia z bazą danych, klienci pamięci podręcznej, strumienie) |
 | Kod statusu, nagłówki, `setcookie()` i bufory wyjścia | Rezydentny wątek workera ZTS PHP |
 | Funkcje shutdown zarejestrowane **wewnątrz** handlera | Wartości `$_ENV` wczytane przed pętlą |
-| Zegar `max_execution_time`, uzbrajany ponownie dla każdego żądania | |
+| Zegar `max_execution_time`, uzbrajany ponownie dla każdego żądania | Ustawienia INI i `session_set_save_handler()` ustawione przed pętlą |
+| Zmiany INI z czasu działania (`ini_set()`, `error_reporting()`, `set_time_limit()`, `set_include_path()`, `session_set_save_handler()` wewnątrz handlera), przywracane do linii bazowej startu | |
 
 Rapira uruchamia nowy zegar `max_execution_time` dla każdego żądania i zatrzymuje go podczas oczekiwania na pracę lub miejsce w strumieniu odpowiedzi. `http.pool.execution_clock` ma domyślnie wartość `"wall"`; ustaw `"cpu"` na Linuksie dla czasu CPU wątku workera. Gdy zegary per wątek są niedostępne w pulach wieloworkerowych, Rapira ustawia `max_execution_time=0` i `max_input_time=-1`, podczas gdy `request_terminate_timeout_secs` nadal obowiązuje.
 

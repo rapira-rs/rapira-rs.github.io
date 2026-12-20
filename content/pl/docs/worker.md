@@ -55,7 +55,7 @@ Wszystkie klucze puli opisuje [Konfiguracja](/pl/docs/configuration#http-pool).
 - **Sygnalizuje zamknięcie:** zwraca `true` po każdym żądaniu i `false`, gdy worker zatrzymuje się lub restartuje aplikację. Wyjdź z pętli i skryptu po otrzymaniu `false`.
 - **Wyłącznie pętla najwyższego poziomu:** wywołanie `handle_request()` wewnątrz handlera, funkcji shutdown lub destruktora rzuca `\Error`.
 
-Po każdym powrocie z handlera Rapira uruchamia funkcje shutdown żądania, opróżnia bufory wyjścia, zamyka sesję i wysyła odpowiedź.
+Po każdym powrocie z handlera Rapira uruchamia funkcje shutdown żądania, opróżnia bufory wyjścia, zamyka sesję, wysyła odpowiedź i przywraca zmiany INI z czasu działania.
 
 Przed pierwszym wywołaniem `handle_request()` tablica `$_SERVER` zawiera środowisko startowe i środowisko puli oraz ścieżkę skryptu wejściowego, jak w PHP CLI. Zobacz [`$_SERVER` przed pierwszym żądaniem](/pl/docs/execution-modes#server-before-the-first-request).
 
@@ -80,8 +80,10 @@ Każda instancja aplikacji startuje w rozwiązanym katalogu skryptu wejściowego
 
 Otwieraj `php://input` wewnątrz handlera dla każdego żądania. Ponowne użycie uchwytu z wcześniejszego żądania lub startu może odczytać niewłaściwą treść lub zawieść.
 
+Rapira przywraca zmiany INI z czasu działania wprowadzone podczas żądania po zakończeniu odpowiedzi. Obejmuje to wywołania `ini_set()`, `error_reporting()`, `set_time_limit()`, `set_include_path()` oraz `session_set_save_handler()` wewnątrz handlera. Ustawienia INI i wywołania `session_set_save_handler()` wykonane przed pętlą pozostają aktywne jako linia bazowa cyklu. Po zakończeniu cyklu PHP przywraca te ustawienia do wartości startowych z `php.ini`. Jeśli żądanie zwiększy `memory_limit` i utrzyma żywą pamięć powyżej linii bazowej, worker czysto się zrestartuje po wysłaniu odpowiedzi.
+
 > [!WARNING]
-> Właściwości statyczne, singletony, rejestry i zmiany `ini_set()` utrzymują się między żądaniami. Używaj [trybu Classic](/pl/docs/classic), dopóki aplikacja nie resetuje czysto stanu globalnego.
+> Właściwości statyczne, singletony i rejestry utrzymują się między żądaniami. Używaj [trybu Classic](/pl/docs/classic), dopóki aplikacja nie resetuje czysto stanu globalnego.
 
 ## Funkcje shutdown {#shutdown-functions}
 

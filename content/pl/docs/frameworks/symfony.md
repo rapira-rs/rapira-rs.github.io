@@ -145,7 +145,7 @@ W [kontenerze Distroless](/pl/docs/intro/installation#distroless) tylko do odczy
 
 ## Co resetuje się między żądaniami
 
-`services_resetter` wywołuje `reset()` dla każdej usługi oznaczonej tagiem `kernel.reset` (takiej jak buforowane handlery logów i kolektory debugowania). Nie resetuje właściwości statycznych, zmiennych globalnych, rejestrów bibliotek ani zmian `ini_set()`; resetuj je w kodzie aplikacji. Zobacz [Integracja z frameworkami](/pl/docs/frameworks/).
+`services_resetter` wywołuje `reset()` dla każdej usługi oznaczonej tagiem `kernel.reset` (takiej jak buforowane handlery logów i kolektory debugowania). Rapira automatycznie przywraca zmiany `ini_set()` z pojedynczego żądania. Właściwości statyczne, zmienne globalne i rejestry bibliotek nadal wymagają resetu w kodzie aplikacji. Zobacz [Integracja z frameworkami](/pl/docs/frameworks/).
 
 Jeśli zużycie pamięci procesu rośnie w czasie, kod aplikacji lub pakiet zatrzymuje stan żądania. Użyj [inspekcji żywych obiektów](/pl/docs/worker#object-inspection) oraz `max_requests`, aby odizolować i ograniczyć wycieki.
 

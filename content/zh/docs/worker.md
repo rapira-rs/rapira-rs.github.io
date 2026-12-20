@@ -55,7 +55,7 @@ rapira serve rapira.toml
 - **通知关闭：**每个请求后返回 `true`；当 worker 停止或重启应用时返回 `false`。收到 `false` 时请退出循环与脚本。
 - **仅限顶层循环：**在处理函数内部、shutdown 函数或析构函数中调用 `handle_request()` 会抛出 `\Error`。
 
-每次处理函数返回后，Rapira 会运行请求 shutdown 函数、刷新输出缓冲、关闭 session 并发送响应。
+每次处理函数返回后，Rapira 会运行请求 shutdown 函数、刷新输出缓冲、关闭 session、发送响应并恢复运行时 INI 更改。
 
 在第一次调用 `handle_request()` 之前，`$_SERVER` 保存启动与线程池环境变量以及入口脚本路径，与 PHP CLI 相同。请参阅[第一个请求之前的 `$_SERVER`](/zh/docs/execution-modes#server-before-the-first-request)。
 
@@ -80,8 +80,10 @@ while (\Rapira\handle_request($web)) {
 
 请为每个请求在处理函数内部打开 `php://input`。复用先前请求或启动阶段的句柄可能会读取到错误的请求体或失败。
 
+Rapira 会在响应结束后恢复请求期间所做的运行时 INI 更改。这包括在处理函数内调用的 `ini_set()`、`error_reporting()`、`set_time_limit()`、`set_include_path()` 和 `session_set_save_handler()`。在循环之前设置的 INI 项和 `session_set_save_handler()` 调用会作为该周期的基线保持生效。周期结束时，PHP 会将这些设置恢复为 `php.ini` 启动值。如果请求提高了 `memory_limit` 并将存活内存保留在基线之上，worker 会在发送响应后干净地回收重启。
+
 > [!WARNING]
-> 静态属性、单例、注册表和 `ini_set()` 更改会在请求之间保留。在应用能够彻底重置全局状态之前，请使用 [Classic 模式](/zh/docs/classic)。
+> 静态属性、单例和注册表会在请求之间保留。在应用能够彻底重置全局状态之前，请使用 [Classic 模式](/zh/docs/classic)。
 
 ## shutdown 函数 {#shutdown-functions}
 

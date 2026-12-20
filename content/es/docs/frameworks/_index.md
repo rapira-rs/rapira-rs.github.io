@@ -61,7 +61,8 @@ Rapira reconstruye la columna izquierda en cada petición; la columna derecha pe
 | Datos de sesión (`session_start()`, cookies) | Recursos abiertos (conexiones de base de datos, clientes de caché, streams) |
 | Código de estado, cabeceras, `setcookie()` y búferes de salida | Hilo worker PHP ZTS residente |
 | Funciones de shutdown registradas **dentro** del handler | Valores de `$_ENV` cargados antes del bucle |
-| Temporizador `max_execution_time`, rearmado por petición | |
+| Temporizador `max_execution_time`, rearmado por petición | Ajustes INI y `session_set_save_handler()` definidos antes del bucle |
+| Cambios INI en tiempo de ejecución (`ini_set()`, `error_reporting()`, `set_time_limit()`, `set_include_path()`, `session_set_save_handler()` dentro del handler), restaurados a la línea base de arranque | |
 
 Rapira inicia un temporizador `max_execution_time` nuevo en cada petición y lo pausa mientras espera trabajo o espacio en el stream de respuesta. `http.pool.execution_clock` usa `"wall"` por defecto; define `"cpu"` en Linux para tiempo de CPU del hilo worker. Cuando no hay temporizadores por hilo disponibles en pools multiworker, Rapira define `max_execution_time=0` y `max_input_time=-1` mientras `request_terminate_timeout_secs` sigue aplicando.
 

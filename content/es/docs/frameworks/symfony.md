@@ -145,7 +145,7 @@ En un [contenedor Distroless](/es/docs/intro/installation#distroless) de solo le
 
 ## Qué se reinicia entre peticiones
 
-`services_resetter` llama a `reset()` en cada servicio etiquetado con `kernel.reset` (como handlers de registro con búfer y recolectores de depuración). No reinicia propiedades estáticas, variables globales, registros de bibliotecas ni cambios de `ini_set()`; reinícialos en el código de la aplicación. Consulta [Integración con frameworks](/es/docs/frameworks/).
+`services_resetter` llama a `reset()` en cada servicio etiquetado con `kernel.reset` (como handlers de registro con búfer y recolectores de depuración). Rapira restaura automáticamente los cambios de `ini_set()` por petición. Las propiedades estáticas, las variables globales y los registros de bibliotecas aún requieren reinicio en el código de la aplicación. Consulta [Integración con frameworks](/es/docs/frameworks/).
 
 Si la memoria del proceso crece con el tiempo, código de la aplicación o un bundle está reteniendo estado de petición. Usa la [inspección de objetos vivos](/es/docs/worker#object-inspection) y `max_requests` para aislar y acotar fugas.
 

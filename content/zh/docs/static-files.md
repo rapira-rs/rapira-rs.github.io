@@ -50,7 +50,12 @@ forbid = [".php"]   # 可选。替换默认列表。
 - **`Content-Type`：**根据文件扩展名推断，默认为 `application/octet-stream`。
 - **`ETag` 和 `Last-Modified`：**如果缺少修改时间或超出 1970 至 9999 年范围，则省略。缓存的磁盘文件使用其字节内容的强 SHA-256 `ETag`，而 `/app` VFS 文件使用应用包摘要和 inode。未缓存的磁盘流会省略 `ETag`，且压缩会弱化强 `ETag` 值。
 - **条件请求：**Rapira 会先评估 `If-Match` 或 `If-Unmodified-Since`，再评估 `If-None-Match` 或 `If-Modified-Since`。未满足 `If-Match` 或 `If-Unmodified-Since` 时返回 `412 Precondition Failed`。匹配的 `If-None-Match`（或缺失 `If-None-Match` 时的 `If-Modified-Since`）会返回带 `ETag`、`Last-Modified` 且无响应体的 `304 Not Modified`。Rapira 会忽略重复的 `If-Modified-Since` 或 `If-Unmodified-Since` 请求头。
-- **字节范围：**在未压缩的 `200` 和 `206` 响应上设置 `Accept-Ranges: bytes`。对于 `GET`，单个有效的 `bytes` 范围（单位不区分大小写）会返回带 `Content-Range` 的 `206 Partial Content`，并将非空文件上过大的后缀范围钳位至文件大小。无效范围、`bytes=-0` 以及空文件上的范围会直接返回 `416 Range Not Satisfiable`，不会调用 PHP。对于 `HEAD`、未知范围单位、多范围请求头以及不匹配的强 `If-Range` 值，Rapira 会忽略 `Range` 并以 `200 OK` 返回完整文件。
+- **字节范围：**Rapira 在未压缩的 `200` 和 `206` 响应中设置 `Accept-Ranges: bytes`。对于 `GET`，单个有效范围会返回带 `Content-Range` 的 `206 Partial Content`。单位 `bytes` 不区分大小写。位置可以带前导零。Rapira 忽略列表中的空项，并将过长的后缀范围限制为文件大小。无效字节范围、`bytes=-0` 和空文件上的范围会返回 `416 Range Not Satisfiable`，不会调用 PHP。
+- **完整响应：**Rapira 忽略 `HEAD` 请求中的 `Range`，也忽略未知单位和对多个范围的请求。
+
+Rapira 根据所选的完整响应检查 `If-Match` 和 `If-Range`。不匹配或重复的 `If-Range` 请求头会返回完整的 `200` 响应。压缩响应没有强 `ETag`。如果 Rapira 选择压缩，在 `If-Match` 中使用未压缩文件的强标签会得到 `412`。在 `If-Range` 中使用同一标签会得到完整的压缩响应（`200`）。要使用该标签续传，请发送 `Accept-Encoding: identity`。
+
+Rapira 始终在静态文件的 `206` 响应中发送未压缩的字节。如果完整响应可能因编码而异，`206` 响应也会包含 `Vary: Accept-Encoding`。
 
 中间件不会设置 `Cache-Control`；如有需要请在反向代理处配置。
 

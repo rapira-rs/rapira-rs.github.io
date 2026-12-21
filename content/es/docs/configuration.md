@@ -304,8 +304,8 @@ Configura almacenamientos clave-valor con nombre accesibles desde PHP mediante `
 | `db` | entero | `0` (o ruta de la URL) | Índice de base de datos (`>= 0`; rechazado en modo Cluster). |
 | `prefix` | cadena | `""` | Prefijo de bytes antepuesto a cada clave y eliminado de los resultados. |
 | `timeout_ms` | entero | `5000` | Timeout por operación en milisegundos (`1` a `86400000`). |
-| `connect_timeout_ms` | entero | `2000` | Timeout de conexión en el arranque y en la actualización de Sentinel en milisegundos (`1` a `86400000`). |
-| `resp3` | booleano | parámetro de la URL (o `false`) | `true` activa RESP3 en todas las topologías. Un `false` explícito fuerza RESP2 en modo independiente; Cluster hereda el protocolo de las URLs semilla cuando es `false` y rechaza protocolos mixtos en las URLs semilla. |
+| `connect_timeout_ms` | entero | `2000` | Timeout de conexión en el arranque, la recuperación de Cluster y la actualización de Sentinel en milisegundos (`1` a `86400000`). |
+| `resp3` | booleano | parámetro de la URL (o `false`) | `true` activa RESP3 en todas las topologías; `false` fuerza RESP2 en modo independiente y en Cluster; omitir `resp3` hereda el protocolo de la URL y rechaza protocolos mixtos en las semillas de Cluster. |
 | `key_limit_bytes` | entero | `524288` | Longitud máxima de clave en bytes (mínimo `1`; por defecto 512 KiB). |
 | `value_limit_mb` | entero | `512` | Tamaño máximo de valor en MiB (`1` a `512`). |
 

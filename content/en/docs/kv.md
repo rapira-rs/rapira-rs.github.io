@@ -92,7 +92,7 @@ cluster = ["redis://127.0.0.1:7001", "redis://127.0.0.1:7002"]
 prefix = "cat:"
 ```
 
-Cluster mode rejects `db` and `service_name`. Batch writes (`setMany()`), batch deletes (`deleteMany()`), and `clear()` group keys by CRC16 hash slot so each batch targets one primary. Keys that share a `{tag}` hash tag map to the same slot. Setting `resp3 = true` enables RESP3; when `resp3` is `false` or omitted, Cluster inherits the protocol from the seed URLs and rejects mixed seed protocols.
+Cluster mode rejects `db` and `service_name`. Batch writes (`setMany()`), batch deletes (`deleteMany()`), and `clear()` group keys by CRC16 hash slot so each batch targets one primary. Keys that share a `{tag}` hash tag map to the same slot. Setting `resp3 = true` enables RESP3 and `resp3 = false` forces RESP2 across all seeds; omitting `resp3` inherits the protocol from the seed URLs and rejects mixed seed protocols. Cluster mode also rejects Unix sockets, mixed TLS modes, mixed or asymmetric inline credentials when `username` or `password` is unset, and mismatched seed databases. Background Cluster recovery uses a 1-second cooldown.
 
 #### Sentinel
 
@@ -104,7 +104,7 @@ service_name = "mymaster"
 db = 0
 ```
 
-Sentinel mode requires a non-empty `service_name`. Every URL in `sentinel` must use the same TLS scheme (either all `redis://` or all `rediss://`). Primary connections inherit that TLS scheme automatically.
+Sentinel mode requires a non-empty `service_name`. Every URL in `sentinel` must use the same TLS mode (all `redis://`, all `rediss://`, or all `rediss://.../#insecure`). Primary connections inherit that TLS scheme automatically.
 
 Unrecoverable connection errors, `READONLY`, `MASTERDOWN`, and operation timeouts trigger one background primary refresh (with a 500 ms cooldown) outside the caller's operation timeout. Successful reads can continue on a demoted primary until a write or error triggers refresh. Rapira returns the original `StorageException` to PHP without retrying the failed operation automatically.
 
@@ -133,6 +133,7 @@ Call `\Rapira\Kv\get_client()` to obtain the `Rapira\Kv\KvClient` handle. If `[k
 | `KvClient::getStorage` | `getStorage(string $name): KvStorage` | Returns the named storage handle, or throws `Rapira\Kv\Exception\NoStorageError`. |
 | `KvClient::getStorageNames` | `getStorageNames(): array` | Returns `list<non-empty-string>` in `rapira.toml` order. |
 | `KvStorage::name` | `name(): string` | Returns this storage's configured name. |
+| `KvStorage::withTimeout` | `withTimeout(?int $timeout): static` | Returns a new storage handle bounded by `$timeout` microseconds (`null` restores the configured timeout); original handle stays unchanged; throws `\ValueError` if `$timeout < 1`. |
 | `KvStorage::get` | `get(string $key): Future` | Resolves to `string` when present, or `null` when absent or expired. |
 | `KvStorage::getMany` | `getMany(array $keys): Future` | Resolves to `array<array-key, string>` with present keys in requested order. |
 | `KvStorage::has` | `has(string $key): Future` | Resolves to `bool` (`true` when present and not expired). |
@@ -149,6 +150,8 @@ Key and value rules enforced across all drivers:
 - **Synchronous validation:** Empty keys, keys longer than `key_limit_bytes`, values larger than `value_limit_mb`, and `$ttl < 1` throw `\ValueError` immediately before starting an operation. Non-string entries in `getMany()`, `deleteMany()`, or `setMany()` throw `\TypeError` immediately.
 - **Numeric PHP array keys:** PHP converts canonical decimal integer string keys (such as `"42"`) to `int` array keys in `getMany()` results. Passing PHP `int` keys to `setMany()` converts them to decimal strings.
 - **Backend errors:** Unreachable servers, protocol errors, and driver `timeout_ms` expirations reject the returned `Future` with `Rapira\Kv\Exception\StorageException` when `await()` runs.
+- **Per-handle timeouts:** `$storage->withTimeout($timeout)` returns a new handle whose operations time out after `$timeout` microseconds (`null` restores `timeout_ms`) while leaving the original handle unchanged. The timeout starts when you call the storage method (not when you call `await()`), covers connect, reconnect, and response, and rejects with `StorageException` (not `TimeoutException`).
+- **Failed writes:** If `set()`, `setMany()`, `delete()`, `deleteMany()`, `setTtl()`, or `clear()` throws `StorageException` (including a timeout or lost connection after send), the write outcome is unknown. The backend may have applied the write in full or in part; callers that must know must read back.
 
 ### Basic usage (Classic mode)
 

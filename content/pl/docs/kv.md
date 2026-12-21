@@ -92,7 +92,7 @@ cluster = ["redis://127.0.0.1:7001", "redis://127.0.0.1:7002"]
 prefix = "cat:"
 ```
 
-Tryb Cluster odrzuca `db` i `service_name`. Zapisy wsadowe (`setMany()`), usuwanie wsadowe (`deleteMany()`) oraz `clear()` grupują klucze według slotu skrótu CRC16, dzięki czemu każda partia trafia do jednego węzła głównego (primary). Klucze współdzielące znacznik skrótu `{tag}` trafiają do tego samego slotu. Ustawienie `resp3 = true` włącza RESP3; gdy `resp3` ma wartość `false` lub jest pominięte, Cluster dziedziczy protokół z początkowych adresów URL i odrzuca mieszane protokoły w tych adresach.
+Tryb Cluster odrzuca `db` i `service_name`. Zapisy wsadowe (`setMany()`), usuwanie wsadowe (`deleteMany()`) oraz `clear()` grupują klucze według slotu skrótu CRC16, dzięki czemu każda partia trafia do jednego węzła głównego (primary). Klucze współdzielące znacznik skrótu `{tag}` trafiają do tego samego slotu. Ustawienie `resp3 = true` włącza RESP3, a `resp3 = false` wymusza RESP2 na wszystkich węzłach początkowych; pominięcie `resp3` dziedziczy protokół z początkowych adresów URL i odrzuca mieszane protokoły. Tryb Cluster odrzuca też gniazda Unix, mieszane tryby TLS, mieszane lub asymetryczne dane logowania w URL, gdy `username` lub `password` nie są ustawione, oraz różne bazy danych między węzłami początkowymi. Odzyskiwanie połączenia Cluster w tle ma 1-sekundowy okres wyciszenia.
 
 #### Sentinel
 
@@ -104,7 +104,7 @@ service_name = "mymaster"
 db = 0
 ```
 
-Tryb Sentinel wymaga niepustego `service_name`. Każdy adres URL w `sentinel` musi używać tego samego schematu TLS (wszystkie `redis://` albo wszystkie `rediss://`). Połączenia z węzłem primary dziedziczą ten schemat TLS automatycznie.
+Tryb Sentinel wymaga niepustego `service_name`. Każdy adres URL w `sentinel` musi używać tego samego trybu TLS (wszystkie `redis://`, wszystkie `rediss://` albo wszystkie `rediss://.../#insecure`). Połączenia z węzłem primary dziedziczą ten schemat TLS automatycznie.
 
 Nienaprawialne błędy połączenia, `READONLY`, `MASTERDOWN` oraz przekroczenia limitu czasu operacji wyzwalają jedno odświeżenie węzła primary w tle (z czasem odnowienia 500 ms) poza limitem czasu operacji wywołującego. Udane odczyty mogą być kontynuowane na zdegradowanym węźle primary, dopóki zapis lub błąd nie wyzwoli odświeżenia. Rapira zwraca do PHP pierwotny wyjątek `StorageException` bez automatycznego ponawiania nieudanej operacji.
 
@@ -133,6 +133,7 @@ Wywołaj `\Rapira\Kv\get_client()`, aby uzyskać uchwyt `Rapira\Kv\KvClient`. Je
 | `KvClient::getStorage` | `getStorage(string $name): KvStorage` | Zwraca uchwyt nazwanego magazynu albo rzuca `Rapira\Kv\Exception\NoStorageError`. |
 | `KvClient::getStorageNames` | `getStorageNames(): array` | Zwraca `list<non-empty-string>` w kolejności z `rapira.toml`. |
 | `KvStorage::name` | `name(): string` | Zwraca skonfigurowaną nazwę tego magazynu. |
+| `KvStorage::withTimeout` | `withTimeout(?int $timeout): static` | Zwraca nowy uchwyt magazynu ograniczony czasem `$timeout` mikrosekund (`null` przywraca skonfigurowany limit); oryginalny uchwyt pozostaje bez zmian; rzuca `\ValueError`, gdy `$timeout < 1`. |
 | `KvStorage::get` | `get(string $key): Future` | Rozstrzyga się do `string`, gdy klucz istnieje, albo `null`, gdy nie istnieje lub wygasł. |
 | `KvStorage::getMany` | `getMany(array $keys): Future` | Rozstrzyga się do `array<array-key, string>` z istniejącymi kluczami w żądanej kolejności. |
 | `KvStorage::has` | `has(string $key): Future` | Rozstrzyga się do `bool` (`true`, gdy klucz istnieje i nie wygasł). |
@@ -149,6 +150,8 @@ Reguły dotyczące kluczy i wartości obowiązujące we wszystkich sterownikach:
 - **Walidacja synchroniczna:** Puste klucze, klucze dłuższe niż `key_limit_bytes`, wartości większe niż `value_limit_mb` oraz `$ttl < 1` rzucają `\ValueError` natychmiast przed rozpoczęciem operacji. Elementy niebędące ciągami znaków w `getMany()`, `deleteMany()` lub `setMany()` rzucają `\TypeError` natychmiast.
 - **Numeryczne klucze tablic PHP:** PHP konwertuje kanoniczne dziesiętne klucze całkowite w postaci tekstowej (takie jak `"42"`) na klucze tablicowe `int` w wynikach `getMany()`. Przekazanie kluczy `int` PHP do `setMany()` konwertuje je na ciągi dziesiętne.
 - **Błędy backendu:** Nieosiągalne serwery, błędy protokołu i przekroczenia `timeout_ms` sterownika odrzucają zwrócony obiekt `Future` wyjątkiem `Rapira\Kv\Exception\StorageException` podczas wywołania `await()`.
+- **Limity czasu na uchwyt:** `$storage->withTimeout($timeout)` zwraca nowy uchwyt, którego operacje kończą się przekroczeniem czasu po `$timeout` mikrosekundach (`null` przywraca `timeout_ms`), nie zmieniając oryginalnego uchwytu. Limit czasu biegnie od wywołania metody magazynu (nie od `await()`), obejmuje połączenie, ponowne połączenie i odpowiedź oraz odrzuca operację wyjątkiem `StorageException` (nie `TimeoutException`).
+- **Nieudane zapisy:** Jeśli `set()`, `setMany()`, `delete()`, `deleteMany()`, `setTtl()` lub `clear()` rzuci `StorageException` (w tym po przekroczeniu czasu lub utracie połączenia po wysłaniu), wynik zapisu jest nieznany. Backend mógł zastosować zapis w całości lub w części; wywołujący, który musi mieć pewność, musi odczytać wartość ponownie.
 
 ### Podstawowe użycie (tryb Classic)
 

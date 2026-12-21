@@ -92,7 +92,7 @@ cluster = ["redis://127.0.0.1:7001", "redis://127.0.0.1:7002"]
 prefix = "cat:"
 ```
 
-El modo Cluster rechaza `db` y `service_name`. Las escrituras por lotes (`setMany()`), los borrados por lotes (`deleteMany()`) y `clear()` agrupan las claves por ranura hash CRC16 para que cada lote apunte a un único primario. Las claves que comparten una etiqueta hash `{tag}` se asignan a la misma ranura. Definir `resp3 = true` activa RESP3; cuando `resp3` es `false` o se omite, Cluster hereda el protocolo de las URLs semilla y rechaza protocolos mixtos en las URLs semilla.
+El modo Cluster rechaza `db` y `service_name`. Las escrituras por lotes (`setMany()`), los borrados por lotes (`deleteMany()`) y `clear()` agrupan las claves por ranura hash CRC16 para que cada lote apunte a un único primario. Las claves que comparten una etiqueta hash `{tag}` se asignan a la misma ranura. Definir `resp3 = true` activa RESP3 y `resp3 = false` fuerza RESP2 en todas las semillas; omitir `resp3` hereda el protocolo de las URLs semilla y rechaza protocolos mixtos. El modo Cluster también rechaza sockets Unix, modos TLS mixtos, credenciales en línea mixtas o asimétricas cuando `username` o `password` no están definidos, y bases de datos distintas entre semillas. La recuperación en segundo plano de Cluster usa un enfriamiento de 1 segundo.
 
 #### Sentinel
 
@@ -104,7 +104,7 @@ service_name = "mymaster"
 db = 0
 ```
 
-El modo Sentinel exige un `service_name` no vacío. Todas las URLs en `sentinel` deben usar el mismo esquema TLS (todas `redis://` o todas `rediss://`). Las conexiones al primario heredan ese esquema TLS automáticamente.
+El modo Sentinel exige un `service_name` no vacío. Todas las URLs en `sentinel` deben usar el mismo modo TLS (todas `redis://`, todas `rediss://` o todas `rediss://.../#insecure`). Las conexiones al primario heredan ese esquema TLS automáticamente.
 
 Los errores de conexión irrecuperables, `READONLY`, `MASTERDOWN` y los timeouts de operación disparan una actualización en segundo plano del primario (con un intervalo de enfriamiento de 500 ms) fuera del timeout de operación del llamador. Las lecturas correctas pueden continuar en un primario degradado hasta que una escritura o un error dispara la actualización. Rapira devuelve la `StorageException` original a PHP sin reintentar automáticamente la operación fallida.
 
@@ -133,6 +133,7 @@ Llama a `\Rapira\Kv\get_client()` para obtener el manejador `Rapira\Kv\KvClient`
 | `KvClient::getStorage` | `getStorage(string $name): KvStorage` | Devuelve el manejador del almacenamiento indicado, o lanza `Rapira\Kv\Exception\NoStorageError`. |
 | `KvClient::getStorageNames` | `getStorageNames(): array` | Devuelve `list<non-empty-string>` en el orden de `rapira.toml`. |
 | `KvStorage::name` | `name(): string` | Devuelve el nombre configurado de este almacenamiento. |
+| `KvStorage::withTimeout` | `withTimeout(?int $timeout): static` | Devuelve un nuevo handle de almacenamiento limitado por `$timeout` microsegundos (`null` restaura el timeout configurado); el handle original no cambia; lanza `\ValueError` si `$timeout < 1`. |
 | `KvStorage::get` | `get(string $key): Future` | Se resuelve a `string` cuando existe, o a `null` cuando falta o ha expirado. |
 | `KvStorage::getMany` | `getMany(array $keys): Future` | Se resuelve a `array<array-key, string>` con las claves presentes en el orden solicitado. |
 | `KvStorage::has` | `has(string $key): Future` | Se resuelve a `bool` (`true` cuando existe y no ha expirado). |
@@ -149,6 +150,8 @@ Reglas de claves y valores aplicadas en todos los drivers:
 - **Validación síncrona:** Las claves vacías, las claves más largas que `key_limit_bytes`, los valores mayores que `value_limit_mb` y `$ttl < 1` lanzan `\ValueError` de inmediato antes de iniciar una operación. Las entradas que no son cadenas en `getMany()`, `deleteMany()` o `setMany()` lanzan `\TypeError` de inmediato.
 - **Claves numéricas de arrays PHP:** PHP convierte claves de cadena que representan enteros decimales canónicos (como `"42"`) a claves `int` de array en los resultados de `getMany()`. Pasar claves `int` de PHP a `setMany()` las convierte en cadenas decimales.
 - **Errores del backend:** Los servidores inalcanzables, los errores de protocolo y las expiraciones de `timeout_ms` del driver rechazan el `Future` devuelto con `Rapira\Kv\Exception\StorageException` cuando se ejecuta `await()`.
+- **Timeouts por handle:** `$storage->withTimeout($timeout)` devuelve un nuevo handle cuyas operaciones vencen tras `$timeout` microsegundos (`null` restaura `timeout_ms`) sin cambiar el handle original. El timeout empieza al llamar al método de almacenamiento (no al llamar a `await()`), cubre conexión, reconexión y respuesta, y rechaza con `StorageException` (no con `TimeoutException`).
+- **Escrituras fallidas:** Si `set()`, `setMany()`, `delete()`, `deleteMany()`, `setTtl()` o `clear()` lanza `StorageException` (incluido un timeout o una pérdida de conexión tras el envío), el resultado de la escritura es desconocido. El backend puede haber aplicado la escritura total o parcialmente; quien deba saberlo debe volver a leer.
 
 ### Uso básico (modo Classic)
 

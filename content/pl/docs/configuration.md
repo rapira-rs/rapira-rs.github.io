@@ -304,8 +304,8 @@ Konfiguruje nazwane magazyny klucz-wartość dostępne z PHP przez `\Rapira\Kv\g
 | `db` | liczba całkowita | `0` (lub ścieżka URL) | Indeks bazy danych (`>= 0`; odrzucany w trybie Cluster). |
 | `prefix` | tekst | `""` | Prefiks bajtowy dodawany przed każdym kluczem i usuwany z wyników. |
 | `timeout_ms` | liczba całkowita | `5000` | Limit czasu na operację w milisekundach (`1` do `86400000`). |
-| `connect_timeout_ms` | liczba całkowita | `2000` | Limit czasu połączenia przy starcie i odświeżaniu Sentinel w milisekundach (`1` do `86400000`). |
-| `resp3` | boolean | parametr URL (lub `false`) | `true` włącza RESP3 we wszystkich topologiach. Jawne `false` wymusza RESP2 w trybie standalone; tryb Cluster dziedziczy protokół z początkowych adresów URL, gdy ustawiono `false`, i odrzuca mieszane protokoły. |
+| `connect_timeout_ms` | liczba całkowita | `2000` | Limit czasu połączenia przy starcie, odzyskiwaniu Cluster i odświeżaniu Sentinel w milisekundach (`1` do `86400000`). |
+| `resp3` | boolean | parametr URL (lub `false`) | `true` włącza RESP3 we wszystkich topologiach; `false` wymusza RESP2 w trybie standalone i Cluster; pominięcie `resp3` dziedziczy protokół z URL i odrzuca mieszane protokoły węzłów początkowych Cluster. |
 | `key_limit_bytes` | liczba całkowita | `524288` | Maksymalna długość klucza w bajtach (minimum `1`; domyślnie 512 KiB). |
 | `value_limit_mb` | liczba całkowita | `512` | Maksymalny rozmiar wartości w MiB (`1` do `512`). |
 

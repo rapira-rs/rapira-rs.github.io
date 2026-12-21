@@ -304,8 +304,8 @@ HTTP 和 gRPC 可以在同一台服务器中各自使用独立线程池和入口
 | `db` | 整数 | `0`（或 URL 路径） | 数据库索引（`>= 0`；Cluster 模式下拒绝此键）。 |
 | `prefix` | 字符串 | `""` | 附加到每个键前面并在结果中剥离的字节前缀。 |
 | `timeout_ms` | 整数 | `5000` | 单次操作超时时间，单位毫秒（`1` 到 `86400000`）。 |
-| `connect_timeout_ms` | 整数 | `2000` | 启动与 Sentinel 刷新连接超时时间，单位毫秒（`1` 到 `86400000`）。 |
-| `resp3` | 布尔值 | URL 参数（或 `false`） | `true` 在所有拓扑中启用 RESP3。显式设为 `false` 时在独立模式下强制使用 RESP2；Cluster 在 `false` 时继承种子 URL 协议并拒绝混合的种子协议。 |
+| `connect_timeout_ms` | 整数 | `2000` | 启动、Cluster 恢复与 Sentinel 刷新连接超时时间，单位毫秒（`1` 到 `86400000`）。 |
+| `resp3` | 布尔值 | URL 参数（或 `false`） | `true` 在所有拓扑中启用 RESP3；`false` 在独立模式和 Cluster 模式下强制使用 RESP2；省略 `resp3` 时继承 URL 协议并拒绝混合的 Cluster 种子协议。 |
 | `key_limit_bytes` | 整数 | `524288` | 最大键长度，单位字节（最小 `1`；默认 512 KiB）。 |
 | `value_limit_mb` | 整数 | `512` | 值的最大大小，单位 MiB（`1` 到 `512`）。 |
 

@@ -92,7 +92,7 @@ cluster = ["redis://127.0.0.1:7001", "redis://127.0.0.1:7002"]
 prefix = "cat:"
 ```
 
-Cluster 模式拒绝 `db` 和 `service_name`。批量写入（`setMany()`）、批量删除（`deleteMany()`）和 `clear()` 会按 CRC16 哈希槽对键进行分组，使每批操作仅针对单个主节点。共享相同 `{tag}` 哈希标签的键会映射到同一个槽。设置 `resp3 = true` 会启用 RESP3；当 `resp3` 为 `false` 或省略时，Cluster 会从种子 URL 继承协议，并拒绝混合的种子协议。
+Cluster 模式拒绝 `db` 和 `service_name`。批量写入（`setMany()`）、批量删除（`deleteMany()`）和 `clear()` 会按 CRC16 哈希槽对键进行分组，使每批操作仅针对单个主节点。共享相同 `{tag}` 哈希标签的键会映射到同一个槽。设置 `resp3 = true` 会启用 RESP3，设置 `resp3 = false` 会在所有种子节点上强制使用 RESP2；省略 `resp3` 时会从种子 URL 继承协议并拒绝混合的种子协议。Cluster 模式还会拒绝 Unix 套接字、混合 TLS 模式、在未设置 `username` 或 `password` 时的混合或不对称内联凭据以及不一致的种子数据库。后台 Cluster 恢复使用 1 秒冷却期。
 
 #### Sentinel
 
@@ -104,7 +104,7 @@ service_name = "mymaster"
 db = 0
 ```
 
-Sentinel 模式需要非空的 `service_name`。`sentinel` 中的每个 URL 必须使用相同的 TLS 协议方案（全部为 `redis://` 或全部为 `rediss://`）。主节点连接会自动继承该 TLS 协议方案。
+Sentinel 模式需要非空的 `service_name`。`sentinel` 中的每个 URL 必须使用相同的 TLS 模式（全部为 `redis://`、全部为 `rediss://` 或全部为 `rediss://.../#insecure`）。主节点连接会自动继承该 TLS 协议方案。
 
 不可恢复的连接错误、`READONLY`、`MASTERDOWN` 和操作超时会在调用方的操作超时之外触发一次后台主节点刷新（带 500 ms 冷却期）。成功的读取可以在降级的主节点上继续执行，直到写入或错误触发刷新。Rapira 会将原始 `StorageException` 返回给 PHP，不会自动重试失败的操作。
 
@@ -133,6 +133,7 @@ KV PHP API 可在 `rapira serve` 下的 [Classic](/zh/docs/classic/)、[Worker](
 | `KvClient::getStorage` | `getStorage(string $name): KvStorage` | 返回指定名称的存储句柄，或抛出 `Rapira\Kv\Exception\NoStorageError`。 |
 | `KvClient::getStorageNames` | `getStorageNames(): array` | 按 `rapira.toml` 顺序返回 `list<non-empty-string>`。 |
 | `KvStorage::name` | `name(): string` | 返回此存储的配置名称。 |
+| `KvStorage::withTimeout` | `withTimeout(?int $timeout): static` | 返回受 `$timeout` 微秒限制的新存储句柄（`null` 恢复配置的超时时间）；原句柄保持不变；如果 `$timeout < 1` 则抛出 `\ValueError`。 |
 | `KvStorage::get` | `get(string $key): Future` | 存在时解析为 `string`，不存在或已过期时解析为 `null`。 |
 | `KvStorage::getMany` | `getMany(array $keys): Future` | 按请求顺序返回包含存在键的 `array<array-key, string>`。 |
 | `KvStorage::has` | `has(string $key): Future` | 解析为 `bool`（存在且未过期时为 `true`）。 |
@@ -149,6 +150,8 @@ KV PHP API 可在 `rapira serve` 下的 [Classic](/zh/docs/classic/)、[Worker](
 - **同步校验**：空键、超过 `key_limit_bytes` 的键、超过 `value_limit_mb` 的值以及 `$ttl < 1` 会在操作启动前立即抛出 `\ValueError`。`getMany()`、`deleteMany()` 或 `setMany()` 中的非字符串条目会立即抛出 `\TypeError`。
 - **数字 PHP 数组键**：PHP 会在 `getMany()` 结果中将规范的十进制整数字符串键（例如 `"42"`）转换为 `int` 数组键。向 `setMany()` 传入 PHP `int` 键会将其转换为十进制字符串。
 - **后端错误**：服务器不可达、协议错误以及驱动 `timeout_ms` 到期会在运行 `await()` 时使返回的 `Future` 以 `Rapira\Kv\Exception\StorageException` 拒绝。
+- **单句柄超时**：`$storage->withTimeout($timeout)` 返回一个新句柄，其操作在 `$timeout` 微秒后超时（`null` 恢复 `timeout_ms`），同时保持原句柄不变。超时从调用存储方法时开始计算（而非调用 `await()` 时），涵盖连接、重连和响应，并以 `StorageException`（而非 `TimeoutException`）拒绝。
+- **写入失败**：如果 `set()`、`setMany()`、`delete()`、`deleteMany()`、`setTtl()` 或 `clear()` 抛出 `StorageException`（包括发送后超时或连接断开），写入结果未知。后端可能已完整或部分应用该写入；必须确认结果的调用方需要重新读取。
 
 ### 基本用法（Classic 模式）
 

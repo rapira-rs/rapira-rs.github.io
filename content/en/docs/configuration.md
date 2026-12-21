@@ -304,8 +304,8 @@ Configures named key-value storages accessed from PHP through `\Rapira\Kv\get_cl
 | `db` | integer | `0` (or URL path) | Database index (`>= 0`; rejected in Cluster mode). |
 | `prefix` | string | `""` | Byte prefix prepended to every key and stripped from results. |
 | `timeout_ms` | integer | `5000` | Per-operation timeout in milliseconds (`1` through `86400000`). |
-| `connect_timeout_ms` | integer | `2000` | Startup and Sentinel refresh connection timeout in milliseconds (`1` through `86400000`). |
-| `resp3` | boolean | URL parameter (or `false`) | `true` enables RESP3 in all topologies. Explicit `false` forces RESP2 in standalone mode; Cluster inherits seed URL protocol when `false` and rejects mixed seed protocols. |
+| `connect_timeout_ms` | integer | `2000` | Startup, Cluster recovery, and Sentinel refresh connection timeout in milliseconds (`1` through `86400000`). |
+| `resp3` | boolean | URL parameter (or `false`) | `true` enables RESP3 in all topologies; `false` forces RESP2 in standalone and Cluster modes; omitting `resp3` inherits the URL protocol and rejects mixed Cluster seed protocols. |
 | `key_limit_bytes` | integer | `524288` | Maximum key length in bytes (minimum `1`; default 512 KiB). |
 | `value_limit_mb` | integer | `512` | Maximum value size in MiB (`1` through `512`). |
 

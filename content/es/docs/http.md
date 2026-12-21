@@ -106,7 +106,7 @@ Cuando Rapira rechaza una petición antes de que PHP envíe una cabecera de resp
 
 | Estado | Causa |
 | --- | --- |
-| `400` | `Host` duplicado, `Host` ausente o vacío en HTTP/1.1, lectura fallida del cuerpo o (en modo Dispatcher) cuerpo multiparte no válido o `Content-Type` duplicado. |
+| `400` | `Host` duplicado, `Host` ausente o vacío en HTTP/1.1, lectura fallida del cuerpo o (en modo Dispatcher) cuerpo multiparte no válido, `Content-Type` repetido en peticiones multiparte o nombres de parámetro duplicados en `Content-Type` o cabeceras de parte. |
 | `408` | El cuerpo de la petición se detuvo superando `http.keepalive_timeout_secs`. |
 | `413` | El cuerpo supera `http.max_body_size_mb` o un límite de `[http.uploads]`. |
 | `431` | La cabecera de la petición supera los 64 KiB. |

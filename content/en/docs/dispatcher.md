@@ -235,7 +235,9 @@ If a slow client fills the response channel, writes block the PHP worker thread 
 
 ## Uploads
 
-Rapira parses `multipart/form-data` bodies before PHP receives the request and sets `Request::$body` to `Rapira\Http\Multipart`:
+If the body is empty, PHP receives an empty string. Rapira checks multipart parameters only when the body contains data.
+
+Rapira parses nonempty `multipart/form-data` bodies before PHP receives the request and sets `Request::$body` to `Rapira\Http\Multipart`:
 
 | Class | Properties |
 | --- | --- |
@@ -247,7 +249,9 @@ Inside a quoted `name` or `filename` parameter of `content-disposition`, Rapira 
 
 Rapira writes each upload to a numbered subdirectory in the server's spool directory under `http.uploads.dir`. Use `UploadedFile::$tmpPath` to read the file. The file stays available until the exchange ends, even if the client disconnects or the server starts to shut down. To keep the file, move it with `rename()` before you finalize the exchange.
 
-Rapira returns `400` for malformed multipart bodies and `413` when a request exceeds [`[http.uploads]`](/docs/configuration#the-http-uploads-table) limits without invoking PHP.
+Rapira returns `400` for a malformed multipart body. Each parameter name must be unique in the request `Content-Type` and in each part's `Content-Disposition` and `Content-Type`. For example, `boundary` and `Boundary` in the same header count as a duplicate. Different parts can use the same field name.
+
+Rapira returns `413` if the request exceeds the [`[http.uploads]`](/docs/configuration#the-http-uploads-table) limits. In both cases, Rapira rejects the request before PHP runs.
 
 ## Send a file {#send-a-file}
 

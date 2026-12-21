@@ -106,7 +106,7 @@ Rapira 原样转发其他 PHP 响应头，包括重复的 `Set-Cookie`、`Vary` 
 
 | 状态码 | 原因 |
 | --- | --- |
-| `400` | 重复的 `Host`、HTTP/1.1 上缺失/空的 `Host`、请求体读取失败，或（Dispatcher 模式下）无效的 multipart 请求体或重复的 `Content-Type`。 |
+| `400` | 重复的 `Host`、HTTP/1.1 上缺失/空的 `Host`、请求体读取失败，或（Dispatcher 模式下）无效的 multipart 请求体、multipart 请求中重复的 `Content-Type`，或 `Content-Type` 及各部分请求头中的重复参数名。 |
 | `408` | 请求体停滞超过 `http.keepalive_timeout_secs`。 |
 | `413` | 请求体超出 `http.max_body_size_mb` 或 `[http.uploads]` 限制。 |
 | `431` | 请求头超过 64 KiB。 |

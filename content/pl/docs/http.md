@@ -106,7 +106,7 @@ Gdy Rapira odrzuci żądanie przed wysłaniem nagłówka odpowiedzi przez PHP, w
 
 | Status | Przyczyna |
 | --- | --- |
-| `400` | Zduplikowany `Host`, brakujący/pusty `Host` w HTTP/1.1, nieudany odczyt treści lub (w trybie Dispatcher) nieprawidłowa treść multipart albo zduplikowany `Content-Type`. |
+| `400` | Zduplikowany `Host`, brakujący/pusty `Host` w HTTP/1.1, nieudany odczyt treści lub (w trybie Dispatcher) nieprawidłowa treść multipart, powtórzony `Content-Type` dla żądań multipart albo zduplikowane nazwy parametrów w `Content-Type` lub nagłówkach części. |
 | `408` | Treść żądania zablokowała się powyżej `http.keepalive_timeout_secs`. |
 | `413` | Treść przekracza `http.max_body_size_mb` lub limit `[http.uploads]`. |
 | `431` | Nagłówek żądania przekracza 64 KiB. |

@@ -235,7 +235,9 @@ Rapira 在 PHP 收到请求前将原始请求体和 multipart 字段读入内存
 
 ## 上传
 
-Rapira 在 PHP 收到请求前解析 `multipart/form-data` 请求体，并将 `Request::$body` 设为 `Rapira\Http\Multipart`：
+如果请求体为空，PHP 会收到一个空字符串。只有当请求体包含数据时，Rapira 才会检查 multipart 参数。
+
+Rapira 在 PHP 收到请求前解析非空的 `multipart/form-data` 请求体，并将 `Request::$body` 设为 `Rapira\Http\Multipart`：
 
 | 类 | 属性 |
 | --- | --- |
@@ -247,7 +249,9 @@ Rapira 在 PHP 收到请求前解析 `multipart/form-data` 请求体，并将 `R
 
 Rapira 将每个上传文件写入 `http.uploads.dir` 下服务器暂存目录的编号子目录中。使用 `UploadedFile::$tmpPath` 读取文件。即使客户端断开连接或服务器开始停机，文件也会一直保留到交换结束。要保留文件，请在结束交换前用 `rename()` 移动文件。
 
-对于格式错误的 multipart 请求体，Rapira 返回 `400`；超出 [`[http.uploads]`](/zh/docs/configuration#the-http-uploads-table) 限制时直接返回 `413`，不会调用 PHP。
+如果 multipart 请求体格式错误，Rapira 返回 `400`。请求的 `Content-Type` 以及各部分的 `Content-Disposition` 和 `Content-Type` 都要求同一标头内的参数名唯一。例如，`boundary` 和 `Boundary` 在同一标头中属于重复参数。不同部分可以使用相同的字段名。
+
+如果请求超出 [`[http.uploads]`](/zh/docs/configuration#the-http-uploads-table) 的限制，Rapira 返回 `413`。在这两种情况下，Rapira 都会在调用 PHP 之前拒绝请求。
 
 ## 发送文件 {#send-a-file}
 

@@ -35,7 +35,7 @@ Rapira validates `rapira.toml` before writing and requires `[http]` or `[grpc]`.
 If `--output` lies inside `APP_DIR`, Rapira skips it automatically so it does not pack itself. Running `./my-app serve /path/to/rapira.toml` ignores the embedded bundle and serves that external file. Rapira refuses to repack an already-packed executable. Pass `--base` with a clean `rapira` binary when running `pack` from a packed binary.
 
 > [!NOTE]
-> `rapira pack` embeds your application into the base binary and does not bundle shared libraries. Pass a [static Linux release binary](/docs/intro/installation/#static-linux) to `--base` for a single self-contained file with PHP embedded. If the base binary links dynamically to `libphp.so`, keep the matching `libphp.so` on the host or run inside the matching `ghcr.io/rapira-rs/rapira` container image.
+> `rapira pack` embeds your application into the base binary and does not bundle shared libraries. Pass a [static Linux release binary](/docs/intro/installation/#static-linux) to `--base` for a single self-contained file with PHP embedded. If the base binary links dynamically to `libphp.so`, keep the matching `libphp.so` on the host. Alternatively, run it in a `ghcr.io/rapira-rs/rapira` image with the same PHP minor version and C library.
 
 ## Supported targets and bundle limits
 

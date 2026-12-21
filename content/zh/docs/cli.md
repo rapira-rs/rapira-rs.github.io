@@ -45,6 +45,8 @@ rapira php -n -d memory_limit=512M script.php --flag
 
 像 Composer 这类从 `PATH` 启动独立 `php` 二进制文件的工具，可在标准 Docker 镜像中使用 `/usr/local/bin/php`，或使用主机 `php` 二进制文件。标准镜像不包含 Composer、`unzip` 和 PHP `zip` 扩展。使用 `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer` 添加 Composer 时，请安装 `unzip`，因为 PHP 的 `ZipArchive`（`zip` 扩展）不会保留符号链接或可执行权限。在 Distroless 构建中，请在 builder 阶段运行 Composer。在运行时镜像中，请使用 `rapira php` 运行迁移和控制台任务。
 
+`trixie` 和 `alpine` 镜像包含相同 PHP 版本和随附扩展的 `/usr/local/bin/php`。在 Distroless 部署中，请在 Debian `trixie` builder 阶段运行构建命令（`composer install`、`cache:warmup`、`config:cache`）。
+
 ## 相对路径
 
 `rapira.toml` 中的相对路径以配置文件所在目录为基准，而不是当前工作目录。完整键列表请参阅[相对路径](/zh/docs/configuration#relative-paths)。

@@ -45,6 +45,8 @@ rapira php -n -d memory_limit=512M script.php --flag
 
 Инструменты, запускающие отдельный бинарник `php` из `PATH`, такие как Composer, используют `/usr/local/bin/php` в стандартных образах Docker или бинарник `php` на хосте. Стандартный образ не включает Composer, `unzip` и PHP-расширение `zip`. Установите `unzip`, когда добавляете `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`, так как класс PHP `ZipArchive` (расширение `zip`) не сохраняет символические ссылки и права на выполнение. В сборках Distroless запускайте Composer на этапе сборки. Запускайте миграции и консольные задачи с помощью `rapira php` в образе времени выполнения.
 
+Образы `trixie` и `alpine` включают `/usr/local/bin/php` с той же версией PHP и встроенными расширениями. В сборках Distroless выполняйте команды сборки (`composer install`, `cache:warmup`, `config:cache`) на этапе сборки Debian `trixie`.
+
 ## Относительные пути
 
 Относительные пути в `rapira.toml` используют каталог файла конфигурации в качестве базового, а не текущий рабочий каталог. Полный список ключей см. в разделе [Относительные пути](/ru/docs/configuration/#relative-paths).

@@ -45,6 +45,8 @@ rapira php -n -d memory_limit=512M script.php --flag
 
 Las herramientas que lanzan un binario `php` independiente desde `PATH`, como Composer, usan `/usr/local/bin/php` en las imágenes Docker estándar o un binario `php` del host. La imagen estándar no incluye Composer, `unzip` ni la extensión `zip` de PHP. Instala `unzip` al añadir `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer` porque `ZipArchive` de PHP (la extensión `zip`) no conserva los enlaces simbólicos ni los permisos de ejecución. En compilaciones Distroless, ejecuta Composer en la etapa de compilación. Ejecuta las migraciones y tareas de consola con `rapira php` en la imagen de runtime.
 
+Las imágenes `trixie` y `alpine` incluyen `/usr/local/bin/php` con la misma versión de PHP y extensiones incluidas. En despliegues Distroless, ejecuta los comandos de compilación (`composer install`, `cache:warmup`, `config:cache`) en una etapa builder Debian `trixie`.
+
 ## Rutas relativas
 
 Las rutas relativas en `rapira.toml` usan como base el directorio del archivo de configuración, no el directorio de trabajo actual. Consulta [Rutas relativas](/es/docs/configuration#relative-paths) para ver la lista completa de claves.

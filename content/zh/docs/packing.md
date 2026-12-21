@@ -35,7 +35,7 @@ Rapira 在写入前会校验 `rapira.toml`，并要求包含 `[http]` 或 `[grpc
 如果 `--output` 位于 `APP_DIR` 内，Rapira 会自动跳过它以避免将自身打包进去。运行 `./my-app serve /path/to/rapira.toml` 会忽略嵌入的应用包并使用该外部配置文件。Rapira 拒绝重新打包已经打包的可执行文件；从已打包的二进制文件运行 `pack` 时，请通过 `--base` 指定干净的 `rapira` 二进制文件。
 
 > [!NOTE]
-> `rapira pack` 只将应用嵌入到基础二进制文件中，不会打包共享库。向 `--base` 传入[静态 Linux 发布二进制文件](/zh/docs/intro/installation/#static-linux)，即可得到同时嵌入了 PHP 的单个自包含文件。如果基础二进制文件动态链接了 `libphp.so`，请在主机上保留匹配的 `libphp.so`，或运行在对应的 `ghcr.io/rapira-rs/rapira` 容器镜像中。
+> `rapira pack` 只将应用嵌入到基础二进制文件中，不会打包共享库。向 `--base` 传入[静态 Linux 发布二进制文件](/zh/docs/intro/installation/#static-linux)，即可得到同时嵌入了 PHP 的单个自包含文件。如果基础二进制文件动态链接了 `libphp.so`，请在主机上保留匹配的 `libphp.so`。或者，在具有相同 PHP 次版本和 C 库的 `ghcr.io/rapira-rs/rapira` 镜像中运行它。
 
 ## 支持的目标平台与应用包限制
 

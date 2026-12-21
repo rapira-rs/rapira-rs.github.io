@@ -5,7 +5,7 @@ description: Unidad systemd de producción en Linux, estructura de configuració
 
 Esta guía muestra un despliegue de producción en Linux usando systemd, un proxy inverso, registros JSON, sondas de estado y reciclaje de workers. Instala Rapira primero según [Instalación](/es/docs/intro/installation).
 
-Para contenedores, usa `ghcr.io/rapira-rs/rapira` o etiquetas Distroless sin usuario root (`php8.4-distroless`, `php8.5-distroless`, `php8.6-distroless`) con `--read-only --tmpfs /tmp:rw,mode=1777`. Pasa siempre `--init` para que un proceso init recoja los procesos hijos finalizados. Usa la política de reinicio del runtime de contenedores en lugar de systemd. Consulta [Docker](/es/docs/intro/installation#docker) e [Imágenes Distroless](/es/docs/intro/installation#distroless).
+Para contenedores, usa `ghcr.io/rapira-rs/rapira` (etiquetas `trixie`, `alpine` o `distroless` sin usuario root, por ejemplo `php8.6-distroless` y `distroless`) con `--read-only --tmpfs /tmp:rw,mode=1777`. Pasa siempre `--init` para que un proceso init recoja los procesos hijos finalizados. Usa la política de reinicio del runtime de contenedores en lugar de systemd. Consulta [Docker](/es/docs/intro/installation#docker), [Imágenes Alpine](/es/docs/intro/installation#alpine) e [Imágenes Distroless](/es/docs/intro/installation#distroless).
 
 ## Unidad de systemd
 

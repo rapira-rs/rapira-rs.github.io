@@ -5,8 +5,8 @@ homebrew_heading = "Homebrew"
 homebrew_intro = "在 Apple Silicon macOS（macOS 26 或更高版本）和 Linux（`x86_64` 与 `arm64`）上安装内置 ZTS PHP 8.6 的 Rapira："
 homebrew_note = "如需 PHP 8.5，请使用 `brew install rapira-rs/tap/rapira-php85`。升级和切换 PHP 版本的命令见 [Homebrew](/zh/docs/intro/installation/#homebrew)。"
 docker_heading = "Docker"
-docker_intro = "镜像 `ghcr.io/rapira-rs/rapira` 基于[官方 PHP 镜像](https://hub.docker.com/_/php)（`php:8.4-zts-trixie`、`php:8.5-zts-trixie` 和 `php:8.6-cli-trixie`）构建。请将你的应用添加到镜像中："
-docker_tags = "每个标签都标明 PHP 版本：`php8.4`、`php8.5`、`php8.6` 或 `nightly-php8.6`。非 root Distroless 镜像标签为 `php8.4-distroless`、`php8.5-distroless` 和 `php8.6-distroless`。全部标签和随附扩展见 [Docker](/zh/docs/intro/installation/#docker)。"
+docker_intro = "`ghcr.io/rapira-rs/rapira` 仓库发布适用于 PHP 8.4、8.5 和 8.6 的 Debian Trixie（默认）、Alpine（`musl`）以及非 root Distroless 多架构镜像。请将你的应用添加到镜像中："
+docker_tags = "显式标签包括 `php8.6-trixie`、`php8.6-alpine` 和 `php8.6-distroless`。默认套件别名为 `php8.4`、`php8.5` 和 `php8.6`，PHP 8.6 简写标签为 `latest`、`trixie`、`alpine`、`distroless` 和 `nightly`。全部标签、随附扩展和 SLSA 来源验证见 [Docker](/zh/docs/intro/installation/#docker)。"
 footer = "你也可以[从源码构建 Rapira](/zh/docs/intro/build-from-source/)。"
 
 [labels]

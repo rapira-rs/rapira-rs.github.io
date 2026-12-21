@@ -45,6 +45,8 @@ rapira php -n -d memory_limit=512M script.php --flag
 
 Tools that spawn a separate `php` binary from `PATH`, such as Composer, use `/usr/local/bin/php` in standard Docker images or a host `php` binary. The standard image omits Composer, `unzip`, and the PHP `zip` extension. Install `unzip` when you add `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer` because PHP's `ZipArchive` (`zip` extension) does not preserve symlinks or executable permissions. In Distroless builds, run Composer in the builder stage. Run migrations and console tasks with `rapira php` in the runtime image.
 
+The `trixie` and `alpine` images include `/usr/local/bin/php` with the same PHP version and bundled extensions. In Distroless deployments, run build commands (`composer install`, `cache:warmup`, `config:cache`) in a Debian `trixie` builder stage.
+
 ## Relative paths
 
 Relative paths in `rapira.toml` use the configuration file directory as their base, not the current working directory. See [Relative paths](/docs/configuration#relative-paths) for the full key list.

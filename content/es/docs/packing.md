@@ -35,7 +35,7 @@ Rapira valida `rapira.toml` antes de escribir y requiere `[http]` o `[grpc]`. Ta
 Si `--output` queda dentro de `APP_DIR`, Rapira lo omite automáticamente para no empaquetarse a sí mismo. Ejecutar `./my-app serve /path/to/rapira.toml` ignora el paquete incrustado y sirve ese archivo externo. Rapira rechaza volver a empaquetar un ejecutable ya empaquetado. Pasa `--base` con un binario `rapira` limpio cuando ejecutes `pack` desde un binario empaquetado.
 
 > [!NOTE]
-> `rapira pack` incrusta tu aplicación en el binario base y no incluye bibliotecas compartidas. Pasa un [binario estático de release para Linux](/es/docs/intro/installation/#static-linux) a `--base` para obtener un único archivo autocontenido con PHP incrustado. Si el binario base se enlaza dinámicamente a `libphp.so`, mantén el `libphp.so` correspondiente en el host o ejecuta dentro de la imagen de contenedor `ghcr.io/rapira-rs/rapira` correspondiente.
+> `rapira pack` incrusta tu aplicación en el binario base y no incluye bibliotecas compartidas. Pasa un [binario estático de release para Linux](/es/docs/intro/installation/#static-linux) a `--base` para obtener un único archivo autocontenido con PHP incrustado. Si el binario base se enlaza dinámicamente a `libphp.so`, mantén el `libphp.so` correspondiente en el host. Como alternativa, ejecútalo en una imagen `ghcr.io/rapira-rs/rapira` con la misma versión menor de PHP y biblioteca C.
 
 ## Destinos compatibles y límites del paquete
 

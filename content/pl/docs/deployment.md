@@ -5,7 +5,7 @@ description: Produkcyjna jednostka systemd w Linuksie, układ konfiguracji, reve
 
 Ten przewodnik przedstawia produkcyjne wdrożenie na Linuksie z użyciem systemd, reverse proxy, logów JSON, sond stanu i recyklingu workerów. Najpierw zainstaluj Rapirę zgodnie z instrukcją [Instalacja](/pl/docs/intro/installation).
 
-Dla kontenerów użyj `ghcr.io/rapira-rs/rapira` lub tagów Distroless bez uprawnień roota (`php8.4-distroless`, `php8.5-distroless`, `php8.6-distroless`) z `--read-only --tmpfs /tmp:rw,mode=1777`. Zawsze przekazuj `--init`, aby proces init zbierał zakończone procesy potomne. Użyj polityki restartów środowiska uruchomieniowego kontenerów zamiast systemd. Zobacz [Docker](/pl/docs/intro/installation#docker) i [Obrazy Distroless](/pl/docs/intro/installation#distroless).
+Dla kontenerów użyj `ghcr.io/rapira-rs/rapira` (tagów `trixie`, `alpine` lub `distroless` bez uprawnień roota, na przykład `php8.6-distroless` i `distroless`) z `--read-only --tmpfs /tmp:rw,mode=1777`. Zawsze przekazuj `--init`, aby proces init zbierał zakończone procesy potomne. Użyj polityki restartów środowiska uruchomieniowego kontenerów zamiast systemd. Zobacz [Docker](/pl/docs/intro/installation#docker), [Obrazy Alpine](/pl/docs/intro/installation#alpine) i [Obrazy Distroless](/pl/docs/intro/installation#distroless).
 
 ## Jednostka systemd
 

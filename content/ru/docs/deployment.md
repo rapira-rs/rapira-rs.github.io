@@ -5,7 +5,7 @@ description: Юнит systemd для Linux в продакшене, структ
 
 Это руководство описывает развёртывание на Linux в продакшене с помощью systemd, обратного прокси, логов JSON, проб состояния и перезапуска воркеров. Сначала установите Rapira, как описано в разделе [Установка](/ru/docs/intro/installation/).
 
-Для контейнеров используйте `ghcr.io/rapira-rs/rapira` или теги Distroless без прав root (`php8.4-distroless`, `php8.5-distroless`, `php8.6-distroless`) с `--read-only --tmpfs /tmp:rw,mode=1777`. Всегда передавайте `--init`, чтобы процесс init убирал завершившиеся дочерние процессы. Используйте политику перезапуска среды контейнеризации вместо systemd. См. [Docker](/ru/docs/intro/installation/#docker) и [Образы Distroless](/ru/docs/intro/installation/#distroless).
+Для контейнеров используйте `ghcr.io/rapira-rs/rapira` (теги `trixie`, `alpine` или `distroless` без прав root, например `php8.6-distroless` и `distroless`) с `--read-only --tmpfs /tmp:rw,mode=1777`. Всегда передавайте `--init`, чтобы процесс init убирал завершившиеся дочерние процессы. Используйте политику перезапуска среды контейнеризации вместо systemd. См. [Docker](/ru/docs/intro/installation/#docker), [Образы Alpine](/ru/docs/intro/installation/#alpine) и [Образы Distroless](/ru/docs/intro/installation/#distroless).
 
 ## Юнит systemd
 

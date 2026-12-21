@@ -5,8 +5,8 @@ homebrew_heading = "Homebrew"
 homebrew_intro = "Zainstaluj Rapirę z osadzonym ZTS PHP 8.6 na macOS Apple Silicon (macOS 26 lub nowszym) oraz Linuksie (`x86_64` i `arm64`):"
 homebrew_note = "Dla PHP 8.5 użyj `brew install rapira-rs/tap/rapira-php85`. Polecenia aktualizacji i przełączania wersji PHP opisuje sekcja [Homebrew](/pl/docs/intro/installation/#homebrew)."
 docker_heading = "Docker"
-docker_intro = "Obraz `ghcr.io/rapira-rs/rapira` bazuje na [oficjalnych obrazach PHP](https://hub.docker.com/_/php) (`php:8.4-zts-trixie`, `php:8.5-zts-trixie` i `php:8.6-cli-trixie`). Dodaj swoją aplikację do obrazu:"
-docker_tags = "Każdy tag wskazuje wersję PHP: `php8.4`, `php8.5`, `php8.6` lub `nightly-php8.6`. Obrazy Distroless bez uprawnień roota używają tagów `php8.4-distroless`, `php8.5-distroless` i `php8.6-distroless`. Wszystkie tagi i dołączone rozszerzenia opisuje sekcja [Docker](/pl/docs/intro/installation/#docker)."
+docker_intro = "Repozytorium `ghcr.io/rapira-rs/rapira` publikuje wieloarchitekturowe obrazy Debian Trixie (domyślny), Alpine (`musl`) oraz Distroless bez uprawnień roota dla PHP 8.4, 8.5 i 8.6. Dodaj swoją aplikację do obrazu:"
+docker_tags = "Jawne tagi obejmują `php8.6-trixie`, `php8.6-alpine` i `php8.6-distroless`. Aliasy domyślnego wariantu to `php8.4`, `php8.5` i `php8.6`, a tagi skrótowe dla PHP 8.6 to `latest`, `trixie`, `alpine`, `distroless` i `nightly`. Wszystkie tagi, dołączone rozszerzenia oraz weryfikację pochodzenia SLSA opisuje sekcja [Docker](/pl/docs/intro/installation/#docker)."
 footer = "Rapirę możesz też [zbudować ze źródeł](/pl/docs/intro/build-from-source/)."
 
 [labels]

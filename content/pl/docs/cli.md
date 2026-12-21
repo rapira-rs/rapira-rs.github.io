@@ -45,6 +45,8 @@ Polecenie `rapira php` uruchamia wyłącznie klasyczne skrypty PHP i nie rejestr
 
 Narzędzia uruchamiające osobny plik binarny `php` z `PATH`, takie jak Composer, używają `/usr/local/bin/php` w standardowych obrazach Docker lub pliku binarnego `php` na hoście. Standardowy obraz nie zawiera Composera, narzędzia `unzip` ani rozszerzenia PHP `zip`. Zainstaluj `unzip`, gdy dodajesz `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`, ponieważ klasa PHP `ZipArchive` (rozszerzenie `zip`) nie zachowuje dowiązań symbolicznych ani uprawnień wykonywania. W kompilacjach Distroless uruchamiaj Composera w etapie budującym. Migracje i zadania konsolowe uruchamiaj przez `rapira php` w obrazie uruchomieniowym.
 
+Obrazy `trixie` i `alpine` zawierają `/usr/local/bin/php` z tą samą wersją PHP i dołączonymi rozszerzeniami. We wdrożeniach Distroless uruchamiaj polecenia budowania (`composer install`, `cache:warmup`, `config:cache`) w etapie budującym Debian `trixie`.
+
 ## Ścieżki względne
 
 Ścieżki względne w `rapira.toml` używają katalogu pliku konfiguracyjnego jako podstawy, a nie bieżącego katalogu roboczego. Pełną listę kluczy zawiera sekcja [Ścieżki względne](/pl/docs/configuration#relative-paths).

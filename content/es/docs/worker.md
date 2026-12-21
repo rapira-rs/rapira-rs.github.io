@@ -78,7 +78,7 @@ Los objetos creados fuera del handler persisten hasta que termina el ciclo de la
 
 Cada instancia de aplicación comienza en el directorio resuelto del script de entrada, y `chdir()` persiste en las peticiones posteriores de esa instancia de aplicación. Llamar a `proc_open()` sin `$cwd` inicia el proceso hijo en el directorio de arranque del servidor. Pasa `getcwd()` como `$cwd` para usar el directorio de la aplicación.
 
-Abre `php://input` dentro del handler para cada petición. Reutilizar un manejador de una petición anterior o del arranque puede leer el cuerpo equivocado o fallar.
+Abre `php://input` dentro del handler para cada petición. Un manejador de una petición anterior sigue leyendo la entrada de esa petición. Un manejador que abres durante el arranque permanece vacío. Cierra el manejador cuando termines de leer para liberar su referencia al cuerpo.
 
 > [!WARNING]
 > Las propiedades estáticas, los singletons, los registros y los cambios de `ini_set()` persisten entre peticiones. Usa el [modo Classic](/es/docs/classic) hasta que tu aplicación reinicie el estado global limpiamente.

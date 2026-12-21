@@ -83,9 +83,15 @@ Las rutas relativas en `include`, `require`, `include_once`, `require_once` y `f
 
 `open_basedir` de PHP se aplica a aperturas de archivos en el VFS, `stat`, `copy()`, `linkinfo()`, lecturas de directorio, `glob()`, `glob://`, `GlobIterator`, `realpath()`, `readlink()`, `chdir()`, `SplFileInfo` y `SplFileObject`.
 
+Asigna `true` a `$useIncludePath` para buscar en `include_path` con `SplFileObject` o `SplFileInfo::openFile()`. Las rutas absolutas y las que empiezan por `./` o `../` omiten esta búsqueda. `getPathname()` conserva el nombre indicado.
+
+Si la ruta indicada corresponde a un directorio, PHP lanza `LogicException` antes de la búsqueda. Si solo la búsqueda en `include_path` encuentra el directorio, PHP puede abrirlo en modo de lectura. En ese caso, `fread()` devuelve `false` e informa de un error de lectura de directorio.
+
 ### APIs de PHP compatibles y subprocesos
 
 Los hooks del VFS cubren streams de archivos normales (`fopen`, `file_get_contents`, `parse_ini_file`, `fseek`, `feof`, `flock` compartido con `LOCK_SH`/`LOCK_UN`), funciones `stat`, `copy`, `linkinfo`, `realpath`, `readlink`, `SplFileInfo` y `SplFileObject`. La iteración de directorios cubre `opendir`, `scandir`, `DirectoryIterator`, `FilesystemIterator` y `RecursiveDirectoryIterator`. La coincidencia de patrones admite `glob()`, `glob://` y `GlobIterator` (`GLOB_MARK`, `GLOB_NOSORT`, `GLOB_NOCHECK`, `GLOB_NOESCAPE`, `GLOB_BRACE`, `GLOB_ONLYDIR`). El bloqueo exclusivo `flock(..., LOCK_EX)` falla con `EROFS`.
+
+Con `GLOB_BRACE`, `glob()` procesa las alternativas en orden y conserva las coincidencias duplicadas. De forma predeterminada, ordena las coincidencias de cada alternativa por separado. `GLOB_NOCHECK` conserva cada patrón sin coincidencias en su posición original. A continuación, PHP aplica `open_basedir` y `GLOB_ONLYDIR` a todos los resultados, incluidos esos patrones.
 
 El VFS `/app` existe solo dentro de Rapira y PHP. Los subprocesos iniciados con `proc_open()`, `exec()` o extensiones nativas ven solo el sistema de archivos del host y heredan el directorio de trabajo del proceso del host.
 

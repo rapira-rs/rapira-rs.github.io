@@ -83,9 +83,15 @@ Relative paths in `include`, `require`, `include_once`, `require_once`, and `fop
 
 PHP `open_basedir` applies to VFS file opens, `stat`, `copy()`, `linkinfo()`, directory reads, `glob()`, `glob://`, `GlobIterator`, `realpath()`, `readlink()`, `chdir()`, `SplFileInfo`, and `SplFileObject`.
 
+Set `$useIncludePath` to `true` to search `include_path` with `SplFileObject` or `SplFileInfo::openFile()`. Absolute paths and paths that start with `./` or `../` skip this search. `getPathname()` keeps the supplied name.
+
+If the supplied path names a directory, PHP throws `LogicException` before the search. If only the `include_path` search finds the directory, PHP can open it in read mode. Then `fread()` returns `false` and reports a directory read error.
+
 ### Supported PHP APIs and subprocesses
 
 VFS hooks cover plain-file streams (`fopen`, `file_get_contents`, `parse_ini_file`, `fseek`, `feof`, shared `flock` with `LOCK_SH`/`LOCK_UN`), `stat` functions, `copy`, `linkinfo`, `realpath`, `readlink`, `SplFileInfo`, and `SplFileObject`. Directory iteration covers `opendir`, `scandir`, `DirectoryIterator`, `FilesystemIterator`, and `RecursiveDirectoryIterator`. Pattern matching supports `glob()`, `glob://`, and `GlobIterator` (`GLOB_MARK`, `GLOB_NOSORT`, `GLOB_NOCHECK`, `GLOB_NOESCAPE`, `GLOB_BRACE`, `GLOB_ONLYDIR`). Exclusive `flock(..., LOCK_EX)` fails with `EROFS`.
+
+With `GLOB_BRACE`, `glob()` processes the alternatives in order and keeps duplicate matches. By default, it sorts the matches for each alternative separately. `GLOB_NOCHECK` keeps each unmatched pattern in its original position. PHP then applies `open_basedir` and `GLOB_ONLYDIR` to all results, including these patterns.
 
 The `/app` VFS exists only inside Rapira and PHP. Subprocesses started with `proc_open()`, `exec()`, or native extensions see only the host filesystem and inherit the host process working directory.
 

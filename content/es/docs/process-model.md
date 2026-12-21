@@ -24,7 +24,7 @@ El arranque sigue este orden:
 
 El plugin HTTP ejecuta shards de E/S dedicados de un solo hilo (uno por CPU, limitado de `1` a `16`). El plugin gRPC y los plugins de cliente asíncronos (como el [driver clave-valor](/es/docs/kv/) `redis`) comparten un runtime de E/S multihilo (un hilo por CPU). Cada hilo worker de PHP extrae unidades de la cola de su pool.
 
-Cada hilo worker de PHP tiene su propio directorio de trabajo y capa `putenv()` local al hilo. Todos los hilos comparten el ID de proceso, `umask()` y `setlocale()`. Al apagar, el hilo principal ejecuta el cierre de módulos PHP (`MSHUTDOWN`) después de que terminen todos los hilos worker.
+Cada hilo worker de PHP tiene su propio directorio de trabajo y capa `putenv()` local al hilo. Todos los hilos comparten el ID de proceso, la tabla de descriptores de archivos, `umask()` y `setlocale()`. Al apagar, el hilo principal ejecuta el cierre de módulos PHP (`MSHUTDOWN`) después de que terminen todos los hilos worker.
 
 ## Gestión del pool {#pool-management}
 
@@ -106,6 +106,14 @@ pool=http worker=0 state=idle handled=1500 errors=2 recycles=0 last_activity_ms=
 <div class="faq-answer">
 
 No. En Linux, Rapira desactiva las transparent huge pages para su proceso antes de que PHP arranque, y los procesos hijos heredan ese ajuste. `USE_ZEND_ALLOC_HUGE_PAGES=1` y `opcache.huge_code_pages` no reciben transparent huge pages, aunque pueden usar huge pages explícitas reservadas con `vm.nr_hugepages`.
+
+</div>
+</details>
+<details class="faq-item">
+<summary>¿Cómo gestiona Rapira el límite de descriptores de archivos abiertos?</summary>
+<div class="faq-answer">
+
+En Linux y macOS, `rapira serve` y los paquetes incrustados suben el límite blando `RLIMIT_NOFILE` hacia el límite duro al arrancar. La subida automática se detiene en `524288`, y Rapira nunca reduce un límite blando mayor. `rapira php` y `rapira pack` mantienen el límite heredado del shell. En macOS, el kernel sigue aplicando `kern.maxfilesperproc` a los descriptores abiertos. Sube el límite duro en systemd o en tu runtime de contenedores cuando los sockets de cliente y los workers de PHP necesiten más descriptores.
 
 </div>
 </details>

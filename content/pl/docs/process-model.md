@@ -24,7 +24,7 @@ Uruchamianie przebiega w tej kolejności:
 
 Wtyczka HTTP uruchamia dedykowane jednowątkowe shardy I/O (po jednym na CPU, ograniczone do zakresu `1` do `16`). Wtyczka gRPC i asynchroniczne wtyczki klienckie (takie jak [sterownik klucz-wartość](/pl/docs/kv/) `redis`) współdzielą wielowątkowe środowisko I/O (po jednym wątku na CPU). Każdy wątek workera PHP pobiera jednostki pracy z kolejki swojej puli.
 
-Każdy wątek workera PHP ma własny katalog roboczy oraz lokalną dla wątku warstwę `putenv()`. Wszystkie wątki współdzielą identyfikator procesu, `umask()` i `setlocale()`. Przy zamykaniu wątek główny wykonuje zamykanie modułów PHP (`MSHUTDOWN`) po zakończeniu wszystkich wątków workerów.
+Każdy wątek workera PHP ma własny katalog roboczy oraz lokalną dla wątku warstwę `putenv()`. Wszystkie wątki współdzielą identyfikator procesu, tablicę deskryptorów plików, `umask()` i `setlocale()`. Przy zamykaniu wątek główny wykonuje zamykanie modułów PHP (`MSHUTDOWN`) po zakończeniu wszystkich wątków workerów.
 
 ## Zarządzanie pulą {#pool-management}
 
@@ -106,6 +106,14 @@ pool=http worker=0 state=idle handled=1500 errors=2 recycles=0 last_activity_ms=
 <div class="faq-answer">
 
 Nie. Na Linuksie Rapira wyłącza przezroczyste duże strony dla swojego procesu przed startem PHP, a procesy potomne dziedziczą to ustawienie. `USE_ZEND_ALLOC_HUGE_PAGES=1` i `opcache.huge_code_pages` nie otrzymują przezroczystych dużych stron, choć mogą korzystać z jawnych dużych stron zarezerwowanych przez `vm.nr_hugepages`.
+
+</div>
+</details>
+<details class="faq-item">
+<summary>Jak Rapira obsługuje limit otwartych deskryptorów plików?</summary>
+<div class="faq-answer">
+
+Na Linuksie i macOS polecenie `rapira serve` oraz osadzone paczki podnoszą przy starcie miękki limit `RLIMIT_NOFILE` w stronę twardego limitu. Automatyczne podniesienie zatrzymuje się na `524288`, a Rapira nigdy nie obniża wyższego miękkiego limitu. Polecenia `rapira php` i `rapira pack` zachowują limit odziedziczony z powłoki. Na macOS jądro nadal wymusza `kern.maxfilesperproc` na otwartych deskryptorach. Podnieś twardy limit w systemd lub środowisku uruchomieniowym kontenerów, gdy gniazda klientów i workery PHP potrzebują więcej deskryptorów.
 
 </div>
 </details>

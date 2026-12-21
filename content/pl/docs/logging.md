@@ -39,7 +39,7 @@ Klucze dopasowują się **po prefiksie**, więc `h2` pasuje też do `h2::codec` 
 | `rapira` | Uruchamianie serwera, stan puli `SIGUSR1`, cykl życia workerów, limity czasu watchdoga, błędy operacji `Future` bez `await()`, zamykanie |
 | `http` | Nasłuchy HTTP, przetwarzanie nagłówków, pliki statyczne, zamykanie |
 | `grpc` | Nasłuchy gRPC, błędy transportu, zamykanie |
-| `net` | Pętle akceptowania nasłuchów HTTP i gRPC oraz błędy akceptowania |
+| `net` | Pętle akceptowania nasłuchów i błędy akceptowania (`EMFILE` i `ENFILE` na poziomie `error`, raz na 5 sekund przy utrzymującym się błędzie; inne przejściowe błędy na poziomie `warn`) |
 | `observability` | [Nasłuch metryk i sond](/pl/docs/observability): nasłuch, wygaszanie, awarie |
 | `otel` | [OpenTelemetry](/pl/docs/opentelemetry/#monitoring): ostrzeżenia o nieprawidłowych identyfikatorach spanów PHP i ostrzeżenia opróżniania bufora przy zamykaniu |
 | `kv` | [Magazyn klucz-wartość](/pl/docs/kv/#logging-and-shutdown): uruchamianie magazynów, ostrzeżenia odświeżania Sentinel oraz ostrzeżenia przy zamykaniu |

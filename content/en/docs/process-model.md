@@ -24,7 +24,7 @@ Startup follows this order:
 
 The HTTP plugin runs dedicated single-threaded I/O shards (one per CPU, clamped to `1` through `16`). The gRPC plugin and async client plugins (such as the `redis` [key-value driver](/docs/kv/)) share a multi-threaded I/O runtime (one thread per CPU). Each PHP worker thread pulls units from its pool queue.
 
-Each PHP worker thread has its own working directory and thread-local `putenv()` layer. All threads share the process ID, `umask()`, and `setlocale()`. On shutdown, the main thread runs PHP module shutdown (`MSHUTDOWN`) after all worker threads join.
+Each PHP worker thread has its own working directory and thread-local `putenv()` layer. All threads share the process ID, file descriptor table, `umask()`, and `setlocale()`. On shutdown, the main thread runs PHP module shutdown (`MSHUTDOWN`) after all worker threads join.
 
 ## Pool management {#pool-management}
 
@@ -106,6 +106,14 @@ pool=http worker=0 state=idle handled=1500 errors=2 recycles=0 last_activity_ms=
 <div class="faq-answer">
 
 No. On Linux, Rapira disables transparent huge pages for its process before PHP starts, and child processes inherit that setting. `USE_ZEND_ALLOC_HUGE_PAGES=1` and `opcache.huge_code_pages` do not receive transparent huge pages, though they can use explicit huge pages reserved via `vm.nr_hugepages`.
+
+</div>
+</details>
+<details class="faq-item">
+<summary>How does Rapira handle the open file descriptor limit?</summary>
+<div class="faq-answer">
+
+On Linux and macOS, `rapira serve` and embedded bundles raise the soft `RLIMIT_NOFILE` limit toward the hard limit at startup. Automatic raises stop at `524288`, and Rapira never lowers a higher soft limit. `rapira php` and `rapira pack` keep the inherited shell limit. On macOS, the kernel still enforces `kern.maxfilesperproc` on open descriptors. Raise the hard limit in systemd or your container runtime when client sockets and PHP workers need more descriptors.
 
 </div>
 </details>

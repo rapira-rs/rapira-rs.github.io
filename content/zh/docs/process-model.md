@@ -24,7 +24,7 @@ HTTP 和 [gRPC](/zh/docs/grpc) 各自运行独立的监听器、入口脚本、�
 
 HTTP 插件运行专用的单线程 I/O 分片（每个 CPU 一个，限制在 `1` 到 `16` 之间）。gRPC 插件和异步客户端插件（例如 `redis` [键值驱动](/zh/docs/kv/)）共享一个多线程 I/O 运行时（每个 CPU 一个线程）。每个 PHP worker 线程从其线程池队列拉取工作单元。
 
-每个 PHP worker 线程都有独立的工作目录和线程本地 `putenv()` 层。所有线程共享进程 ID、`umask()` 和 `setlocale()`。停机时，主线程在所有 worker 线程汇合（join）后运行 PHP 模块关闭（`MSHUTDOWN`）。
+每个 PHP worker 线程都有独立的工作目录和线程本地 `putenv()` 层。所有线程共享进程 ID、文件描述符表、`umask()` 和 `setlocale()`。停机时，主线程在所有 worker 线程汇合（join）后运行 PHP 模块关闭（`MSHUTDOWN`）。
 
 ## 线程池管理 {#pool-management}
 
@@ -106,6 +106,14 @@ pool=http worker=0 state=idle handled=1500 errors=2 recycles=0 last_activity_ms=
 <div class="faq-answer">
 
 不使用。在 Linux 上，Rapira 会在 PHP 启动前为其进程禁用透明大页，子进程也会继承该设置。`USE_ZEND_ALLOC_HUGE_PAGES=1` 和 `opcache.huge_code_pages` 不会获得透明大页，但可以使用通过 `vm.nr_hugepages` 预留的显式大页。
+
+</div>
+</details>
+<details class="faq-item">
+<summary>Rapira 如何处理打开文件描述符限制？</summary>
+<div class="faq-answer">
+
+在 Linux 和 macOS 上，`rapira serve` 和嵌入应用包会在启动时将软限制 `RLIMIT_NOFILE` 提高到接近硬限制。自动提高的上限为 `524288`，且 Rapira 不会降低更高的软限制。`rapira php` 和 `rapira pack` 保留从 shell 继承的限制。在 macOS 上，内核仍会对打开的描述符强制执行 `kern.maxfilesperproc`。当客户端套接字和 PHP worker 需要更多描述符时，请在 systemd 或容器运行时中提高硬限制。
 
 </div>
 </details>

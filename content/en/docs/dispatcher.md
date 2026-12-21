@@ -59,6 +59,9 @@ rapira serve rapira.toml
 
 See [Configuration](/docs/configuration#http-pool) for all pool keys.
 
+> [!WARNING]
+> Static properties, singletons, registries, and `ini_set()` changes persist across exchanges until the worker cycle ends or recycles.
+
 ## Receive a request
 
 `\Rapira\get_dispatcher()` returns a `Rapira\Http\HttpDispatcher` in an HTTP pool. It throws `Rapira\Exception\NoDispatcherError` in Classic and Worker modes. Use `\Rapira\get_mode()` in scripts that support multiple modes.

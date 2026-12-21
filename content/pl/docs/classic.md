@@ -7,7 +7,7 @@ Tryb Classic uruchamia standardowy skrypt wejściowy PHP, taki jak `public/index
 
 ## Nowy stan dla każdego żądania
 
-Każde żądanie przechodzi pełny cykl żądania PHP: inicjalizację, wykonanie skryptu i zamknięcie. PHP usuwa zmienne globalne, właściwości statyczne, kontener wstrzykiwania zależności oraz mapy tożsamości ORM przed następnym żądaniem. Trwałe połączenia i stan rozszerzeń pozostają w wątku workera.
+Każde żądanie przechodzi pełny cykl żądania PHP: inicjalizację, wykonanie skryptu i zamknięcie. PHP usuwa zmienne globalne, właściwości statyczne, kontener wstrzykiwania zależności, mapy tożsamości ORM oraz zmiany `ini_set()` przed następnym żądaniem. Trwałe połączenia i stan rozszerzeń pozostają w wątku workera.
 
 Każde żądanie startuje w rozwiązanym katalogu skryptu wejściowego. Na końcu żądania PHP przywraca katalog zapisany przed uruchomieniem skryptu wejściowego (zwykle katalog uruchomienia serwera). Następnie PHP wykonuje callbacki zamykające (shutdown) oraz końcowe destruktory. W kodzie shutdown używaj ścieżek bezwzględnych, takich jak `__DIR__ . '/var/last.log'`.
 

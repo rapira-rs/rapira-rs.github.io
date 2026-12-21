@@ -59,6 +59,9 @@ rapira serve rapira.toml
 
 所有线程池键请参阅[配置](/zh/docs/configuration#http-pool)。
 
+> [!WARNING]
+> 静态属性、单例、注册表以及 `ini_set()` 的修改会跨交换保留，直到 worker 周期结束或回收。
+
 ## 接收请求
 
 在 HTTP 线程池中，`\Rapira\get_dispatcher()` 返回 `Rapira\Http\HttpDispatcher`。在 Classic 和 Worker 模式下会抛出 `Rapira\Exception\NoDispatcherError`。在支持多种模式的脚本中请使用 `\Rapira\get_mode()`。

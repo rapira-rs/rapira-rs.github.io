@@ -59,6 +59,9 @@ rapira serve rapira.toml
 
 Wszystkie klucze puli opisuje [Konfiguracja](/pl/docs/configuration#http-pool).
 
+> [!WARNING]
+> Właściwości statyczne, singletony, rejestry oraz zmiany `ini_set()` utrzymują się między wymianami do zakończenia lub recyklingu cyklu workera.
+
 ## Odbiór żądania
 
 `\Rapira\get_dispatcher()` zwraca `Rapira\Http\HttpDispatcher` w puli HTTP. Rzuca `Rapira\Exception\NoDispatcherError` w trybach Classic i Worker. Użyj `\Rapira\get_mode()` w skryptach obsługujących wiele trybów.

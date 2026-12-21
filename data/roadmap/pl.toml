@@ -19,10 +19,6 @@ future_sub = "Planowane po v0.14.0"
 shipped_heading = "Ostatnio wydane"
 shipped_all = "Wszystkie wydania"
 
-[items.client_kv]
-title = "API wtyczek klienckich i wtyczka KV"
-description = "Dodać bezpulowe wtyczki klienckie przez `Rapira\\get_client()` we wszystkich trybach wykonania. Dostarczyć wtyczkę klucz-wartość ze sterownikiem w pamięci i obsługą zewnętrznych magazynów."
-
 [items.lock_plugin]
 title = "Wtyczka blokad rozproszonych"
 description = "Udostępnić klienta blokad z dzierżawą, odnawianiem TTL i nieblokującym pozyskiwaniem. Dostarczyć sterowniki w pamięci i Redis do koordynacji między węzłami oraz idempotentności."
@@ -54,6 +50,14 @@ description = "Zarządzać połączeniami WebSocket bezpośrednio w Ruście oraz
 [items.nonblocking_io]
 title = "Nieblokujące operacje I/O w PHP"
 description = "Wstrzymywać PHP Fibers podczas oczekiwania na bazę danych i sieć przez haki I/O hosta, aby ten sam wątek roboczy obsługiwał inne zadania."
+
+[items.dev_reload]
+title = "Obserwator plików w trybie deweloperskim i automatyczne przeładowanie"
+description = "Monitorować pliki aplikacji podczas lokalnego rozwoju i automatycznie przeładowywać pule workerów PHP po zmianie plików źródłowych lub szablonów."
+
+[shipped.v0_12_0]
+title = "Wtyczka klucz-wartość, CLI rapira php, strumieniowanie flush(), PGO i obrazy Alpine"
+description = "Natywny magazyn klucz-wartość ze sterownikami memory i Redis/Valkey, współdzielone uchwyty Rapira\\Future, limity czasu na uchwyt, podpolecenie CLI rapira php, strumieniowanie flush() w trybach Classic i Worker, kompilacje Linux x86_64 i arm64 z PGO oraz wieloarchitekturowe obrazy Docker Alpine musl z poświadczeniem pochodzenia SLSA."
 
 [shipped.v0_11_0]
 title = "Natywne śledzenie OpenTelemetry i współbieżne dyspozytory z Fibers"

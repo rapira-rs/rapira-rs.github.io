@@ -271,7 +271,7 @@ Ustawienia procesu dla całego serwera. Zobacz [Wdrożenie produkcyjne](/pl/docs
 
 | Klucz | Typ | Domyślnie | Znaczenie |
 | --- | --- | --- | --- |
-| `pidfile` | tekst | brak | Zwykły plik z PID serwera. Ścieżki względne zaczynają się w katalogu pliku konfiguracyjnego. W systemach Linux i macOS każdy działający serwer potrzebuje osobnego pliku. |
+| `pidfile` | tekst | brak | Zwykły plik z PID serwera. Ścieżki względne zaczynają się w katalogu pliku konfiguracyjnego. Jeśli ustawiono, każdy działający serwer w systemach Linux i macOS potrzebuje osobnego pliku. |
 | `stop_timeout_secs` | liczba całkowita | `30` | Łączny termin zamknięcia w sekundach (`1` do `86400`). |
 
 Połączenia wygasają przez `stop_timeout_secs - 5` sekund lub przez połowę `stop_timeout_secs`, gdy wartość jest poniżej 10 sekund. Domyślne `30` sekund daje 25 sekund na wygaszanie i 5 sekund na zamknięcie PHP.

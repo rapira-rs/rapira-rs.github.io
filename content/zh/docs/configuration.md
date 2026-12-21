@@ -9,7 +9,7 @@ description: "rapira.toml 的所有键、类型、默认值与校验规则。"
 rapira serve /etc/rapira/rapira.toml
 ```
 
-请至少配置一个协议配置节：`[http]`、`[grpc]`，或同时配置两者。可选配置节包括 `[observability]`（指标与健康探针）、`[otel]`（OpenTelemetry 链路追踪导出）、`[server]`（服务器级设置）和 `[log]`（stderr 日志）。省略的键将使用内置默认值。
+请至少配置一个协议配置节：`[http]`、`[grpc]`，或同时配置两者。可选配置节包括 `[kv.<name>]`（键值存储）、`[observability]`（指标与健康探针）、`[otel]`（OpenTelemetry 链路追踪导出）、`[server]`（服务器级设置）和 `[log]`（stderr 日志）。省略的键将使用内置默认值。
 
 > [!NOTE]
 > **从 v0.9 升级？** v0.10 将 `[supervisor]` 重命名为 `[server]`，将 `process_control_timeout_secs` 重命名为 `stop_timeout_secs`，将 `processes` 重命名为 `workers`，并移除了 `max_memory_mb` 和 `io_threads`。请参阅[破坏性变更与升级指南](/zh/docs/releases/#v0-10-0-breaking-changes)。
@@ -98,6 +98,19 @@ service_name = "my-php-app"           # 可选。覆盖 OTEL_SERVICE_NAME。
 
 [otel.headers]                        # 可选。用于 OTLP 请求的元数据头。
 authorization = "Bearer ..."
+
+[kv.cache]                            # 可选。共享内存 KV 存储。
+driver = "memory"
+memory_limit_mb = 64                  # 可选。权重上限（MiB）。默认：64。
+key_limit_bytes = 4096                # 可选。最大键字节数。默认：4096。
+sweep_interval_sec = 60               # 可选。过期扫描间隔（秒）。0 表示禁用。
+
+[kv.sessions]                         # 可选。Redis 或 Valkey KV 存储。
+driver = "redis"
+url = "redis://127.0.0.1:6379/0"      # url、cluster 或 sentinel 必须设置其一。
+prefix = "sess:"                      # 可选。附加到键前的字节前缀。
+timeout_ms = 5000                     # 可选。单次操作超时（毫秒）。
+connect_timeout_ms = 2000             # 可选。启动连接超时（毫秒）。
 
 [server]                              # 可选。服务器级设置。
 pidfile = "/run/rapira.pid"           # 可选。相对路径以本文件所在目录为基准。
@@ -265,7 +278,40 @@ HTTP 和 gRPC 可以在同一台服务器中各自使用独立线程池和入口
 
 当存在 `[otel]`、`OTEL_TRACES_EXPORTER=otlp` 或 OTLP 端点变量非空时，Rapira 会启用 OpenTelemetry，除非设置了 `OTEL_SDK_DISABLED=true` 或 `OTEL_TRACES_EXPORTER=none`。通过标准 `OTEL_*` 环境变量配置采样、批处理、压缩、导出超时、span 限制和资源属性。请参阅[配置与 `OTEL_*` 环境变量](/zh/docs/opentelemetry/#configuration)。
 
-## `[server]` 小节
+## `[kv]` 小节 {#kv}
+
+配置通过 `\Rapira\Kv\get_client()` 从 PHP 访问的命名键值存储。需要在同一文件中配置 `[http]` 或 `[grpc]`。添加一个或多个 `[kv.<name>]` 子表并指定必填的 `driver` 键（`"memory"` 或 `"redis"`）。空的 `[kv]` 表会导致启动失败。请参阅[键值存储](/zh/docs/kv/)。
+
+### `driver = "memory"` {#kv-memory}
+
+| 键 | 类型 | 默认值 | 含义 |
+| --- | --- | --- | --- |
+| `driver` | 字符串 | 必填 | 必须为 `"memory"`。 |
+| `memory_limit_mb` | 整数 | `64` | 所有分片的总字节权重上限，单位 MiB（最小 `1`）。 |
+| `key_limit_bytes` | 整数 | `4096` | 最大键长度，单位字节（最小 `1`）。 |
+| `value_limit_mb` | 整数 | 每分片上限 | 值的最大大小，单位 MiB（最小 `1`）。默认值从分片准入容量中减去 `key_limit_bytes` 和 `128` 字节开销。 |
+| `sweep_interval_sec` | 整数 | `60` | 后台过期扫描间隔，单位秒（`0` 到 `86400`；`0` 表示禁用）。 |
+
+### `driver = "redis"` {#kv-redis}
+
+| 键 | 类型 | 默认值 | 含义 |
+| --- | --- | --- | --- |
+| `driver` | 字符串 | 必填 | 必须为 `"redis"`。 |
+| `url` | 字符串 | 未设置 | 独立模式 `redis://`、`rediss://` 或 `redis+unix://` URL。 |
+| `cluster` | 字符串列表 | 未设置 | 非空的 Redis Cluster 种子 URL 列表。 |
+| `sentinel` | 字符串列表 | 未设置 | 非空的 Redis Sentinel URL 列表（需要 `service_name`）。 |
+| `service_name` | 字符串 | 未设置 | Sentinel 主节点服务名称（仅限 Sentinel 模式）。 |
+| `username` | 字符串 | 未设置 | Redis ACL 用户名。 |
+| `password` | 字符串 | 未设置 | Redis 密码（会在启动错误和日志中脱敏）。 |
+| `db` | 整数 | `0`（或 URL 路径） | 数据库索引（`>= 0`；Cluster 模式下拒绝此键）。 |
+| `prefix` | 字符串 | `""` | 附加到每个键前面并在结果中剥离的字节前缀。 |
+| `timeout_ms` | 整数 | `5000` | 单次操作超时时间，单位毫秒（`1` 到 `86400000`）。 |
+| `connect_timeout_ms` | 整数 | `2000` | 启动、Cluster 恢复与 Sentinel 刷新连接超时时间，单位毫秒（`1` 到 `86400000`）。 |
+| `resp3` | 布尔值 | URL 参数（或 `false`） | `true` 在所有拓扑中启用 RESP3；`false` 在独立模式和 Cluster 模式下强制使用 RESP2；省略 `resp3` 时继承 URL 协议并拒绝混合的 Cluster 种子协议。 |
+| `key_limit_bytes` | 整数 | `524288` | 最大键长度，单位字节（最小 `1`；默认 512 KiB）。 |
+| `value_limit_mb` | 整数 | `512` | 值的最大大小，单位 MiB（`1` 到 `512`）。 |
+
+## `[server]` 小节 {#server}
 
 服务器级进程设置。请参阅[生产环境部署](/zh/docs/deployment)。
 
@@ -297,7 +343,9 @@ HTTP 和 gRPC 可以在同一台服务器中各自使用独立线程池和入口
 
 ## 校验规则
 
-Rapira 在启动时会拒绝未知的表、未知的键、位置错误的键和无效的值，而不是回退到默认值。唯一允许开放键名的表是 `[http.pool.env]`、`[grpc.pool.env]`、`[otel.headers]` 和 `[log.targets]`。线程池 `env` 表会拒绝空名称、包含 `=` 或 NUL 的名称以及包含 NUL 的值。`[otel.headers]` 要求有效的 HTTP 请求头名称和值。`[log.targets]` 接受符合[`[log]`](#log)规则的目标名称。worker 数量、请求体大小和上传限制必须至少为 `1`；每个 `*_secs` 键必须在 `1` 到 `86400` 之间（`request_terminate_timeout_secs` 也接受 `0`）。
+Rapira 在启动时会拒绝未知的表、未知的键、位置错误的键和无效的值，而不是回退到默认值。唯一允许开放键名的表是 `[http.pool.env]`、`[grpc.pool.env]`、`[otel.headers]`、`[kv]`（其键用于命名具有严格按驱动限定键的 `[kv.<name>]` 存储表）和 `[log.targets]`。线程池 `env` 表会拒绝空名称、包含 `=` 或 NUL 的名称以及包含 NUL 的值。`[otel.headers]` 要求有效的 HTTP 请求头名称和值。`[log.targets]` 接受符合[`[log]`](#log)规则的目标名称。
+
+worker 数量、请求体大小和上传限制必须至少为 `1`。每个 `*_secs` 键和 `sweep_interval_sec` 接受 `1` 到 `86400`，其中 `request_terminate_timeout_secs` 和 `sweep_interval_sec` 也接受 `0`。每个 `*_ms` 键接受 `1` 到 `86400000`。
 
 > [!WARNING]
 > Rapira 仅在启动时读取一次 `rapira.toml`。重载信号（`SIGHUP`、`SIGUSR2`）不会重新加载配置；修改 `rapira.toml` 后请重启 Rapira。

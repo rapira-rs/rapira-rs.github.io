@@ -31,3 +31,7 @@ HTTP и gRPC могут работать вместе в одном сервер
 ## OpenTelemetry
 
 Необязательная секция `[otel]` (либо `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` или `OTEL_EXPORTER_OTLP_ENDPOINT`) экспортирует распределённые трейсы по OTLP (`http/protobuf`, `http/json` или `grpc`) в Rapira `v0.11.0` и новее. Rapira создаёт серверные спаны хоста для запросов HTTP и gRPC, заменяет входящие заголовки `traceparent` и позволяет PHP отправлять дочерние спаны через `Rapira\OpenTelemetry\export_span()`. Подробнее см. на странице [OpenTelemetry](/ru/docs/opentelemetry/).
+
+## Хранилище ключ-значение
+
+Необязательные таблицы `[kv.<name>]` настраивают общие хранилища ключ-значение на базе кеширования в памяти процесса (`memory`) или Redis и Valkey (`redis`) в Rapira `v0.12.0` и новее. PHP обращается к настроенным хранилищам в любом режиме выполнения через `\Rapira\Kv\get_client()` и получает результаты с помощью `Rapira\Future`. Подробнее см. на странице [Хранилище ключ-значение](/ru/docs/kv/).

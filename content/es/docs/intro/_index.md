@@ -31,3 +31,7 @@ Una sección opcional `[observability]` inicia una escucha en un hilo separado q
 ## OpenTelemetry
 
 Una sección opcional `[otel]` (o `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` u `OTEL_EXPORTER_OTLP_ENDPOINT`) exporta trazas distribuidas por OTLP (`http/protobuf`, `http/json` o `grpc`) en Rapira `v0.11.0` y versiones posteriores. Rapira crea spans de servidor del host para peticiones HTTP y gRPC, sustituye las cabeceras `traceparent` entrantes y permite a PHP enviar spans hijos mediante `Rapira\OpenTelemetry\export_span()`. Consulta [OpenTelemetry](/es/docs/opentelemetry/).
+
+## Almacenamiento clave-valor
+
+Las tablas opcionales `[kv.<name>]` configuran almacenamientos clave-valor compartidos respaldados por caché en memoria de todo el proceso (`memory`) o Redis y Valkey (`redis`) en Rapira `v0.12.0` y versiones posteriores. PHP accede a los almacenamientos configurados en cualquier modo de ejecución mediante `\Rapira\Kv\get_client()` y recoge los resultados con `Rapira\Future`. Consulta [Almacenamiento clave-valor](/es/docs/kv/).

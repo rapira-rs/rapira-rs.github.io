@@ -31,3 +31,7 @@ Opcjonalna sekcja `[observability]` uruchamia osobny wątek nasłuchu bez PHP. `
 ## OpenTelemetry
 
 Opcjonalna sekcja `[otel]` (lub `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` albo `OTEL_EXPORTER_OTLP_ENDPOINT`) eksportuje ślady rozproszone przez OTLP (`http/protobuf`, `http/json` lub `grpc`) w wersji Rapira `v0.11.0` i nowszych. Rapira tworzy spany serwera hosta dla żądań HTTP i gRPC, zastępuje przychodzące nagłówki `traceparent` i umożliwia PHP przesyłanie spanów podrzędnych przez `Rapira\OpenTelemetry\export_span()`. Zobacz [OpenTelemetry](/pl/docs/opentelemetry/).
+
+## Magazyn klucz-wartość
+
+Opcjonalne tabele `[kv.<name>]` konfigurują współdzielone magazyny klucz-wartość oparte na buforowaniu w pamięci w całym procesie (`memory`) albo na bazach Redis i Valkey (`redis`) w wersji Rapira `v0.12.0` i nowszych. PHP uzyskuje dostęp do skonfigurowanych magazynów w dowolnym trybie wykonania przez `\Rapira\Kv\get_client()` i odbiera wyniki przez `Rapira\Future`. Zobacz [Magazyn klucz-wartość](/pl/docs/kv/).

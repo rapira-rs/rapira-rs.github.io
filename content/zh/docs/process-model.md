@@ -20,9 +20,9 @@ HTTP 和 [gRPC](/zh/docs/grpc) 各自运行独立的监听器、入口脚本、�
 3. **仅初始化 PHP 一次。** 主线程运行 `MINIT` 并创建共享的 OPcache 内存。
 4. **启动 I/O 运行时与 worker 线程。** 每个线程池创建其配置的 PHP worker 线程。
 
-{{< process-diagram server_title="服务器进程" server_sub="主线程 · 信号 · MINIT" io_label="HTTP I/O 分片 (1..=16) / gRPC I/O 运行时" queue_label="线程池队列" worker_label="PHP worker 线程" pull_label="拉取" >}}
+{{< process-diagram server_title="服务器进程" server_sub="主线程 · 信号 · MINIT" io_label="HTTP I/O 分片 (1..=16) / 共享异步 I/O 运行时" queue_label="线程池队列" worker_label="PHP worker 线程" pull_label="拉取" >}}
 
-HTTP 插件运行专用的单线程 I/O 分片（每个 CPU 一个，限制在 `1` 到 `16` 之间）。gRPC 插件运行多线程 I/O 运行时（每个 CPU 一个线程）。每个 PHP worker 线程从其线程池队列拉取工作单元。
+HTTP 插件运行专用的单线程 I/O 分片（每个 CPU 一个，限制在 `1` 到 `16` 之间）。gRPC 插件和异步客户端插件（例如 `redis` [键值驱动](/zh/docs/kv/)）共享一个多线程 I/O 运行时（每个 CPU 一个线程）。每个 PHP worker 线程从其线程池队列拉取工作单元。
 
 每个 PHP worker 线程都有独立的工作目录和线程本地 `putenv()` 层。所有线程共享进程 ID、`umask()` 和 `setlocale()`。停机时，主线程在所有 worker 线程汇合（join）后运行 PHP 模块关闭（`MSHUTDOWN`）。
 
@@ -60,7 +60,7 @@ kill -TERM "$(cat /run/rapira.pid)"   # 排空连接并停止。
 
 ### 停止
 
-收到 `SIGTERM`、`SIGINT`、`SIGQUIT`（或 Windows 上的 `Ctrl-C` / `Ctrl-Break`）时，Rapira 会停止接受新连接。它会在 `[server].stop_timeout_secs - 5` 秒内（当超时低于 10 秒时为超时的一半）排空打开的连接。默认 `30` 秒提供 25 秒排空时间和 5 秒 PHP 关闭时间。启用 [OpenTelemetry](/zh/docs/opentelemetry/#monitoring) 时，Rapira 会在 PHP worker 停止后，于剩余的 `stop_timeout_secs` 时间预算内刷新缓冲的 span。
+收到 `SIGTERM`、`SIGINT`、`SIGQUIT`（或 Windows 上的 `Ctrl-C` / `Ctrl-Break`）时，Rapira 会停止接受新连接。它会在 `[server].stop_timeout_secs - 5` 秒内（当超时低于 10 秒时为超时的一半）排空打开的连接。默认 `30` 秒提供 25 秒排空时间和 5 秒 PHP 关闭时间。PHP worker 停止后，Rapira 会在剩余的 `stop_timeout_secs` 时间预算内排空进行中的后台 `Future` 操作、关闭[键值存储](/zh/docs/kv/#logging-and-shutdown)，并刷新缓冲的 [OpenTelemetry](/zh/docs/opentelemetry/#monitoring) span。
 
 如果停止超时到期，Rapira 会立即退出（操作员触发的停止退出码为 `0`，监听器故障后为 `1`）。请参阅[退出码](/zh/docs/cli#exit-codes)。
 

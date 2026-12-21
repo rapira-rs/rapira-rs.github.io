@@ -22,7 +22,7 @@ Startup follows this order:
 
 {{< process-diagram >}}
 
-The HTTP plugin runs dedicated single-threaded I/O shards (one per CPU, clamped to `1` through `16`). The gRPC plugin runs a multi-threaded I/O runtime (one thread per CPU). Each PHP worker thread pulls units from its pool queue.
+The HTTP plugin runs dedicated single-threaded I/O shards (one per CPU, clamped to `1` through `16`). The gRPC plugin and async client plugins (such as the `redis` [key-value driver](/docs/kv/)) share a multi-threaded I/O runtime (one thread per CPU). Each PHP worker thread pulls units from its pool queue.
 
 Each PHP worker thread has its own working directory and thread-local `putenv()` layer. All threads share the process ID, `umask()`, and `setlocale()`. On shutdown, the main thread runs PHP module shutdown (`MSHUTDOWN`) after all worker threads join.
 
@@ -60,7 +60,7 @@ kill -TERM "$(cat /run/rapira.pid)"   # Drain connections and stop.
 
 ### Stopping
 
-On `SIGTERM`, `SIGINT`, `SIGQUIT` (or `Ctrl-C` / `Ctrl-Break` on Windows), Rapira stops accepting new connections. It drains open connections for `[server].stop_timeout_secs - 5` seconds (or half the timeout when below 10 seconds). Default `30` seconds gives 25 seconds for drain and 5 seconds for PHP shutdown. When [OpenTelemetry](/docs/opentelemetry/#monitoring) is enabled, Rapira flushes buffered spans within the remaining `stop_timeout_secs` budget after PHP workers stop.
+On `SIGTERM`, `SIGINT`, `SIGQUIT` (or `Ctrl-C` / `Ctrl-Break` on Windows), Rapira stops accepting new connections. It drains open connections for `[server].stop_timeout_secs - 5` seconds (or half the timeout when below 10 seconds). Default `30` seconds gives 25 seconds for drain and 5 seconds for PHP shutdown. After PHP workers stop, Rapira drains in-flight background `Future` operations, shuts down [key-value storages](/docs/kv/#logging-and-shutdown), and flushes buffered [OpenTelemetry](/docs/opentelemetry/#monitoring) spans within the remaining `stop_timeout_secs` budget.
 
 If the stop timeout expires, Rapira exits immediately (code `0` for an operator stop, or `1` after a listener failure). See [Exit codes](/docs/cli#exit-codes).
 

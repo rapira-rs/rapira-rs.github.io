@@ -36,12 +36,13 @@ Las claves coinciden **por prefijo**, de modo que `h2` también coincide con `h2
 
 | Target | Cobertura |
 | --- | --- |
-| `rapira` | Arranque del servidor, estado del pool en `SIGUSR1`, ciclo de vida de workers, timeouts del watchdog, apagado |
+| `rapira` | Arranque del servidor, estado del pool en `SIGUSR1`, ciclo de vida de workers, timeouts del watchdog, fallos de `Future` sin `await()`, apagado |
 | `http` | Escuchas HTTP, procesamiento de cabeceras, archivos estáticos, apagado |
 | `grpc` | Escuchas gRPC, fallos de transporte, apagado |
 | `net` | Bucles de aceptación y errores de aceptación de escuchas HTTP y gRPC |
 | `observability` | [Escucha de métricas y sondas](/es/docs/observability): escucha, drenaje, fallos |
 | `otel` | [OpenTelemetry](/es/docs/opentelemetry/#monitoring): advertencias de ID de span PHP no válido y advertencias de vaciado en el apagado |
+| `kv` | [Almacenamiento clave-valor](/es/docs/kv/#logging-and-shutdown): arranque de almacenamientos, advertencias de actualización de Sentinel y advertencias de apagado |
 | `php` | Salida y diagnósticos de PHP |
 | `app` | Registros de aplicación escritos con `\Rapira\log()` |
 

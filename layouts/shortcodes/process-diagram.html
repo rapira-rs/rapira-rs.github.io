@@ -1,6 +1,6 @@
 {{- $serverTitle := .Get "server_title" | default "server process" -}}
 {{- $serverSub := .Get "server_sub" | default "main thread · signals · MINIT" -}}
-{{- $ioLabel := .Get "io_label" | default "HTTP I/O shards (1..=16) / gRPC I/O runtime" -}}
+{{- $ioLabel := .Get "io_label" | default "HTTP I/O shards (1..=16) / shared async I/O runtime" -}}
 {{- $queueLabel := .Get "queue_label" | default "pool queue" -}}
 {{- $workerLabel := .Get "worker_label" | default "PHP worker thread" -}}
 {{- $pullLabel := .Get "pull_label" | default "pull" -}}

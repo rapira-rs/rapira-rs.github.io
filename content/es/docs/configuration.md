@@ -9,7 +9,7 @@ Pasa la ruta del archivo de configuración como único argumento a `rapira serve
 rapira serve /etc/rapira/rapira.toml
 ```
 
-Configura al menos una sección de protocolo: `[http]`, `[grpc]` o ambas. Las secciones opcionales son `[observability]` (métricas y sondas de salud), `[otel]` (exportación de trazas OpenTelemetry), `[server]` (ajustes globales del servidor) y `[log]` (registro en stderr). Las claves omitidas usan valores predeterminados integrados.
+Configura al menos una sección de protocolo: `[http]`, `[grpc]` o ambas. Las secciones opcionales son `[kv.<name>]` (almacenamiento clave-valor), `[observability]` (métricas y sondas de salud), `[otel]` (exportación de trazas OpenTelemetry), `[server]` (ajustes globales del servidor) y `[log]` (registro en stderr). Las claves omitidas usan valores predeterminados integrados.
 
 > [!NOTE]
 > **¿Actualizas desde v0.9?** v0.10 renombra `[supervisor]` a `[server]`, `process_control_timeout_secs` a `stop_timeout_secs` y `processes` a `workers`, y elimina `max_memory_mb` e `io_threads`. Consulta [Cambios incompatibles y cómo actualizar](/es/docs/releases/#v0-10-0-breaking-changes).
@@ -98,6 +98,19 @@ service_name = "my-php-app"           # Opcional. Anula OTEL_SERVICE_NAME.
 
 [otel.headers]                        # Opcional. Cabeceras de metadatos para peticiones OTLP.
 authorization = "Bearer ..."
+
+[kv.cache]                            # Opcional. Almacenamiento KV compartido en memoria.
+driver = "memory"
+memory_limit_mb = 64                  # Opcional. Límite de peso en MiB. Por defecto: 64.
+key_limit_bytes = 4096                # Opcional. Máximo de bytes de clave. Por defecto: 4096.
+sweep_interval_sec = 60               # Opcional. Intervalo de barrido de expiración en segundos. 0 desactiva.
+
+[kv.sessions]                         # Opcional. Almacenamiento KV con Redis o Valkey.
+driver = "redis"
+url = "redis://127.0.0.1:6379/0"      # Es obligatorio uno de url, cluster o sentinel.
+prefix = "sess:"                      # Opcional. Prefijo de bytes antepuesto a las claves.
+timeout_ms = 5000                     # Opcional. Timeout por operación en ms.
+connect_timeout_ms = 2000             # Opcional. Timeout de conexión al arrancar en ms.
 
 [server]                              # Opcional. Ajustes globales del servidor.
 pidfile = "/run/rapira.pid"           # Opcional. Las rutas relativas usan el directorio de este archivo.
@@ -265,7 +278,40 @@ Configura la exportación de trazas OTLP para spans de servidor HTTP y gRPC del 
 
 Rapira activa OpenTelemetry cuando `[otel]` está presente, `OTEL_TRACES_EXPORTER=otlp`, o una variable de endpoint OTLP no está vacía, salvo que `OTEL_SDK_DISABLED=true` o `OTEL_TRACES_EXPORTER=none`. Configura el muestreo, el agrupamiento en lotes, la compresión, los timeouts de exportación, los límites de spans y los atributos de recurso mediante variables de entorno `OTEL_*` estándar. Consulta [Configuración y variables de entorno `OTEL_*`](/es/docs/opentelemetry/#configuration).
 
-## La sección `[server]`
+## La sección `[kv]` {#kv}
+
+Configura almacenamientos clave-valor con nombre accesibles desde PHP mediante `\Rapira\Kv\get_client()`. Requiere `[http]` o `[grpc]` en el mismo archivo. Añade una o más subtablas `[kv.<name>]` con una clave `driver` obligatoria (`"memory"` o `"redis"`). Una tabla `[kv]` vacía hace fallar el arranque. Consulta [Almacenamiento clave-valor](/es/docs/kv/).
+
+### `driver = "memory"` {#kv-memory}
+
+| Clave | Tipo | Por defecto | Significado |
+| --- | --- | --- | --- |
+| `driver` | cadena | obligatorio | Debe ser `"memory"`. |
+| `memory_limit_mb` | entero | `64` | Peso máximo de bytes en MiB entre todos los shards (mínimo `1`). |
+| `key_limit_bytes` | entero | `4096` | Longitud máxima de clave en bytes (mínimo `1`). |
+| `value_limit_mb` | entero | tope por shard | Tamaño máximo de valor en MiB (mínimo `1`). Por defecto resta `key_limit_bytes` y `128` bytes de sobrecarga de la capacidad de admisión del shard. |
+| `sweep_interval_sec` | entero | `60` | Intervalo de escaneo de expiración en segundo plano en segundos (`0` a `86400`; `0` desactiva). |
+
+### `driver = "redis"` {#kv-redis}
+
+| Clave | Tipo | Por defecto | Significado |
+| --- | --- | --- | --- |
+| `driver` | cadena | obligatorio | Debe ser `"redis"`. |
+| `url` | cadena | sin definir | URL independiente `redis://`, `rediss://` o `redis+unix://`. |
+| `cluster` | lista de cadenas | sin definir | Lista no vacía de URLs semilla de Redis Cluster. |
+| `sentinel` | lista de cadenas | sin definir | Lista no vacía de URLs de Redis Sentinel (requiere `service_name`). |
+| `service_name` | cadena | sin definir | Nombre de servicio primario de Sentinel (solo en modo Sentinel). |
+| `username` | cadena | sin definir | Nombre de usuario ACL de Redis. |
+| `password` | cadena | sin definir | Contraseña de Redis (ocultada en errores de arranque y registros). |
+| `db` | entero | `0` (o ruta de la URL) | Índice de base de datos (`>= 0`; rechazado en modo Cluster). |
+| `prefix` | cadena | `""` | Prefijo de bytes antepuesto a cada clave y eliminado de los resultados. |
+| `timeout_ms` | entero | `5000` | Timeout por operación en milisegundos (`1` a `86400000`). |
+| `connect_timeout_ms` | entero | `2000` | Timeout de conexión en el arranque, la recuperación de Cluster y la actualización de Sentinel en milisegundos (`1` a `86400000`). |
+| `resp3` | booleano | parámetro de la URL (o `false`) | `true` activa RESP3 en todas las topologías; `false` fuerza RESP2 en modo independiente y en Cluster; omitir `resp3` hereda el protocolo de la URL y rechaza protocolos mixtos en las semillas de Cluster. |
+| `key_limit_bytes` | entero | `524288` | Longitud máxima de clave en bytes (mínimo `1`; por defecto 512 KiB). |
+| `value_limit_mb` | entero | `512` | Tamaño máximo de valor en MiB (`1` a `512`). |
+
+## La sección `[server]` {#server}
 
 Ajustes de proceso globales del servidor. Consulta [En producción](/es/docs/deployment).
 
@@ -297,7 +343,9 @@ Las claves de `[log.targets]` deben empezar con una letra, dígito o `_` y conte
 
 ## Reglas de validación
 
-Rapira rechaza tablas desconocidas, claves desconocidas, claves mal ubicadas y valores no válidos al arrancar en lugar de usar valores predeterminados. Las únicas tablas de clave abierta son `[http.pool.env]`, `[grpc.pool.env]`, `[otel.headers]` y `[log.targets]`. Las tablas `env` de los pools rechazan nombres vacíos, nombres con `=` o NUL, y valores con NUL. `[otel.headers]` exige nombres y valores de cabecera HTTP válidos. `[log.targets]` acepta nombres de target que coincidan con [`[log]`](#log). El número de workers, tamaños de cuerpo y límites de subida deben ser al menos `1`; toda clave `*_secs` debe estar entre `1` y `86400` (`request_terminate_timeout_secs` también acepta `0`).
+Rapira rechaza tablas desconocidas, claves desconocidas, claves mal ubicadas y valores no válidos al arrancar en lugar de usar valores predeterminados. Las únicas tablas de clave abierta son `[http.pool.env]`, `[grpc.pool.env]`, `[otel.headers]`, `[kv]` (cuyas claves nombran tablas de almacenamiento `[kv.<name>]` con claves estrictas por driver) y `[log.targets]`. Las tablas `env` de los pools rechazan nombres vacíos, nombres con `=` o NUL, y valores con NUL. `[otel.headers]` exige nombres y valores de cabecera HTTP válidos. `[log.targets]` acepta nombres de target que coincidan con [`[log]`](#log).
+
+El número de workers, tamaños de cuerpo y límites de subida deben ser al menos `1`. Todas las claves `*_secs` y `sweep_interval_sec` aceptan de `1` a `86400`, y `request_terminate_timeout_secs` y `sweep_interval_sec` también aceptan `0`. Toda clave `*_ms` acepta de `1` a `86400000`.
 
 > [!WARNING]
 > Rapira lee `rapira.toml` una vez al arrancar. Las señales de recarga (`SIGHUP`, `SIGUSR2`) no recargan la configuración; reinicia Rapira después de editar `rapira.toml`.

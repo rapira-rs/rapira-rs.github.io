@@ -54,6 +54,7 @@ sidebar_worker = "Режим Worker"
 sidebar_dispatcher = "Режим Dispatcher"
 sidebar_http = "Запросы и ответы HTTP"
 sidebar_grpc = "gRPC"
+sidebar_kv = "Хранилище ключ-значение"
 
 sidebar_group_running = "Запуск сервера"
 sidebar_cli = "Командная строка"

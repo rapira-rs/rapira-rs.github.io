@@ -31,3 +31,7 @@ An optional `[observability]` section starts a separate non-PHP listener thread.
 ## OpenTelemetry
 
 An optional `[otel]` section (or `OTEL_TRACES_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, or `OTEL_EXPORTER_OTLP_ENDPOINT`) exports distributed traces over OTLP (`http/protobuf`, `http/json`, or `grpc`) in Rapira `v0.11.0` and later. Rapira creates host server spans for HTTP and gRPC requests, replaces incoming `traceparent` headers, and lets PHP submit child spans via `Rapira\OpenTelemetry\export_span()`. See [OpenTelemetry](/docs/opentelemetry/).
+
+## Key-value storage
+
+Optional `[kv.<name>]` tables configure shared key-value storages backed by process-wide in-memory caching (`memory`) or Redis and Valkey (`redis`) in Rapira `v0.12.0` and later. PHP accesses configured storages in any execution mode through `\Rapira\Kv\get_client()` and collects results with `Rapira\Future`. See [Key-value storage](/docs/kv/).

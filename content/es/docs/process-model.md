@@ -20,9 +20,9 @@ El arranque sigue este orden:
 3. **Inicializar PHP una vez.** El hilo principal ejecuta `MINIT` y crea la memoria compartida de OPcache.
 4. **Iniciar runtimes de E/S e hilos worker.** Cada pool crea sus hilos worker de PHP configurados.
 
-{{< process-diagram server_title="proceso servidor" server_sub="hilo principal · señales · MINIT" io_label="shards de E/S HTTP (1..=16) / runtime de E/S gRPC" queue_label="cola del pool" worker_label="hilo worker PHP" pull_label="pull" >}}
+{{< process-diagram server_title="proceso servidor" server_sub="hilo principal · señales · MINIT" io_label="shards de E/S HTTP (1..=16) / runtime de E/S asíncrono compartido" queue_label="cola del pool" worker_label="hilo worker PHP" pull_label="pull" >}}
 
-El plugin HTTP ejecuta shards de E/S dedicados de un solo hilo (uno por CPU, limitado de `1` a `16`). El plugin gRPC ejecuta un runtime de E/S multihilo (un hilo por CPU). Cada hilo worker de PHP extrae unidades de la cola de su pool.
+El plugin HTTP ejecuta shards de E/S dedicados de un solo hilo (uno por CPU, limitado de `1` a `16`). El plugin gRPC y los plugins de cliente asíncronos (como el [driver clave-valor](/es/docs/kv/) `redis`) comparten un runtime de E/S multihilo (un hilo por CPU). Cada hilo worker de PHP extrae unidades de la cola de su pool.
 
 Cada hilo worker de PHP tiene su propio directorio de trabajo y capa `putenv()` local al hilo. Todos los hilos comparten el ID de proceso, `umask()` y `setlocale()`. Al apagar, el hilo principal ejecuta el cierre de módulos PHP (`MSHUTDOWN`) después de que terminen todos los hilos worker.
 
@@ -60,7 +60,7 @@ kill -TERM "$(cat /run/rapira.pid)"   # Drenar conexiones y detener.
 
 ### Parada
 
-Con `SIGTERM`, `SIGINT`, `SIGQUIT` (o `Ctrl-C` / `Ctrl-Break` en Windows), Rapira deja de aceptar nuevas conexiones. Drena las conexiones abiertas durante `[server].stop_timeout_secs - 5` segundos (o la mitad del timeout si es menor de 10 segundos). El valor predeterminado de `30` segundos da 25 segundos de drenaje y 5 segundos para el cierre de PHP. Cuando [OpenTelemetry](/es/docs/opentelemetry/#monitoring) está activado, Rapira vacía los spans almacenados en búfer dentro del presupuesto restante de `stop_timeout_secs` después de que los workers de PHP se detengan.
+Con `SIGTERM`, `SIGINT`, `SIGQUIT` (o `Ctrl-C` / `Ctrl-Break` en Windows), Rapira deja de aceptar nuevas conexiones. Drena las conexiones abiertas durante `[server].stop_timeout_secs - 5` segundos (o la mitad del timeout si es menor de 10 segundos). El valor predeterminado de `30` segundos da 25 segundos de drenaje y 5 segundos para el cierre de PHP. Después de que los workers de PHP se detengan, Rapira drena las operaciones `Future` de segundo plano en curso, apaga los [almacenamientos clave-valor](/es/docs/kv/#logging-and-shutdown) y vacía los spans almacenados en búfer de [OpenTelemetry](/es/docs/opentelemetry/#monitoring) dentro del presupuesto restante de `stop_timeout_secs`.
 
 Si el timeout de parada expira, Rapira sale inmediatamente (código `0` para una parada del operador, o `1` tras un fallo de escucha). Consulta [Códigos de salida](/es/docs/cli#exit-codes).
 

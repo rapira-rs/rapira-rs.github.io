@@ -36,12 +36,13 @@ Keys match **by prefix**, so `h2` also matches `h2::codec` and `h2::proto`.
 
 | Target | Coverage |
 | --- | --- |
-| `rapira` | Server startup, `SIGUSR1` pool status, worker lifecycle, watchdog timeouts, shutdown |
+| `rapira` | Server startup, `SIGUSR1` pool status, worker lifecycle, watchdog timeouts, unawaited `Future` failures, shutdown |
 | `http` | HTTP listeners, header processing, static files, shutdown |
 | `grpc` | gRPC listeners, transport failures, shutdown |
 | `net` | HTTP and gRPC listener accept loops and accept errors |
 | `observability` | [Metrics and probe listener](/docs/observability): listener, drain, failures |
 | `otel` | [OpenTelemetry](/docs/opentelemetry/#monitoring): invalid PHP span ID warnings and shutdown flush warnings |
+| `kv` | [Key-value storage](/docs/kv/#logging-and-shutdown): storage startup, Sentinel refresh warnings, and shutdown warnings |
 | `php` | Output and diagnostics from PHP |
 | `app` | Application records written via `\Rapira\log()` |
 

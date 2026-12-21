@@ -106,7 +106,7 @@ When Rapira rejects a request before PHP sends a response head, it sends an empt
 
 | Status | Cause |
 | --- | --- |
-| `400` | Duplicate `Host`, missing/empty `Host` on HTTP/1.1, failed body read, or (in Dispatcher mode) invalid multipart body or duplicate `Content-Type`. |
+| `400` | Duplicate `Host`, missing/empty `Host` on HTTP/1.1, failed body read, or (in Dispatcher mode) invalid multipart body, repeated `Content-Type` on multipart requests, or duplicate parameter names in `Content-Type` or part headers. |
 | `408` | Request body stalled past `http.keepalive_timeout_secs`. |
 | `413` | Body exceeds `http.max_body_size_mb` or an `[http.uploads]` limit. |
 | `431` | Request head exceeds 64 KiB. |

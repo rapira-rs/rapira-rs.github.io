@@ -271,7 +271,7 @@ Server-wide process settings. See [Running in production](/docs/deployment).
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `pidfile` | string | none | File storing the server PID for signal scripts. Relative paths use the configuration file directory as their base. |
+| `pidfile` | string | none | Regular file for the server PID. Relative paths start in the configuration file directory. If set, each running server on Linux and macOS needs a separate file. |
 | `stop_timeout_secs` | integer | `30` | Total shutdown deadline in seconds (`1` through `86400`). |
 
 Connections drain for `stop_timeout_secs - 5` seconds, or half of `stop_timeout_secs` when below 10 seconds. Default `30` seconds gives 25 seconds for drain and 5 seconds for PHP shutdown.

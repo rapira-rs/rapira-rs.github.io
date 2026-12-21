@@ -62,9 +62,24 @@ Rapira 在 PHP 运行前对完整请求体强制执行 `http.max_body_size_mb`�
 
 Rapira 在 worker 启动前初始化一次 PHP，因此所有 worker 线程共享一块 OPcache 内存区域。启用 OPcache 后，请求会复用编译好的字节码，而不会重新编译未修改的脚本。OPcache 重载规则请参阅[生产环境部署](/zh/docs/deployment)。
 
-## 大型响应
+## 流式响应与大型响应 {#large-responses}
 
-Classic 模式将完整响应缓冲在内存中直到脚本结束或调用 `rapira_finish_request()`，上限为 1 GiB。PHP 的 `flush()` 不会向客户端流式发送数据。对于大文件或流式响应，请使用 [Dispatcher 模式](/zh/docs/dispatcher#send-a-file)（带 `$eos = false` 的 `Exchange::writeBody()`，或 `Exchange::sendFile()`）或反向代理响应头（例如 nginx 的 `X-Accel-Redirect`）。请参阅[响应传输](/zh/docs/http#response-transmission)。
+Classic 模式在内存中将未刷新的响应缓冲至脚本结束或调用 `rapira_finish_request()`，上限为 1 GiB。调用 `flush()` 可立即发送响应头并流式传输分块，不受 1 GiB 上限限制。启用 `ob_implicit_flush(true)` 会在每次输出写入后自动刷新。
+
+```php
+<?php
+// stream.php
+header('Content-Type: text/event-stream');
+header('Cache-Control: no-cache');
+
+for ($i = 1; $i <= 3; $i++) {
+    echo "data: event {$i}\n\n";
+    flush();
+    sleep(1);
+}
+```
+
+启用 PHP 输出缓冲（`ob_start()`）时，请在 `flush()` 之前调用 `ob_flush()`。如需零拷贝文件流式传输（`Exchange::sendFile()`），请使用 [Dispatcher 模式](/zh/docs/dispatcher#send-a-file)或反向代理响应头（例如 `X-Accel-Redirect`）。请参阅[响应传输](/zh/docs/http#response-transmission)。
 
 ## Classic 模式与 Worker 模式对比
 

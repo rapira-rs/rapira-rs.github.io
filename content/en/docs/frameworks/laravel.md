@@ -116,7 +116,7 @@ Laravel sessions and CSRF tokens work through the configured session driver with
 
 ## Responses
 
-The bridge supports buffered responses, streamed responses (`response()->stream()`), and file responses (`response()->download()` / `response()->file()`, sent via `Exchange::sendFile()` in Dispatcher mode with PHP fallback). Incremental chunk streaming with `ob_flush()`/`flush()` requires Dispatcher mode; Classic and Worker modes buffer the full response until the handler returns or calls `rapira_finish_request()`. Controller `echo` output prints before buffered and streamed response bodies.
+The bridge supports buffered responses, streamed responses (`response()->stream()`), and file responses (`response()->download()` / `response()->file()`, sent via `Exchange::sendFile()` in Dispatcher mode with PHP fallback). Call `ob_flush()` and `flush()` inside a streamed callback to send chunks incrementally in all three modes. Controller `echo` output prints before buffered and streamed response bodies.
 
 In Classic and Worker modes, the bridge calls [`rapira_finish_request()`](/docs/http#finishing-the-response-early) after sending the response. Terminable middleware and Octane cleanup then run after the client receives the body.
 

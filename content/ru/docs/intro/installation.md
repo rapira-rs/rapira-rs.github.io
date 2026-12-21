@@ -43,7 +43,7 @@ Rapira не использует и не изменяет установленн
 <summary>Как переключить минорную версию PHP?</summary>
 <div class="faq-answer">
 
-В случае пакетов `.deb` или `.rpm` установите пакет для целевой версии PHP. Менеджер пакетов автоматически заменит предыдущий пакет Rapira. Все версии используют одни и те же пути и объявляют `provides`, `conflicts` и `replaces` (или `obsoletes` для RPM). Установки из архивов располагаются в отдельных каталогах и могут сосуществовать на одном хосте.
+В случае пакетов `.deb` или `.rpm` установите пакет для целевой версии PHP. Менеджер пакетов автоматически заменит предыдущий пакет Rapira. Все версии используют одни и те же пути и объявляют `provides`, `conflicts` и `replaces` (или `obsoletes` для RPM). В Homebrew формулы `rapira` и `rapira-php85` конфликтуют по бинарнику `rapira`. Отключите ссылки активной формулы перед установкой или подключением другой формулы. Установки из архивов располагаются в отдельных каталогах и могут сосуществовать на одном хосте.
 
 </div>
 </details>
@@ -53,9 +53,11 @@ Rapira не использует и не изменяет установленн
 
 Откройте [страницу загрузки](/ru/download/), чтобы выбрать операционную систему, архитектуру, версию PHP и формат пакета, а также скопировать контрольную сумму SHA-256.
 
-- **Linux:** `.deb`, `.rpm`, динамические `.tar.gz` и [статические бинарники для Linux](#static-linux) (`-static.tar.gz`, только PHP 8.5 и PHP 8.6).
-- **macOS:** архивы `.tar.gz` для Apple Silicon (`aarch64`) под macOS 26 или новее.
+- **Linux:** `.deb`, `.rpm`, [Homebrew](#homebrew) (`x86_64` и `arm64`, PHP 8.5 и PHP 8.6), динамические `.tar.gz` и [статические бинарники для Linux](#static-linux) (`-static.tar.gz`, только PHP 8.5 и PHP 8.6).
+- **macOS:** [Homebrew](#homebrew) (PHP 8.5 и PHP 8.6) и архивы `.tar.gz` для Apple Silicon (`aarch64`) под macOS 26 или новее.
 - **Windows:** установщик PowerShell и архивы `.zip` для `x86_64` (Windows 10, Windows 11, Windows Server) и `arm64` (Windows 11).
+
+Пакеты, архивы, статические бинарники и образы Docker для Linux (`x86_64` и `arm64`) используют профильную оптимизацию (Profile-Guided Optimization, PGO) в Rapira v0.12.0 и новее. CI собирает каждый нативный профиль на реальных нагрузках HTTP, gRPC и баз данных. Сборки для macOS и Windows не используют PGO.
 
 Проверяйте каждый скачанный файл по файлу `SHA256SUMS.txt` до установки. См. [Проверка контрольных сумм](#verifying-checksums).
 
@@ -85,11 +87,41 @@ rapira --version
 
 Пакеты RPM для PHP 8.4 и PHP 8.5 требуют glibc 2.34 и OpenSSL 3.0 или новее (RHEL 9, Rocky 9, AlmaLinux 9, Fedora). Пакеты RPM для PHP 8.6 требуют OpenSSL 3.3 и RHEL 9.7 или новее.
 
+## Homebrew {#homebrew}
+
+Установите Rapira из [rapira-rs/homebrew-tap](https://github.com/rapira-rs/homebrew-tap) на macOS Apple Silicon (macOS 26 или новее) и Linux (`x86_64` и `arm64`):
+
+{{< code-group >}}
+{{< code-tab label="PHP 8.6" >}}
+```bash
+brew install rapira-rs/tap/rapira
+rapira --version
+```
+{{< /code-tab >}}
+{{< code-tab label="PHP 8.5" >}}
+```bash
+brew install rapira-rs/tap/rapira-php85
+rapira --version
+```
+{{< /code-tab >}}
+{{< /code-group >}}
+
+Формула `rapira` устанавливает встроенный ZTS PHP 8.6, а `rapira-php85` устанавливает встроенный ZTS PHP 8.5. Обе формулы используют официальные релизные архивы: динамические сборки на macOS и [статические бинарники для Linux](#static-linux) на Linux. Ни одна из формул не зависит от формулы `php` в Homebrew. Для PHP 8.4 используйте пакет `.deb`, пакет `.rpm` или архив.
+
+Каждая формула устанавливает файлы в каталог `libexec` Homebrew и создаёт символическую ссылку в `bin` только для `rapira`. Перед установкой или подключением другой версии PHP отключите ссылки активной формулы:
+
+```bash
+brew unlink rapira
+brew install rapira-rs/tap/rapira-php85
+# Или подключите формулу, если rapira-php85 уже установлена:
+brew link rapira-php85
+```
+
 ## Архивы для Linux, macOS и Windows
 
 Каждый архив распаковывается в самодостаточный каталог:
 
-- **Linux и macOS (`.tar.gz`):** `bin/rapira`, `lib/rapira/` (`libphp.so` или `libphp.dylib`, библиотеки рантайма и `opcache.so` на PHP 8.4), `share/php/PHP_VERSION.txt`, `README.md` и `LICENSE`.
+- **Linux и macOS (`.tar.gz`):** `bin/rapira`, `lib/rapira/` (`libphp.so` или `libphp.dylib`, библиотеки рантайма и `opcache.so` на PHP 8.4), `share/php/PHP_VERSION.txt`, `share/rapira/pgo.json` (в архивах для Linux с PGO-оптимизацией), `README.md` и `LICENSE`.
 - **Windows (`.zip`):** `rapira.exe`, `php8ts.dll`, библиотеки DLL рантайма, `ext\`, `php.ini`, `PHP_VERSION.txt`, `README.md` и `LICENSE`.
 
 Установите Rapira для вашей платформы:
@@ -123,7 +155,7 @@ rapira --version
 
 ### Статические бинарники для Linux {#static-linux}
 
-Тегированные релизы включают статические архивы для Linux для PHP 8.5 и PHP 8.6 на архитектурах `x86_64` и `aarch64` (`-static.tar.gz`). Каждый архив статически линкует `libphp.a` и библиотеки расширений в один исполняемый файл `rapira` без каталога `lib/rapira/`. Ночные сборки не содержат статических архивов.
+Тегированные релизы включают статические архивы для Linux для PHP 8.5 и PHP 8.6 на архитектурах `x86_64` и `aarch64` (`-static.tar.gz`). Каждый архив статически линкует `libphp.a` и библиотеки расширений в один исполняемый файл `rapira` без каталога `lib/rapira/`. Статические архивы в Rapira v0.12.0 и новее используют нативные профили PGO для Linux и записывают сведения о происхождении в `share/rapira/pgo.json`. Ночные сборки не содержат статических архивов.
 
 Установите статический бинарник в `PATH`:
 
@@ -272,6 +304,8 @@ COPY . /app
 ```
 
 В образах PHP 8.6 отсутствуют `pecl` и `pear`, как и в официальном образе PHP 8.6. Используйте [PIE](https://github.com/php/pie) на PHP 8.6 или `pecl` на PHP 8.4 и 8.5 для таких расширений, как `mongodb` и `amqp`. См. [Стандартный образ Docker](/ru/docs/php-extensions/#standard-docker).
+
+Стандартные образы и образы Distroless для `amd64` и `arm64` используют нативные профили PGO для Linux в Rapira v0.12.0 и новее, а также в ночных сборках. Ночные образы переключаются на компиляцию без PGO, если новый тулчейн Rust выходит до появления подходящего профиля. Docker монтирует профиль только во время компиляции, поэтому файлы профиля не попадают в слои образа.
 
 Каждый тег указывает минорную версию PHP и поддерживает `amd64` и `arm64`:
 
@@ -424,7 +458,8 @@ PHP сначала проверяет `php-<sapi-name>.ini`, а затем `php.
 Используйте Linux для развёртываний в продакшене. Используйте сборки для macOS и Windows для локальной разработки.
 
 - **Пакеты Linux:** репозитории `apt` и `yum` пока отсутствуют. Для обновления на месте скачайте и установите новый файл `.deb` или `.rpm`.
+- **Homebrew:** обновляйте на месте командами `brew update` и `brew upgrade rapira` (или `rapira-php85`).
 - **Архивы:** распакуйте новую версию рядом со старым каталогом и переключите символическую ссылку. Сохраните предыдущий каталог для отката.
-- **Ночные сборки:** успешные запуски CI в `main` загружают архивы и контрольные суммы в предрелиз `nightly` (без `.deb`, `.rpm` и статических архивов Linux). Ссылки на ночные архивы доступны на [странице загрузки](/ru/download/), а ночные теги контейнеров - в разделе [Docker](#docker).
+- **Ночные сборки:** успешные запуски CI в `main` загружают оптимизированные с помощью PGO архивы для Linux и контрольные суммы в предрелиз `nightly` (без `.deb`, `.rpm` и статических архивов Linux). Ночные сборки переключаются на компиляцию без PGO, если новый тулчейн Rust выходит раньше, чем CI публикует подходящий профиль. Ссылки на ночные архивы доступны на [странице загрузки](/ru/download/), а ночные теги контейнеров - в разделе [Docker](#docker).
 - **macOS:** поддерживает **Apple Silicon** (`aarch64`) на **macOS 26 или новее**. Сборки для Intel нет. Бинарник подписан ad hoc подписью без нотаризации, поэтому macOS может запросить подтверждение при первом запуске.
 - **Windows:** поддерживает `x86_64` на Windows 10, Windows 11 и Windows Server, а также `arm64` на Windows 11. Требуется [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).

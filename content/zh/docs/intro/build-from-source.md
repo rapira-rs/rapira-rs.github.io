@@ -109,7 +109,7 @@ export RUSTFLAGS="--cfg tokio_unstable -L native=$HOME/.local/phplib"
 export LD_LIBRARY_PATH="$HOME/.local/phplib:/usr/lib"
 ```
 
-## 构建 Rapira
+## 构建 Rapira {#building-rapira}
 
 在 Linux 或 macOS 上将 `PHP_CONFIG` 设为已安装的 `php-config`（或在 Windows 上将 PHP devel/runtime 路径传给 `dev.ps1`），然后进行构建：
 
@@ -147,6 +147,59 @@ cargo build --release
 
 > [!TIP]
 > 在 Linux 或 macOS 上运行 `make test`（或在 Windows 上运行 `.\dev.ps1 -Devel ... -Runtime ... -Task test`）以验证构建配置。
+
+### 使用 PGO 构建（Linux） {#pgo}
+
+在 Linux `x86_64` 和 `aarch64` 上，你可以应用配置文件引导优化（PGO）来提升吞吐量和尾延迟。向 Cargo 传入 `--target "$TRIPLE"`，以免 PGO 标志应用于构建脚本或过程宏。Cargo 会将生成的二进制文件写入 `target/$TRIPLE/release/rapira`。在执行以下步骤前，请先按照[构建 Rapira](#building-rapira)设置 `PHP_CONFIG` 和 `LD_LIBRARY_PATH`。
+
+#### 使用已发布的配置文件
+
+CI 会将原生 `x86_64` 和 `aarch64` Linux 配置文件发布到 [`rapira-rs/benchmarks` 中的 `pgo` 发布](https://github.com/rapira-rs/benchmarks/releases/tag/pgo)。在构建主机上运行 `rustc -vV`。在 `pgo-index.json` 中选择与你的 `target`、`rustc` 版本和 `LLVM version` 匹配的归档文件。切勿将 `x86_64` 配置文件应用于 `aarch64` 构建。
+
+解压匹配的归档文件。验证其中的 `pgo.json` 字段与 `rustc -vV` 一致。然后使用 `-Cprofile-use` 和 `-Cllvm-args=-disable-vp` 编译 Rapira：
+
+```bash
+mkdir -p /tmp/rapira-pgo
+tar xzf pgo-<sha7>-<digest8>-linux-x86_64.tar.gz -C /tmp/rapira-pgo
+TRIPLE="$(rustc -vV | awk '/^host:/ { print $2 }')"
+RUSTFLAGS="--cfg tokio_unstable -Cprofile-use=/tmp/rapira-pgo/merged.profdata -Cllvm-args=-disable-vp" \
+  cargo build --release --locked --bin rapira --target "$TRIPLE"
+```
+
+#### 为你的工作负载采集配置文件
+
+安装 Rust 的 `llvm-tools` 组件，使 `llvm-profdata` 与你的 `rustc` LLVM 版本匹配：
+
+```bash
+rustup component add llvm-tools
+TRIPLE="$(rustc -vV | awk '/^host:/ { print $2 }')"
+LLVM_PROFDATA="$(rustc --print sysroot)/lib/rustlib/$TRIPLE/bin/llvm-profdata"
+mkdir -p /tmp/rapira-pgo-data
+```
+
+使用 LLVM 连续配置文件模式（`-Cllvm-args=-runtime-counter-relocation -Cllvm-args=-disable-vp`）构建带插桩的二进制文件：
+
+```bash
+RUSTFLAGS="--cfg tokio_unstable -Cprofile-generate=/tmp/rapira-pgo-data -Cllvm-args=-runtime-counter-relocation -Cllvm-args=-disable-vp" \
+  cargo build --release --locked --bin rapira --target "$TRIPLE"
+```
+
+使用处于连续模式（`%c`）的 `LLVM_PROFILE_FILE` 启动带插桩的二进制文件。向你的应用发送具有代表性的流量：
+
+```bash
+LLVM_PROFILE_FILE="/tmp/rapira-pgo-data/rapira-%p%c.profraw" \
+  "./target/$TRIPLE/release/rapira" serve /path/to/app/rapira.toml
+```
+
+流量完成后停止服务器。将 `.profraw` 文件合并为 `merged.profdata`。然后使用 `-Cprofile-use` 重新构建 Rapira：
+
+```bash
+"$LLVM_PROFDATA" merge -o /tmp/rapira-pgo-data/merged.profdata /tmp/rapira-pgo-data/*.profraw
+RUSTFLAGS="--cfg tokio_unstable -Cprofile-use=/tmp/rapira-pgo-data/merged.profdata -Cllvm-args=-disable-vp" \
+  cargo build --release --locked --bin rapira --target "$TRIPLE"
+```
+
+连续模式（`%c`）将计数器直接映射到磁盘，因此通过 `_exit` 退出进程不会丢失配置文件数据。由于连续模式会在 Linux 上禁用值剖析，请在插桩构建和最终编译期间都传入 `-Cllvm-args=-disable-vp`。
 
 ## 运行二进制文件
 

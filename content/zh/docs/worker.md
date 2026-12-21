@@ -119,9 +119,29 @@ PHP 将 shutdown 函数保存在请求状态中，并在请求关闭阶段清除
 </details>
 </section>
 
-## 大型响应
+## 流式响应与大型响应 {#large-responses}
 
-Worker 模式将完整响应缓冲在内存中直到处理函数返回或调用 `rapira_finish_request()`，上限为 1 GiB。PHP 的 `flush()` 不会向客户端流式发送数据。对于大文件或流式响应，请使用 [Dispatcher 模式](/zh/docs/dispatcher#send-a-file)（带 `$eos = false` 的 `Exchange::writeBody()`，或 `Exchange::sendFile()`）或反向代理响应头（例如 nginx 的 `X-Accel-Redirect`）。请参阅[响应传输](/zh/docs/http#response-transmission)。
+Worker 模式在内存中将未刷新的响应缓冲至处理函数返回或调用 `rapira_finish_request()`，上限为 1 GiB。调用 `flush()` 可立即发送响应头并流式传输分块，不受 1 GiB 上限限制。启用 `ob_implicit_flush(true)` 会在每次输出写入后自动刷新。
+
+```php
+<?php
+// stream-worker.php
+$handler = static function (): void {
+    header('Content-Type: text/event-stream');
+    header('Cache-Control: no-cache');
+
+    for ($i = 1; $i <= 3; $i++) {
+        echo "data: event {$i}\n\n";
+        flush();
+        sleep(1);
+    }
+};
+
+while (\Rapira\handle_request($handler)) {
+}
+```
+
+启用 PHP 输出缓冲（`ob_start()`）时，请在 `flush()` 之前调用 `ob_flush()`。如果客户端在流式传输期间断开连接，除非设置了 `ignore_user_abort(true)`，否则 Rapira 仅结束当前请求并保持 worker 循环继续运行。如需零拷贝文件流式传输（`Exchange::sendFile()`），请使用 [Dispatcher 模式](/zh/docs/dispatcher#send-a-file)或反向代理响应头（例如 `X-Accel-Redirect`）。请参阅[响应传输](/zh/docs/http#response-transmission)。
 
 ## 仅限 Worker 模式
 

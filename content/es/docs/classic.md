@@ -62,9 +62,24 @@ La tabla `[http.uploads]` se aplica solo al modo Dispatcher. Rapira la rechaza e
 
 Rapira inicializa PHP una vez antes de iniciar los workers, por lo que todos los hilos worker comparten una única región de memoria de OPcache. Con OPcache activado, las peticiones reutilizan el bytecode compilado en lugar de recompilar scripts sin cambios. Consulta [En producción](/es/docs/deployment) para ver las reglas de recarga de OPcache.
 
-## Respuestas grandes
+## Streaming y respuestas grandes {#large-responses}
 
-El modo Classic almacena en búfer la respuesta completa en memoria hasta que el script termina o llama a `rapira_finish_request()`, con un límite máximo de 1 GiB. `flush()` de PHP no transmite datos al cliente. Para archivos grandes o respuestas en streaming, usa el [modo Dispatcher](/es/docs/dispatcher#send-a-file) (`Exchange::writeBody()` con `$eos = false`, o `Exchange::sendFile()`) o una cabecera de proxy inverso como `X-Accel-Redirect` de nginx. Consulta [Transmisión de la respuesta](/es/docs/http#response-transmission).
+El modo Classic almacena en búfer una respuesta sin `flush()` en memoria hasta que el script termina o llama a `rapira_finish_request()`, con un límite máximo de 1 GiB. Llama a `flush()` para enviar las cabeceras de inmediato y transmitir fragmentos sin alcanzar el límite de 1 GiB. Activar `ob_implicit_flush(true)` vacía la salida después de cada escritura.
+
+```php
+<?php
+// stream.php
+header('Content-Type: text/event-stream');
+header('Cache-Control: no-cache');
+
+for ($i = 1; $i <= 3; $i++) {
+    echo "data: event {$i}\n\n";
+    flush();
+    sleep(1);
+}
+```
+
+Cuando el almacenamiento en búfer de salida de PHP esté activo (`ob_start()`), llama a `ob_flush()` antes de `flush()`. Para transmitir archivos sin copias (`Exchange::sendFile()`), usa el [modo Dispatcher](/es/docs/dispatcher#send-a-file) o una cabecera de proxy inverso como `X-Accel-Redirect`. Consulta [Transmisión de la respuesta](/es/docs/http#response-transmission).
 
 ## Modo Classic frente a modo Worker
 

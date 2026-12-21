@@ -119,9 +119,29 @@ PHP almacena las funciones de shutdown en el estado de la petición y las borra 
 </details>
 </section>
 
-## Respuestas grandes
+## Streaming y respuestas grandes {#large-responses}
 
-El modo Worker almacena en búfer la respuesta completa en memoria hasta que el handler retorna o llama a `rapira_finish_request()`, con un límite de 1 GiB. `flush()` de PHP no transmite datos al cliente. Para archivos grandes o respuestas en streaming, usa el [modo Dispatcher](/es/docs/dispatcher#send-a-file) (`Exchange::writeBody()` con `$eos = false`, o `Exchange::sendFile()`) o una cabecera de proxy inverso como `X-Accel-Redirect` de nginx. Consulta [Transmisión de la respuesta](/es/docs/http#response-transmission).
+El modo Worker almacena en búfer una respuesta sin `flush()` en memoria hasta que el handler retorna o llama a `rapira_finish_request()`, con un límite de 1 GiB. Llama a `flush()` para enviar las cabeceras de inmediato y transmitir fragmentos sin alcanzar el límite de 1 GiB. Activar `ob_implicit_flush(true)` vacía la salida después de cada escritura.
+
+```php
+<?php
+// stream-worker.php
+$handler = static function (): void {
+    header('Content-Type: text/event-stream');
+    header('Cache-Control: no-cache');
+
+    for ($i = 1; $i <= 3; $i++) {
+        echo "data: event {$i}\n\n";
+        flush();
+        sleep(1);
+    }
+};
+
+while (\Rapira\handle_request($handler)) {
+}
+```
+
+Cuando el almacenamiento en búfer de salida de PHP esté activo (`ob_start()`), llama a `ob_flush()` antes de `flush()`. Si el cliente se desconecta durante el streaming, Rapira termina solo la petición actual y mantiene activo el bucle del worker salvo que esté configurado `ignore_user_abort(true)`. Para transmitir archivos sin copias (`Exchange::sendFile()`), usa el [modo Dispatcher](/es/docs/dispatcher#send-a-file) o una cabecera de proxy inverso como `X-Accel-Redirect`. Consulta [Transmisión de la respuesta](/es/docs/http#response-transmission).
 
 ## Solo en modo Worker
 

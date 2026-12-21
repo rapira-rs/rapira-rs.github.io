@@ -119,9 +119,29 @@ PHP przechowuje funkcje shutdown w stanie żądania i czyści je podczas zamykan
 </details>
 </section>
 
-## Duże odpowiedzi
+## Strumieniowanie i duże odpowiedzi {#large-responses}
 
-Tryb Worker buforuje całą odpowiedź w pamięci do powrotu handlera lub wywołania `rapira_finish_request()`, aż do limitu 1 GiB. Funkcja PHP `flush()` nie przesyła danych strumieniowo do klienta. Dla dużych plików lub odpowiedzi strumieniowych użyj [trybu Dispatcher](/pl/docs/dispatcher#send-a-file) (`Exchange::writeBody()` z `$eos = false` albo `Exchange::sendFile()`) lub nagłówka reverse proxy, takiego jak `X-Accel-Redirect` w nginx. Zobacz [Przesyłanie odpowiedzi](/pl/docs/http#response-transmission).
+Tryb Worker buforuje odpowiedź bez `flush()` w pamięci do powrotu handlera lub wywołania `rapira_finish_request()`, aż do limitu 1 GiB. Wywołaj `flush()`, aby natychmiast wysłać nagłówki i strumieniować fragmenty bez ograniczenia 1 GiB. Włączenie `ob_implicit_flush(true)` opróżnia wyjście po każdym zapisie.
+
+```php
+<?php
+// stream-worker.php
+$handler = static function (): void {
+    header('Content-Type: text/event-stream');
+    header('Cache-Control: no-cache');
+
+    for ($i = 1; $i <= 3; $i++) {
+        echo "data: event {$i}\n\n";
+        flush();
+        sleep(1);
+    }
+};
+
+while (\Rapira\handle_request($handler)) {
+}
+```
+
+Gdy buforowanie wyjścia PHP jest aktywne (`ob_start()`), wywołaj `ob_flush()` przed `flush()`. Jeśli klient rozłączy się podczas strumieniowania, Rapira kończy tylko bieżące żądanie i utrzymuje działanie pętli workera, chyba że ustawiono `ignore_user_abort(true)`. Do strumieniowania plików bez kopiowania (`Exchange::sendFile()`) użyj [trybu Dispatcher](/pl/docs/dispatcher#send-a-file) lub nagłówka reverse proxy, takiego jak `X-Accel-Redirect`. Zobacz [Przesyłanie odpowiedzi](/pl/docs/http#response-transmission).
 
 ## Wyłącznie tryb Worker
 

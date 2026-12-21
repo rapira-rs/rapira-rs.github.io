@@ -119,9 +119,29 @@ PHP хранит shutdown-функции в состоянии запроса и
 </details>
 </section>
 
-## Большие ответы
+## Потоковые и большие ответы {#large-responses}
 
-Режим Worker буферизует полный ответ в памяти до возврата из обработчика или вызова `rapira_finish_request()`, вплоть до предела в 1 ГиБ. PHP `flush()` не передаёт данные клиенту потоком. Для больших файлов или потоковых ответов используйте [режим Dispatcher](/ru/docs/dispatcher/#send-a-file) (`Exchange::writeBody()` с `$eos = false` либо `Exchange::sendFile()`) или заголовок обратного прокси, например `X-Accel-Redirect` в nginx. См. [Передача ответа](/ru/docs/http/#response-transmission).
+Режим Worker буферизует ответ без `flush()` в памяти до возврата из обработчика или вызова `rapira_finish_request()`, вплоть до предела в 1 ГиБ. Вызовите `flush()`, чтобы сразу отправить заголовки и передавать фрагменты потоком без ограничения в 1 ГиБ. Включение `ob_implicit_flush(true)` выполняет сброс буфера после каждой записи вывода.
+
+```php
+<?php
+// stream-worker.php
+$handler = static function (): void {
+    header('Content-Type: text/event-stream');
+    header('Cache-Control: no-cache');
+
+    for ($i = 1; $i <= 3; $i++) {
+        echo "data: event {$i}\n\n";
+        flush();
+        sleep(1);
+    }
+};
+
+while (\Rapira\handle_request($handler)) {
+}
+```
+
+Если включена буферизация вывода PHP (`ob_start()`), вызовите `ob_flush()` перед `flush()`. Если клиент отключается во время потоковой передачи, Rapira завершает только текущий запрос и продолжает цикл воркера, если не задано `ignore_user_abort(true)`. Для потоковой отправки файлов без копирования (`Exchange::sendFile()`) используйте [режим Dispatcher](/ru/docs/dispatcher/#send-a-file) или заголовок обратного прокси, например `X-Accel-Redirect`. См. [Передача ответа](/ru/docs/http/#response-transmission).
 
 ## Только в режиме Worker
 

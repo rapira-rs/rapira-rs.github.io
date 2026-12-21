@@ -43,7 +43,7 @@ Interfejs binarny PHP (ABI) zmienia się między wersjami pomocniczymi. Każdy p
 <summary>Jak przełączyć wersję pomocniczą PHP?</summary>
 <div class="faq-answer">
 
-W przypadku pakietów `.deb` lub `.rpm` zainstaluj pakiet dla docelowej wersji PHP. Menedżer pakietów automatycznie zastąpi poprzedni pakiet Rapiry. Wszystkie wersje współdzielą te same ścieżki i deklarują `provides`, `conflicts` oraz `replaces` (lub `obsoletes` w RPM). Instalacje z archiwów znajdują się w osobnych katalogach i mogą współistnieć na jednym hoście.
+W przypadku pakietów `.deb` lub `.rpm` zainstaluj pakiet dla docelowej wersji PHP. Menedżer pakietów automatycznie zastąpi poprzedni pakiet Rapiry. Wszystkie wersje współdzielą te same ścieżki i deklarują `provides`, `conflicts` oraz `replaces` (lub `obsoletes` w RPM). W Homebrew formuły `rapira` i `rapira-php85` kolidują w pliku binarnym `rapira`. Odłącz aktywną formułę przed zainstalowaniem lub podłączeniem drugiej formuły. Instalacje z archiwów znajdują się w osobnych katalogach i mogą współistnieć na jednym hoście.
 
 </div>
 </details>
@@ -53,9 +53,11 @@ W przypadku pakietów `.deb` lub `.rpm` zainstaluj pakiet dla docelowej wersji P
 
 Użyj [strony pobierania](/pl/download/), aby wybrać system operacyjny, architekturę, wersję PHP i format pakietu oraz skopiować sumę kontrolną SHA-256.
 
-- **Linux:** `.deb`, `.rpm`, dynamiczne `.tar.gz` oraz [statyczne binarki dla Linuksa](#static-linux) (`-static.tar.gz`, tylko dla PHP 8.5 i PHP 8.6).
-- **macOS:** archiwa `.tar.gz` dla Apple Silicon (`aarch64`) i macOS 26 lub nowszego.
+- **Linux:** `.deb`, `.rpm`, [Homebrew](#homebrew) (`x86_64` i `arm64`, PHP 8.5 i PHP 8.6), dynamiczne `.tar.gz` oraz [statyczne binarki dla Linuksa](#static-linux) (`-static.tar.gz`, tylko dla PHP 8.5 i PHP 8.6).
+- **macOS:** [Homebrew](#homebrew) (PHP 8.5 i PHP 8.6) oraz archiwa `.tar.gz` dla Apple Silicon (`aarch64`) i macOS 26 lub nowszego.
 - **Windows:** instalator PowerShell oraz archiwa `.zip` dla `x86_64` (Windows 10, Windows 11, Windows Server) i `arm64` (Windows 11).
+
+Pakiety, archiwa, statyczne binarki i obrazy Docker dla Linuksa `x86_64` i `arm64` używają optymalizacji sterowanej profilem (PGO) w wersji Rapira v0.12.0 i nowszych. CI zbiera każdy natywny profil na rzeczywistych obciążeniach HTTP, gRPC i bazodanowych. Kompilacje dla macOS i Windowsa nie używają PGO.
 
 Przed instalacją zweryfikuj każdy pobrany plik względem jego pliku `SHA256SUMS.txt`. Zobacz [Weryfikacja sum kontrolnych](#verifying-checksums).
 
@@ -85,11 +87,41 @@ rapira --version
 
 Pakiety RPM dla PHP 8.4 i PHP 8.5 wymagają glibc 2.34 oraz OpenSSL 3.0 lub nowszego (RHEL 9, Rocky 9, AlmaLinux 9, Fedora). Pakiety RPM dla PHP 8.6 wymagają OpenSSL 3.3 oraz RHEL 9.7 lub nowszego.
 
+## Homebrew {#homebrew}
+
+Zainstaluj Rapirę z [rapira-rs/homebrew-tap](https://github.com/rapira-rs/homebrew-tap) na macOS Apple Silicon (macOS 26 lub nowszym) oraz Linuksie (`x86_64` i `arm64`):
+
+{{< code-group >}}
+{{< code-tab label="PHP 8.6" >}}
+```bash
+brew install rapira-rs/tap/rapira
+rapira --version
+```
+{{< /code-tab >}}
+{{< code-tab label="PHP 8.5" >}}
+```bash
+brew install rapira-rs/tap/rapira-php85
+rapira --version
+```
+{{< /code-tab >}}
+{{< /code-group >}}
+
+Formuła `rapira` instaluje osadzony ZTS PHP 8.6, a `rapira-php85` instaluje osadzony ZTS PHP 8.5. Obie formuły korzystają z oficjalnych archiwów wydań: pakietów dynamicznych na macOS oraz [statycznych binarek dla Linuksa](#static-linux) na Linuksie. Żadna z formuł nie zależy od formuły `php` z Homebrew. Dla PHP 8.4 użyj pakietu `.deb`, pakietu `.rpm` lub archiwum.
+
+Każda formuła instaluje swoje pliki w katalogu `libexec` Homebrew i tworzy dowiązanie w `bin` tylko dla `rapira`. Odłącz aktywną formułę przed zainstalowaniem lub podłączeniem drugiej wersji PHP:
+
+```bash
+brew unlink rapira
+brew install rapira-rs/tap/rapira-php85
+# Lub podłącz ją, jeśli rapira-php85 jest już zainstalowana:
+brew link rapira-php85
+```
+
 ## Archiwa dla Linuksa, macOS i Windowsa
 
 Każde archiwum rozpakowuje się do samowystarczalnego katalogu:
 
-- **Linux i macOS (`.tar.gz`):** `bin/rapira`, `lib/rapira/` (`libphp.so` lub `libphp.dylib`, biblioteki uruchomieniowe oraz `opcache.so` dla PHP 8.4), `share/php/PHP_VERSION.txt`, `README.md` i `LICENSE`.
+- **Linux i macOS (`.tar.gz`):** `bin/rapira`, `lib/rapira/` (`libphp.so` lub `libphp.dylib`, biblioteki uruchomieniowe oraz `opcache.so` dla PHP 8.4), `share/php/PHP_VERSION.txt`, `share/rapira/pgo.json` (w archiwach dla Linuksa zoptymalizowanych przy użyciu PGO), `README.md` i `LICENSE`.
 - **Windows (`.zip`):** `rapira.exe`, `php8ts.dll`, biblioteki DLL środowiska uruchomieniowego, `ext\`, `php.ini`, `PHP_VERSION.txt`, `README.md` i `LICENSE`.
 
 Zainstaluj Rapirę dla swojej platformy:
@@ -123,7 +155,7 @@ rapira --version
 
 ### Statyczne binarki dla Linuksa {#static-linux}
 
-Otagowane wydania zawierają statyczne archiwa dla Linuksa z PHP 8.5 i PHP 8.6 dla architektur `x86_64` i `aarch64` (`-static.tar.gz`). Każde archiwum linkuje `libphp.a` oraz biblioteki jej rozszerzeń w jeden plik wykonywalny `rapira` bez katalogu `lib/rapira/`. Buildy nocne nie zawierają archiwów statycznych.
+Otagowane wydania zawierają statyczne archiwa dla Linuksa z PHP 8.5 i PHP 8.6 dla architektur `x86_64` i `aarch64` (`-static.tar.gz`). Każde archiwum linkuje `libphp.a` oraz biblioteki jej rozszerzeń w jeden plik wykonywalny `rapira` bez katalogu `lib/rapira/`. Statyczne archiwa w wersji Rapira v0.12.0 i nowszych używają natywnych profili PGO dla Linuksa oraz zapisują informacje o pochodzeniu w pliku `share/rapira/pgo.json`. Buildy nocne nie zawierają archiwów statycznych.
 
 Zainstaluj statyczną binarkę w `PATH`:
 
@@ -272,6 +304,8 @@ COPY . /app
 ```
 
 Obrazy PHP 8.6 nie zawierają `pecl` ani `pear`, zgodnie z oficjalnym obrazem PHP 8.6. Użyj [PIE](https://github.com/php/pie) w PHP 8.6 albo `pecl` w PHP 8.4 i 8.5 dla rozszerzeń takich jak `mongodb` i `amqp`. Zobacz [Standardowy obraz Docker](/pl/docs/php-extensions/#standard-docker).
+
+Zarówno standardowe obrazy `amd64` i `arm64`, jak i obrazy Distroless używają natywnych profili PGO dla Linuksa w wersji Rapira v0.12.0 i nowszych oraz w buildach nocnych. Obrazy nocne wracają do kompilacji bez PGO, jeśli nowy zestaw narzędzi Rusta zostanie wydany, zanim powstanie pasujący profil. Docker montuje profil wyłącznie podczas kompilacji, więc pliki profilu nie trafiają do warstw obrazu.
 
 Każdy tag określa wersję pomocniczą PHP i obsługuje architektury `amd64` oraz `arm64`:
 
@@ -424,7 +458,8 @@ PHP sprawdza `php-<sapi-name>.ini`, a następnie `php.ini`. Ponieważ nazwa SAPI
 Do wdrożeń produkcyjnych używaj Linuksa. Kompilacji dla macOS i Windowsa używaj do lokalnego developmentu.
 
 - **Pakiety dla Linuksa:** nie istnieje jeszcze repozytorium `apt` ani `yum`. Pobierz i zainstaluj nowy plik `.deb` lub `.rpm`, aby zaktualizować w miejscu.
+- **Homebrew:** aktualizuj w miejscu poleceniami `brew update` oraz `brew upgrade rapira` (lub `rapira-php85`).
 - **Archiwa:** rozpakuj nową wersję obok starego katalogu i przełącz dowiązanie symboliczne. Zachowaj poprzedni katalog do wycofania zmian.
-- **Buildy nocne:** udane przebiegi CI na `main` wysyłają archiwa i sumy kontrolne do wydania wstępnego `nightly` (bez `.deb`, `.rpm` ani statycznych archiwów dla Linuksa). Użyj [strony pobierania](/pl/download/) dla linków do archiwów nocnych oraz sekcji [Docker](#docker) dla tagów nocnych kontenerów.
+- **Buildy nocne:** udane przebiegi CI na `main` wysyłają zoptymalizowane przy użyciu PGO archiwa dla Linuksa i sumy kontrolne do wydania wstępnego `nightly` (bez `.deb`, `.rpm` ani statycznych archiwów dla Linuksa). Buildy nocne wracają do kompilacji bez PGO, jeśli nowy zestaw narzędzi Rusta zostanie wydany, zanim CI opublikuje pasujący profil. Użyj [strony pobierania](/pl/download/) dla linków do archiwów nocnych oraz sekcji [Docker](#docker) dla tagów nocnych kontenerów.
 - **macOS:** obsługuje **Apple Silicon** (`aarch64`) w systemie **macOS 26 lub nowszym**. Brak kompilacji dla Intela. Plik binarny używa podpisu ad hoc bez notaryzacji, więc macOS może poprosić o potwierdzenie przy pierwszym uruchomieniu.
 - **Windows:** obsługuje `x86_64` w Windows 10, Windows 11 i Windows Server oraz `arm64` w Windows 11. Wymaga [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).

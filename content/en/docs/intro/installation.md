@@ -43,7 +43,7 @@ The PHP binary interface (ABI) changes between minor versions. Each `rapira` bin
 <summary>How do I switch PHP minor versions?</summary>
 <div class="faq-answer">
 
-With `.deb` or `.rpm` packages, install the package for the target PHP version. The package manager replaces the previous Rapira package automatically. All versions share the same paths and declare `provides`, `conflicts`, and `replaces` (or `obsoletes` for RPM). Archive installations live in separate directories and can coexist on the same host.
+With `.deb` or `.rpm` packages, install the package for the target PHP version. The package manager replaces the previous Rapira package automatically. All versions share the same paths and declare `provides`, `conflicts`, and `replaces` (or `obsoletes` for RPM). With Homebrew, `rapira` and `rapira-php85` conflict on the `rapira` binary. Unlink the active formula before you install or link the other formula. Archive installations live in separate directories and can coexist on the same host.
 
 </div>
 </details>
@@ -53,9 +53,11 @@ With `.deb` or `.rpm` packages, install the package for the target PHP version. 
 
 Use the [Download page](/download/) to pick your operating system, architecture, PHP version, and package format, and to copy the SHA-256 checksum.
 
-- **Linux:** `.deb`, `.rpm`, dynamic `.tar.gz`, and [static Linux binaries](#static-linux) (`-static.tar.gz`, PHP 8.5 and PHP 8.6 only).
-- **macOS:** Apple Silicon (`aarch64`) `.tar.gz` archives for macOS 26 or newer.
+- **Linux:** `.deb`, `.rpm`, [Homebrew](#homebrew) (`x86_64` and `arm64`, PHP 8.5 and PHP 8.6), dynamic `.tar.gz`, and [static Linux binaries](#static-linux) (`-static.tar.gz`, PHP 8.5 and PHP 8.6 only).
+- **macOS:** [Homebrew](#homebrew) (PHP 8.5 and PHP 8.6) and Apple Silicon (`aarch64`) `.tar.gz` archives for macOS 26 or newer.
 - **Windows:** PowerShell installer and `.zip` archives for `x86_64` (Windows 10, Windows 11, Windows Server) and `arm64` (Windows 11).
+
+Linux `x86_64` and `arm64` packages, archives, static binaries, and Docker images use Profile-Guided Optimization (PGO) in Rapira v0.12.0 and later. CI collects each native profile on real HTTP, gRPC, and database workloads. macOS and Windows builds do not use PGO.
 
 Verify every downloaded file against its `SHA256SUMS.txt` file before installation. See [Verifying checksums](#verifying-checksums).
 
@@ -85,11 +87,41 @@ rapira --version
 
 PHP 8.4 and PHP 8.5 RPMs require glibc 2.34 and OpenSSL 3.0 or newer (RHEL 9, Rocky 9, AlmaLinux 9, Fedora). PHP 8.6 RPMs require OpenSSL 3.3 and RHEL 9.7 or newer.
 
+## Homebrew {#homebrew}
+
+Install Rapira from [rapira-rs/homebrew-tap](https://github.com/rapira-rs/homebrew-tap) on Apple Silicon macOS (macOS 26 or newer) and Linux (`x86_64` and `arm64`):
+
+{{< code-group >}}
+{{< code-tab label="PHP 8.6" >}}
+```bash
+brew install rapira-rs/tap/rapira
+rapira --version
+```
+{{< /code-tab >}}
+{{< code-tab label="PHP 8.5" >}}
+```bash
+brew install rapira-rs/tap/rapira-php85
+rapira --version
+```
+{{< /code-tab >}}
+{{< /code-group >}}
+
+The `rapira` formula installs embedded ZTS PHP 8.6, and `rapira-php85` installs embedded ZTS PHP 8.5. Both formulas use the official release archives: dynamic bundles on macOS and [static Linux binaries](#static-linux) on Linux. Neither formula depends on the Homebrew `php` formula. For PHP 8.4, use a `.deb` package, an `.rpm` package, or an archive.
+
+Each formula installs its files under Homebrew's `libexec` directory and links only `rapira` into `bin`. Unlink the active formula before you install or link the other PHP version:
+
+```bash
+brew unlink rapira
+brew install rapira-rs/tap/rapira-php85
+# Or link it if rapira-php85 is already installed:
+brew link rapira-php85
+```
+
 ## Archives on Linux, macOS, and Windows
 
 Each archive unpacks into a self-contained directory:
 
-- **Linux and macOS (`.tar.gz`):** `bin/rapira`, `lib/rapira/` (`libphp.so` or `libphp.dylib`, runtime libraries, and `opcache.so` on PHP 8.4), `share/php/PHP_VERSION.txt`, `README.md`, and `LICENSE`.
+- **Linux and macOS (`.tar.gz`):** `bin/rapira`, `lib/rapira/` (`libphp.so` or `libphp.dylib`, runtime libraries, and `opcache.so` on PHP 8.4), `share/php/PHP_VERSION.txt`, `share/rapira/pgo.json` (on PGO-optimized Linux archives), `README.md`, and `LICENSE`.
 - **Windows (`.zip`):** `rapira.exe`, `php8ts.dll`, runtime DLLs, `ext\`, `php.ini`, `PHP_VERSION.txt`, `README.md`, and `LICENSE`.
 
 Install Rapira for your platform:
@@ -123,7 +155,7 @@ rapira --version
 
 ### Static Linux binaries {#static-linux}
 
-Tagged releases include static Linux archives for PHP 8.5 and PHP 8.6 on `x86_64` and `aarch64` (`-static.tar.gz`). Each archive links `libphp.a` and its extension libraries into one `rapira` executable with no `lib/rapira/` directory. Nightly builds do not include static archives.
+Tagged releases include static Linux archives for PHP 8.5 and PHP 8.6 on `x86_64` and `aarch64` (`-static.tar.gz`). Each archive links `libphp.a` and its extension libraries into one `rapira` executable with no `lib/rapira/` directory. Static archives in Rapira v0.12.0 and later use native Linux PGO profiles and record provenance in `share/rapira/pgo.json`. Nightly builds do not include static archives.
 
 Install the static binary on `PATH`:
 
@@ -272,6 +304,8 @@ COPY . /app
 ```
 
 PHP 8.6 images omit `pecl` and `pear`, matching the official PHP 8.6 image. Use [PIE](https://github.com/php/pie) on PHP 8.6, or `pecl` on PHP 8.4 and 8.5, for extensions such as `mongodb` and `amqp`. See [Standard Docker image](/docs/php-extensions/#standard-docker).
+
+Both `amd64` and `arm64` standard and Distroless images use native Linux PGO profiles in Rapira v0.12.0 and later, and in nightly builds. Nightly images fall back to non-PGO compilation if a new Rust toolchain ships before a matching profile exists. Docker mounts the profile only during compilation, so profile files do not enter image layers.
 
 Each tag identifies its PHP minor version and supports `amd64` and `arm64`:
 
@@ -424,7 +458,8 @@ PHP checks `php-<sapi-name>.ini` and then `php.ini`. The SAPI name is `fastcgi` 
 Use Linux for production deployments. Use macOS and Windows builds for local development.
 
 - **Linux packages:** No `apt` or `yum` repository exists yet. Download and install the new `.deb` or `.rpm` file to upgrade in place.
+- **Homebrew:** Upgrade in place with `brew update` and `brew upgrade rapira` (or `rapira-php85`).
 - **Archives:** Extract the new version beside the old directory and switch the symbolic link. Keep the previous directory for rollback.
-- **Nightly builds:** Successful CI runs on `main` upload archives and checksums to the `nightly` prerelease (without `.deb`, `.rpm`, or static Linux archives). Use the [Download page](/download/) for nightly archive links and [Docker](#docker) for nightly container tags.
+- **Nightly builds:** Successful CI runs on `main` upload PGO-optimized Linux archives and checksums to the `nightly` prerelease (without `.deb`, `.rpm`, or static Linux archives). Nightly builds fall back to non-PGO compilation if a new Rust toolchain ships before CI publishes a matching profile. Use the [Download page](/download/) for nightly archive links and [Docker](#docker) for nightly container tags.
 - **macOS:** Supports **Apple Silicon** (`aarch64`) on **macOS 26 or newer**. There is no Intel build. The binary uses an ad hoc signature without notarization, so macOS can prompt for confirmation on first run.
 - **Windows:** Supports `x86_64` on Windows 10, Windows 11, and Windows Server, and `arm64` on Windows 11. Requires the [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).

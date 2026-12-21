@@ -119,9 +119,29 @@ PHP stores shutdown functions in request state and clears them during request sh
 </details>
 </section>
 
-## Large responses
+## Streaming and large responses {#large-responses}
 
-Worker mode buffers the complete response in memory until the handler returns or calls `rapira_finish_request()`, up to a 1 GiB cap. PHP `flush()` does not stream data to the client. For large files or streaming responses, use [Dispatcher mode](/docs/dispatcher#send-a-file) (`Exchange::writeBody()` with `$eos = false`, or `Exchange::sendFile()`) or a reverse proxy header such as nginx `X-Accel-Redirect`. See [Response transmission](/docs/http#response-transmission).
+Worker mode buffers an unflushed response in memory until the handler returns or calls `rapira_finish_request()`, up to a 1 GiB cap. Call `flush()` to send headers immediately and stream chunks without hitting the 1 GiB cap. Enabling `ob_implicit_flush(true)` flushes after each output write.
+
+```php
+<?php
+// stream-worker.php
+$handler = static function (): void {
+    header('Content-Type: text/event-stream');
+    header('Cache-Control: no-cache');
+
+    for ($i = 1; $i <= 3; $i++) {
+        echo "data: event {$i}\n\n";
+        flush();
+        sleep(1);
+    }
+};
+
+while (\Rapira\handle_request($handler)) {
+}
+```
+
+When PHP output buffering is active (`ob_start()`), call `ob_flush()` before `flush()`. If the client disconnects during streaming, Rapira ends only the current request and keeps the worker loop running unless `ignore_user_abort(true)` is set. For zero-copy file streaming (`Exchange::sendFile()`), use [Dispatcher mode](/docs/dispatcher#send-a-file) or a reverse proxy header such as `X-Accel-Redirect`. See [Response transmission](/docs/http#response-transmission).
 
 ## Worker mode only
 

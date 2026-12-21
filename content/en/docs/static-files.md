@@ -53,7 +53,7 @@ A static file response sets these headers (a middleware `500` response omits the
 - **Byte ranges:** Rapira sets `Accept-Ranges: bytes` on uncompressed `200` and `206` responses. For `GET`, one valid range returns `206 Partial Content` with `Content-Range`. The unit `bytes` ignores case. Positions can have leading zeros. Rapira ignores empty list items and limits a large suffix to the file size. Invalid byte ranges, `bytes=-0` and ranges on empty files return `416 Range Not Satisfiable` without a call to PHP.
 - **Full responses:** Rapira ignores `Range` on `HEAD`. It also ignores unknown units and requests for multiple ranges.
 
-Rapira checks `If-Match` and `If-Range` against the selected full response. A compressed response has no strong `ETag`. If Rapira selects compression, the strong tag of the uncompressed file gives `412` with `If-Match`. With `If-Range`, the same tag gives the full compressed response (`200`). To resume a download with that tag, send `Accept-Encoding: identity`.
+Rapira checks `If-Match` and `If-Range` against the selected full response. A nonmatching or repeated `If-Range` header returns the full `200` response. A compressed response has no strong `ETag`. If Rapira selects compression, the strong tag of the uncompressed file gives `412` with `If-Match`. With `If-Range`, the same tag gives the full compressed response (`200`). To resume a download with that tag, send `Accept-Encoding: identity`.
 
 Rapira always sends uncompressed bytes in a static `206` response. If the full response can vary by encoding, the `206` also includes `Vary: Accept-Encoding`.
 

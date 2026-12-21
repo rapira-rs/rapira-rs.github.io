@@ -53,7 +53,7 @@ forbid = [".php"]   # 可选。替换默认列表。
 - **字节范围：**Rapira 在未压缩的 `200` 和 `206` 响应中设置 `Accept-Ranges: bytes`。对于 `GET`，单个有效范围会返回带 `Content-Range` 的 `206 Partial Content`。单位 `bytes` 不区分大小写。位置可以带前导零。Rapira 忽略列表中的空项，并将过长的后缀范围限制为文件大小。无效字节范围、`bytes=-0` 和空文件上的范围会返回 `416 Range Not Satisfiable`，不会调用 PHP。
 - **完整响应：**Rapira 忽略 `HEAD` 请求中的 `Range`，也忽略未知单位和对多个范围的请求。
 
-Rapira 根据所选的完整响应检查 `If-Match` 和 `If-Range`。压缩响应没有强 `ETag`。如果 Rapira 选择压缩，在 `If-Match` 中使用未压缩文件的强标签会得到 `412`。在 `If-Range` 中使用同一标签会得到完整的压缩响应（`200`）。要使用该标签续传，请发送 `Accept-Encoding: identity`。
+Rapira 根据所选的完整响应检查 `If-Match` 和 `If-Range`。不匹配或重复的 `If-Range` 请求头会返回完整的 `200` 响应。压缩响应没有强 `ETag`。如果 Rapira 选择压缩，在 `If-Match` 中使用未压缩文件的强标签会得到 `412`。在 `If-Range` 中使用同一标签会得到完整的压缩响应（`200`）。要使用该标签续传，请发送 `Accept-Encoding: identity`。
 
 Rapira 始终在静态文件的 `206` 响应中发送未压缩的字节。如果完整响应可能因编码而异，`206` 响应也会包含 `Vary: Accept-Encoding`。
 

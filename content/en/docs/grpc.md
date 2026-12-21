@@ -304,7 +304,7 @@ Server-streaming rules:
 | `$call->isCancelled()` | Reports client cancellation, closed connection, or expired deadline. |
 | `$call->isFinalized()` | Reports whether the call has ended. |
 
-A second finalization throws `Rapira\Exception\AlreadyFinalizedError`. Responding after cancellation throws `WorkDiscardedException`.
+A second finalization, or adding response metadata after finalization or cancellation, throws `Rapira\Exception\AlreadyFinalizedError`. Calling `respond()` or `fail()` after cancellation throws `WorkDiscardedException`.
 
 If PHP drops a call without finalizing it, or throws an uncaught throwable, the client receives `INTERNAL` (`internal error`) without the PHP message.
 
@@ -435,7 +435,7 @@ Read request metadata from `$call->getContext()->metadata`. `values($name)` retu
 
 Rapira strips transport headers (`grpc-timeout`, `content-type`, `te`) and drops non-printable ASCII text values. For `-bin` keys, Rapira splits values on `,`, base64-decodes each piece into raw bytes, and drops pieces that fail to decode. When [OpenTelemetry](/docs/opentelemetry/#host-spans) is enabled, Rapira replaces incoming `traceparent` metadata with the host server span context while preserving `tracestate` and `baggage`. When OpenTelemetry is disabled, trace headers pass to PHP unchanged.
 
-Set response metadata before calling `respond()` or `fail()`:
+Set response metadata before calling `respond()` or `fail()`. Adding response metadata after finalization, client disconnect, or deadline expiration throws `Rapira\Exception\AlreadyFinalizedError`:
 
 ```php
 $requestId = $call->getContext()->metadata->values('x-request-id')[0] ?? '';
@@ -509,7 +509,7 @@ Rapira loads the token file once at startup and compares SHA-256 digests in cons
 
 ## Deadlines and cancellation
 
-Clients set timeouts with `grpc-timeout` (gRPC, gRPC-Web) or `connect-timeout-ms` (Connect). `grpc.default_timeout_secs` sets a fallback deadline when clients send none, and `grpc.max_timeout_secs` caps client timeouts. Both default to unset (no deadline and no request-read time limit); set both for untrusted clients.
+Clients set timeouts with `grpc-timeout` (gRPC, gRPC-Web) or `connect-timeout-ms` (Connect). `grpc.default_timeout_secs` sets a fallback deadline when clients send none, and `grpc.max_timeout_secs` caps client timeouts. Both default to unset (no deadline and no request-read time limit); set both for untrusted clients. Deadlines apply to unary calls, PHP server streams, built-in `grpc.health.v1.Health/Watch`, and built-in reflection streams.
 
 `$call->getContext()->deadline` holds the deadline as a Unix timestamp in seconds or `null`. `receivedAt` holds the timestamp when Rapira finished reading the request message.
 
@@ -580,7 +580,7 @@ grpcurl -plaintext -import-path proto -proto echo.proto -d '{"text":"hello"}' 12
 
 ## Health checks
 
-Rapira serves the [gRPC health checking protocol](https://github.com/grpc/grpc/blob/master/doc/health-checking.md) (`grpc.health.v1.Health`) on the gRPC listener. `Check` and `Watch` return `SERVING` for `""` and each served service, and `NOT_SERVING` during shutdown.
+Rapira serves the [gRPC health checking protocol](https://github.com/grpc/grpc/blob/master/doc/health-checking.md) (`grpc.health.v1.Health`) on the gRPC listener. `Check` and `Watch` return `SERVING` for `""` and each served service, and `NOT_SERVING` during shutdown. Call deadlines (`grpc-timeout`, `connect-timeout-ms`, and configured timeouts) also end `Watch` streams with `DEADLINE_EXCEEDED`.
 
 The health service does not probe PHP; if PHP fails to boot, health stays `SERVING` while RPC calls return `UNAVAILABLE`. `grpc.services` cannot list the built-in health or reflection services.
 

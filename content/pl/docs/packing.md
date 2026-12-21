@@ -30,7 +30,7 @@ Uruchom spakowany plik wykonywalny bez argumentów:
 | `--php-ini <REL>` | nieustawione | Opcjonalna ścieżka do `php.ini` względem `APP_DIR`. |
 | `--level <1..=22>` | `3` | Poziom kompresji Zstd dla osadzonego ładunku. |
 
-Rapira waliduje `rapira.toml` przed zapisem i wymaga `[http]` lub `[grpc]`. Jeśli przekażesz `--php-ini`, plik musi istnieć jako zwykły plik wewnątrz `APP_DIR`.
+Rapira waliduje `rapira.toml` przed zapisem i wymaga `[http]` lub `[grpc]`. Zarówno `--config`, jak i `--php-ini` odrzucają początkowe i końcowe ukośniki, ukośniki odwrotne, `//` oraz segmenty `.` i `..` (przekaż `rapira.toml`, a nie `./rapira.toml`). Jeśli przekażesz `--php-ini`, plik musi istnieć jako zwykły plik wewnątrz `APP_DIR`.
 
 Jeśli `--output` leży wewnątrz `APP_DIR`, Rapira pomija go automatycznie, aby nie spakował samego siebie. Uruchomienie `./my-app serve /path/to/rapira.toml` ignoruje osadzoną paczkę i obsługuje ten zewnętrzny plik. Rapira odmawia ponownego pakowania już spakowanego pliku wykonywalnego. Przekaż `--base` z czystym plikiem binarnym `rapira`, gdy uruchamiasz `pack` ze spakowanego pliku binarnego.
 

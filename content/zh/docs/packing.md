@@ -30,7 +30,7 @@ rapira pack . -o dist/my-app
 | `--php-ini <REL>` | 未设置 | 相对于 `APP_DIR` 的可选 `php.ini` 路径。 |
 | `--level <1..=22>` | `3` | 嵌入负载的 Zstd 压缩级别。 |
 
-Rapira 在写入前会校验 `rapira.toml`，并要求包含 `[http]` 或 `[grpc]`。如果传入 `--php-ini`，该文件必须作为普通文件存在于 `APP_DIR` 内。
+Rapira 在写入前会校验 `rapira.toml`，并要求包含 `[http]` 或 `[grpc]`。`--config` 和 `--php-ini` 均拒绝开头或结尾的斜杠、反斜杠、`//` 以及 `.` 或 `..` 路径段（请传入 `rapira.toml`，不要传入 `./rapira.toml`）。如果传入 `--php-ini`，该文件必须作为普通文件存在于 `APP_DIR` 内。
 
 如果 `--output` 位于 `APP_DIR` 内，Rapira 会自动跳过它以避免将自身打包进去。运行 `./my-app serve /path/to/rapira.toml` 会忽略嵌入的应用包并使用该外部配置文件。Rapira 拒绝重新打包已经打包的可执行文件；从已打包的二进制文件运行 `pack` 时，请通过 `--base` 指定干净的 `rapira` 二进制文件。
 

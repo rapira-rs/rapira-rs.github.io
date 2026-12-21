@@ -178,7 +178,7 @@ Remove-Item Env:RUST_LOG
 <summary>Rapira 如何序列化大型或非 UTF-8 的日志上下文？</summary>
 <div class="faq-answer">
 
-Rapira 使用 `JSON_PARTIAL_OUTPUT_ON_ERROR` 编码上下文数组。资源句柄和无效 UTF-8 字符串会变为 `null`，`NAN`/`INF` 变为 `0`，其他键保持完整。Rapira 不会截断数组或字符串，因此请记录标识符而非大型对象。
+Rapira 会先规范化上下文数组的私有副本而不修改调用方数据，随后使用 `JSON_PARTIAL_OUTPUT_ON_ERROR` 进行编码。资源句柄、无效 UTF-8 字符串、`NAN`、`INF`、`-INF`、纯枚举（pure enum）、循环引用以及嵌套过深的值会变为 `null`。其他键保持完整。Rapira 不会截断数组或字符串，因此请记录标识符而非大型对象。
 
 </div>
 </details>

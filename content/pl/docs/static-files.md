@@ -48,9 +48,9 @@ Middleware analizuje wyłącznie żądania `GET` i `HEAD`, a wszystkie inne meto
 Odpowiedź pliku statycznego ustawia te nagłówki (odpowiedź `500` z middleware je pomija):
 
 - **`Content-Type`:** wyprowadzany z rozszerzenia pliku, domyślnie `application/octet-stream`.
-- **`ETag` i `Last-Modified`:** wyprowadzane z czasu modyfikacji i długości (`ETag`), pomijane przy braku czasu modyfikacji lub spoza lat 1970 do 9999.
-- **Żądania warunkowe:** pasujący `If-None-Match` (lub `If-Modified-Since`, gdy brak `If-None-Match`) zwraca `304 Not Modified` z `ETag`, `Last-Modified` i bez treści. Niespełniony `If-Match` lub `If-Unmodified-Since` zwraca `412 Precondition Failed`.
-- **Zakresy bajtów:** ustawia `Accept-Ranges: bytes`. Poprawne żądania pojedynczego zakresu zwracają `206 Partial Content` z `Content-Range`. Nieprawidłowe lub niespełnialne pojedyncze zakresy zwracają `416 Range Not Satisfiable` bez wywoływania PHP. Dla żądań wielozakresowych Rapira ignoruje `Range` i zwraca `200 OK` z pełnym plikiem.
+- **`ETag` i `Last-Modified`:** pomijane przy braku czasu modyfikacji lub spoza lat 1970 do 9999. Pliki z dysku w pamięci podręcznej używają silnego `ETag` SHA-256 ze swoich bajtów, a pliki VFS `/app` używają skrótu paczki i i-węzła. Strumienie z dysku spoza pamięci podręcznej pomijają `ETag`, a kompresja osłabia silne wartości `ETag`.
+- **Żądania warunkowe:** Rapira sprawdza `If-Match` lub `If-Unmodified-Since` przed `If-None-Match` lub `If-Modified-Since`. Niespełniony `If-Match` lub `If-Unmodified-Since` zwraca `412 Precondition Failed`. Pasujący `If-None-Match`, lub `If-Modified-Since`, gdy brak `If-None-Match`, zwraca `304 Not Modified` z `ETag`, `Last-Modified` i bez treści. Rapira ignoruje powtórzone nagłówki `If-Modified-Since` lub `If-Unmodified-Since`.
+- **Zakresy bajtów:** ustawia `Accept-Ranges: bytes` w nieskompresowanych odpowiedziach `200` i `206`. Dla `GET` jeden poprawny zakres `bytes` (jednostka bez rozróżniania wielkości liter) zwraca `206 Partial Content` z `Content-Range`, ograniczając zbyt duże zakresy sufiksowe w niepustych plikach do rozmiaru pliku. Nieprawidłowe zakresy, `bytes=-0` oraz zakresy dla pustych plików zwracają `416 Range Not Satisfiable` bez wywoływania PHP. Rapira ignoruje `Range` dla `HEAD`, nieznanych jednostek zakresu, nagłówków wielozakresowych oraz niezgodnych silnych wartości `If-Range`, zwracając `200 OK` z pełnym plikiem.
 
 Middleware nie ustawia `Cache-Control`; w razie potrzeby skonfiguruj go na swoim reverse proxy.
 
@@ -62,7 +62,7 @@ Wszystkie shardy I/O HTTP współdzielą jedną stałą pamięć podręczną pli
 - Maksymalny rozmiar pliku w pamięci podręcznej: `256` KiB (większe pliki są strumieniowane z dysku przy każdym żądaniu).
 - Całkowita pojemność pamięci podręcznej: `16` MiB.
 
-Po jednej sekundzie kolejne żądanie wykonuje `stat`, aby sprawdzić numer urządzenia, i-węzeł, czas modyfikacji i długość. Jeśli się zgadzają, Rapira zachowuje buforowane bajty; w przeciwnym razie ładuje plik ponownie. Usunięte pliki przestają być serwowane w ciągu jednej sekundy. Gdy pamięć podręczna jest pełna, najpierw usuwa wygasłe wpisy, a jeśli nadal jest pełna, pomija buforowanie nowych plików. Restart Rapiry czyści pamięć podręczną; przeładowanie ją zachowuje.
+Po jednej sekundzie kolejne żądanie wykonuje `stat`, aby sprawdzić numer urządzenia, i-węzeł, czas modyfikacji, czas zmiany statusu (`ctime`) i długość. Jeśli wszystkie wartości się zgadzają, Rapira zachowuje buforowane bajty; w przeciwnym razie ładuje plik ponownie. Usunięte pliki przechodzą do PHP w ciągu jednej sekundy. Gdy pamięć podręczna jest pełna, najpierw usuwa wygasłe wpisy, a jeśli nadal jest pełna, pomija buforowanie nowych plików. Restart Rapiry czyści pamięć podręczną; przeładowanie ją zachowuje.
 
 Przechowuj `root` na lokalnym dysku, ponieważ `stat` i `open` wykonują się w wątku sharda I/O obsługującego połączenie, a wolny nośnik opóźnia inne połączenia w tym shardzie.
 
@@ -73,7 +73,7 @@ Gdy `http.static.root` wskazuje katalog pod `/app` w trybie VFS, middleware serw
 <summary>Dlaczego pamięć podręczna nie wykryła mojego zmienionego pliku?</summary>
 <div class="faq-answer">
 
-Pamięć podręczna porównuje numer urządzenia, numer i-węzła, czas modyfikacji i długość pliku. Pomija edycję w miejscu zachowującą czas modyfikacji i długość. Ponieważ `ETag` używa wyłącznie czasu modyfikacji i długości, klienci sprawdzający ważność zachowują swoją kopię po zmianie nazwy o zgodnych metadanych. Zmiany samych uprawnień również zachowują wpis w pamięci podręcznej. Usuń plik, zaktualizuj jego czas modyfikacji albo zrestartuj Rapirę, aby usunąć wpis.
+Rapira może serwować plik z pamięci podręcznej przez maksymalnie jedną sekundę po zmianie. Po wygaśnięciu pamięć podręczna porównuje numer urządzenia, numer i-węzła, czas modyfikacji, czas zmiany statusu (`ctime`) i długość pliku. Najpierw zapisz dane do pliku tymczasowego. Następnie zmień jego nazwę na plik docelowy, aby zastąpić go atomowo. Rapira wykrywa nowy i-węzeł i aktualizuje `ETag` SHA-256, nawet jeśli czas modyfikacji i długość pozostają identyczne.
 
 </div>
 </details>

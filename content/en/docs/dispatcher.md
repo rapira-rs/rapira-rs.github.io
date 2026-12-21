@@ -229,7 +229,7 @@ Rapira reads raw bodies and multipart fields into memory before PHP receives the
 
 Set `content-length` in `writeHead()` when you know the total size. Writing past it sends only the remaining bytes, ends the response, and throws `ContentLengthExceededError`. Without `content-length`, Rapira frames the body automatically. See [Response transmission](/docs/http#response-transmission).
 
-To stream a response, call `writeBody()` with `$eos = false` for each chunk. Then call `writeBody('')` to end the response.
+To stream a response, call `writeBody()` with `$eos = false` for each chunk. Then call `writeBody('')` to end the response. When `[http.compress]` applies, Rapira flushes compressed frames incrementally after each chunk.
 
 If a slow client fills the response channel, writes block the PHP worker thread until space opens or the channel closes. This blocks all Fibers on that worker thread.
 
@@ -245,7 +245,7 @@ Rapira parses `multipart/form-data` bodies before PHP receives the request and s
 
 Inside a quoted `name` or `filename` parameter of `content-disposition`, Rapira unescapes `\\` to `\` and `\"` to `"`. This matches PHP in Classic and Worker modes and leaves other backslashes unchanged. A trailing `\` inside a quoted value escapes the closing quote, causing `400` or merging subsequent parameters into the value.
 
-Rapira writes each uploaded file into a numbered subdirectory of `rapira-spool-<pid>` under `http.uploads.dir` and exposes its path in `UploadedFile::$tmpPath`. Rapira deletes temporary files when the response ends. Move a file with `rename()` before finalizing the response to keep it.
+Rapira writes each uploaded file into a numbered subdirectory of `rapira-spool-<pid>` (or `rapira-spool-<pid>-<n>` when that name exists) under `http.uploads.dir`. Always read the temporary path from `UploadedFile::$tmpPath`. Rapira deletes temporary files when the response ends. Move a file with `rename()` before finalizing the response to keep it.
 
 Rapira returns `400` for malformed multipart bodies and `413` when a request exceeds [`[http.uploads]`](/docs/configuration#the-http-uploads-table) limits without invoking PHP.
 
@@ -267,7 +267,7 @@ In a packed binary running with the in-memory `/app` VFS, `sendFile()` resolves 
 
 Passing `$offset < 0`, `$length < 1`, or a `$path` containing a NUL byte throws `\ValueError`.
 
-Rapira does not set `content-type`, `etag`, or range headers for `sendFile()`. Set them with `writeHead()`:
+Rapira does not set `content-type`, `etag`, or range headers for `sendFile()`. A `sendFile()` byte slice (`$offset > 0` or `$length` smaller than the file) that starts the response disables `[http.compress]`, while a full-file `sendFile()` compresses normally. Set response headers with `writeHead()`:
 
 ```php
 $exchange->writeHead(200, ['content-type' => ['application/pdf']]);

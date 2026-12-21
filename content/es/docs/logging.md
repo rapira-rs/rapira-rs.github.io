@@ -178,7 +178,7 @@ Los targets omitidos de `RUST_LOG` no emiten nada. Por ejemplo, `RUST_LOG=php=in
 <summary>¿Cómo serializa Rapira contextos de registro grandes o no UTF-8?</summary>
 <div class="faq-answer">
 
-Rapira codifica arrays de contexto con `JSON_PARTIAL_OUTPUT_ON_ERROR`. Los recursos y las cadenas UTF-8 no válidas se convierten en `null`, y `NAN`/`INF` se convierten en `0`, mientras otras claves permanecen intactas. Rapira no trunca arrays ni cadenas, así que registra identificadores en lugar de objetos grandes.
+Rapira normaliza una copia privada del array de contexto sin mutar los datos del llamador y luego la codifica con `JSON_PARTIAL_OUTPUT_ON_ERROR`. Los recursos, las cadenas UTF-8 no válidas, `NAN`, `INF`, `-INF`, los enums puros, los ciclos y los valores demasiado anidados se convierten en `null`. Otras claves permanecen intactas. Rapira no trunca arrays ni cadenas, así que registra identificadores en lugar de objetos grandes.
 
 </div>
 </details>

@@ -30,7 +30,7 @@ Ejecuta el ejecutable empaquetado sin argumentos:
 | `--php-ini <REL>` | sin definir | Ruta opcional a `php.ini` relativa a `APP_DIR`. |
 | `--level <1..=22>` | `3` | Nivel de compresión Zstd para la carga útil incrustada. |
 
-Rapira valida `rapira.toml` antes de escribir y requiere `[http]` o `[grpc]`. Si pasas `--php-ini`, el archivo debe existir como archivo regular dentro de `APP_DIR`.
+Rapira valida `rapira.toml` antes de escribir y requiere `[http]` o `[grpc]`. Tanto `--config` como `--php-ini` rechazan barras iniciales o finales, barras invertidas, `//` y segmentos `.` o `..` (pasa `rapira.toml`, no `./rapira.toml`). Si pasas `--php-ini`, el archivo debe existir como archivo regular dentro de `APP_DIR`.
 
 Si `--output` queda dentro de `APP_DIR`, Rapira lo omite automáticamente para no empaquetarse a sí mismo. Ejecutar `./my-app serve /path/to/rapira.toml` ignora el paquete incrustado y sirve ese archivo externo. Rapira rechaza volver a empaquetar un ejecutable ya empaquetado. Pasa `--base` con un binario `rapira` limpio cuando ejecutes `pack` desde un binario empaquetado.
 

@@ -229,7 +229,7 @@ Rapira 在 PHP 收到请求前将原始请求体和 multipart 字段读入内存
 
 已知总大小时，请在 `writeHead()` 中设置 `content-length`。写入超出该长度只会发送剩余可容纳的字节、结束响应并抛出 `ContentLengthExceededError`。未指定 `content-length` 时，Rapira 自动对响应体分帧。请参阅[响应传输](/zh/docs/http#response-transmission)。
 
-如需流式发送响应，请对每个分块以 `$eos = false` 调用 `writeBody()`，然后调用 `writeBody('')` 结束响应。
+如需流式发送响应，请对每个分块以 `$eos = false` 调用 `writeBody()`，然后调用 `writeBody('')` 结束响应。当 `[http.compress]` 适用时，Rapira 会在每个分块之后增量刷新压缩帧。
 
 如果慢速客户端占满响应通道，写入操作会阻塞 PHP worker 线程直到出现可用空间或通道关闭。这会阻塞该 worker 线程中的所有 Fiber。
 
@@ -245,7 +245,7 @@ Rapira 在 PHP 收到请求前解析 `multipart/form-data` 请求体，并将 `R
 
 在 `content-disposition` 带引号的 `name` 或 `filename` 参数内，Rapira 将 `\\` 反转义为 `\`、将 `\"` 反转义为 `"`。这与 Classic 和 Worker 模式下的 PHP 一致，并保留其他反斜杠不变。引号值末尾的 `\` 会转义闭合引号，导致 `400` 或将后续参数并入该值。
 
-Rapira 将每个上传文件写入 `http.uploads.dir` 下 `rapira-spool-<pid>` 的编号子目录中，并通过 `UploadedFile::$tmpPath` 暴露其路径。响应结束时 Rapira 会删除临时文件；请在终结响应前用 `rename()` 移动文件以保留它。
+Rapira 将每个上传文件写入 `http.uploads.dir` 下 `rapira-spool-<pid>`（若该名称已存在，则为 `rapira-spool-<pid>-<n>`）的编号子目录中。请始终从 `UploadedFile::$tmpPath` 读取临时路径。响应结束时 Rapira 会删除临时文件；请在终结响应前用 `rename()` 移动文件以保留它。
 
 对于格式错误的 multipart 请求体，Rapira 返回 `400`；超出 [`[http.uploads]`](/zh/docs/configuration#the-http-uploads-table) 限制时直接返回 `413`，不会调用 PHP。
 
@@ -267,7 +267,7 @@ Rapira 分两步校验路径和打开文件。sendfile 根目录内的写入者�
 
 传入 `$offset < 0`、`$length < 1` 或包含 NUL 字节的 `$path` 会抛出 `\ValueError`。
 
-Rapira 不会为 `sendFile()` 自动设置 `content-type`、`etag` 或范围请求头。请通过 `writeHead()` 设置：
+Rapira 不会为 `sendFile()` 自动设置 `content-type`、`etag` 或范围请求头。启动响应的 `sendFile()` 字节切片（`$offset > 0` 或 `$length` 小于该文件）会禁用 `[http.compress]`，而完整文件的 `sendFile()` 会正常压缩。请通过 `writeHead()` 设置响应头：
 
 ```php
 $exchange->writeHead(200, ['content-type' => ['application/pdf']]);

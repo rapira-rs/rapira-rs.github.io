@@ -163,7 +163,7 @@ Ustawia limity parsowania `multipart/form-data` po stronie hosta w trybie Dispat
 
 | Klucz | Typ | Domyślnie | Znaczenie |
 | --- | --- | --- | --- |
-| `dir` | tekst | systemowy katalog tymczasowy | Katalog buforowania dla przesyłanych plików. Ścieżki względne używają katalogu pliku konfiguracyjnego jako podstawy. Rapira tworzy `rapira-spool-<pid>` (lub `rapira-spool-<pid>-<n>`, jeśli taka nazwa istnieje) z blokadą współdzieloną oraz numerowanymi podkatalogami i usuwa go przy zamykaniu. Czyszczenie przy starcie usuwa nieaktualne katalogi buforowania dopiero po uzyskaniu blokady wyłącznej. |
+| `dir` | tekst | systemowy katalog tymczasowy | Katalog bazowy przesyłanych plików. Ścieżki względne zaczynają się w katalogu pliku konfiguracyjnego. Każdy serwer utrzymuje wyłączną blokadę katalogu `rapira-spool-<pid>` lub `rapira-spool-<pid>-<n>`, jeśli nazwa jest zajęta. Przy uruchomieniu Rapira usuwa nieaktualne katalogi tylko wtedy, gdy może je zablokować. Podczas zamykania Rapira usuwa swój katalog po zwolnieniu ostatniego przesłanego pliku. |
 | `max_file_size_mb` | liczba całkowita | `2` | Maksymalny rozmiar jednej części plikowej w MiB. |
 | `max_field_size_kb` | liczba całkowita | `256` | Maksymalny rozmiar jednego pola formularza w KiB. |
 | `max_files` | liczba całkowita | `20` | Maksymalna liczba części plikowych w żądaniu. |

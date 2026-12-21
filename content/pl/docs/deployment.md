@@ -79,7 +79,9 @@ listen = "127.0.0.1:8000"
 # listen = "unix:/run/rapira/rapira.sock"
 ```
 
-Rapira tworzy gniazda Unix z uprawnieniami `0666`. Ogranicz dostęp uprawnieniami katalogu: ustaw `RuntimeDirectoryMode=0750` i ustaw `Group=` na grupę zawierającą użytkownika proxy.
+Rapira blokuje plik `<socket>.rapira-lock` na czas sprawdzania ścieżki gniazda i uruchamiania nasłuchu. W tym przykładzie plik blokady to `/run/rapira/rapira.sock.rapira-lock`. Rapira zwalnia blokadę po rozpoczęciu nasłuchu. Pozostaw plik na miejscu między uruchomieniami.
+
+Rapira tworzy gniazda Unix z uprawnieniami `0666`. Ogranicz dostęp uprawnieniami katalogu: ustaw `RuntimeDirectoryMode=0750` i ustaw `Group=` na grupę zawierającą użytkownika proxy. Przy starcie Rapira usuwa istniejącą ścieżkę tylko wtedy, gdy jest nieaktywnym gniazdem Unix, zachowując zwykłe pliki, dowiązania symboliczne i aktywne nasłuchy.
 
 Używaj nagłówków proxy z łącznikami, takich jak `X-Forwarded-For`, nigdy z podkreśleniami (`X_Forwarded_For`). W trybach Classic i Worker Rapira usuwa nagłówki żądań zawierające znaki inne niż litery ASCII, cyfry i łączniki. Zobacz [Nazwy nagłówków i klucze `$_SERVER`](/pl/docs/http).
 
@@ -107,7 +109,9 @@ stop_timeout_secs = 30
 kill -USR2 "$(cat /run/rapira/rapira.pid)"
 ```
 
-Rapira usuwa plik pidfile przy normalnym zamknięciu oraz bezpośrednich wyjściach hosta (`70`, `101`, `124`, `130`). Pozostawiony pidfile oznacza `SIGKILL`, sygnał awarii lub utratę zasilania; kolejny start go nadpisuje.
+Rapira blokuje plik PID przed uruchomieniem PHP. Drugi serwer nie może wystartować z tym samym zablokowanym plikiem. Plik pozostaje pusty do czasu uruchomienia PHP. Następnie Rapira zapisuje w nim swój PID.
+
+Rapira usuwa swój plik PID przy normalnym zamknięciu oraz bezpośrednich wyjściach hosta (`70`, `101`, `124`, `130`). Jeśli zastąpisz plik innym, Rapira pozostawi nowy plik na miejscu. Po `SIGKILL`, awarii lub utracie zasilania Rapira może ponownie użyć odblokowanego pliku przy kolejnym uruchomieniu.
 
 `stop_timeout_secs` (domyślnie `30` s) ogranicza całkowity czas zamykania (wygaszanie otrzymuje `stop_timeout_secs - 5` s lub połowę przy wartości poniżej `10` s). Ustaw `TimeoutStopSec` w systemd powyżej `stop_timeout_secs`.
 

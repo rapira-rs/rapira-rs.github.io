@@ -79,7 +79,9 @@ listen = "127.0.0.1:8000"
 # listen = "unix:/run/rapira/rapira.sock"
 ```
 
-Rapira creates Unix sockets with mode `0666`. Restrict access through directory permissions: set `RuntimeDirectoryMode=0750` and set `Group=` to a group containing the proxy user.
+Rapira locks `<socket>.rapira-lock` while it checks the socket path and starts the listener. For the socket in this example, the lock file is `/run/rapira/rapira.sock.rapira-lock`. Rapira releases the lock when the listener starts. Leave the file in place between starts.
+
+Rapira creates Unix sockets with mode `0666`. Restrict access through directory permissions: set `RuntimeDirectoryMode=0750` and set `Group=` to a group containing the proxy user. On startup, Rapira removes an existing path only if it is an inactive Unix socket, preserving regular files, symbolic links, and active listeners.
 
 Use hyphenated proxy headers such as `X-Forwarded-For`, never underscores (`X_Forwarded_For`). In Classic and Worker modes, Rapira strips request headers containing characters other than ASCII letters, digits, and hyphens. See [Header names and `$_SERVER` keys](/docs/http).
 
@@ -107,7 +109,9 @@ stop_timeout_secs = 30
 kill -USR2 "$(cat /run/rapira/rapira.pid)"
 ```
 
-Rapira removes the pidfile on normal shutdown and direct host exits (`70`, `101`, `124`, `130`). A leftover pidfile indicates `SIGKILL`, a crash signal, or a power loss; the next start overwrites it.
+Rapira locks the pidfile before PHP starts. A second server cannot start with the same locked file. The file stays empty until PHP starts. Rapira then writes its PID.
+
+Rapira removes its pidfile on normal shutdown and direct host exits (`70`, `101`, `124`, `130`). If you replace the file, Rapira leaves the replacement in place. After `SIGKILL`, a crash or a power loss, the next start can reuse the unlocked file.
 
 `stop_timeout_secs` (default `30` s) limits total shutdown (drain gets `stop_timeout_secs - 5` s, or half when below `10` s). Set systemd `TimeoutStopSec` higher than `stop_timeout_secs`.
 

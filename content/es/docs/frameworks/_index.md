@@ -82,8 +82,8 @@ Rapira inicia un temporizador `max_execution_time` nuevo en cada petición y lo 
 
 ## Manejo de errores
 
-- **`exit` o `die` dentro del handler** envía el estado y la salida actuales, incrementa `handled` y mantiene el worker en ejecución.
-- **Una excepción no capturada o `Error`** invoca `set_exception_handler()` si está registrado. De lo contrario devuelve `500` antes de empezar la salida (cuerpo vacío con `display_errors = 0`), o corta la respuesta tras empezar la salida. Incrementa `errors` y mantiene el worker en ejecución.
+- **`exit` o `die` dentro del handler** envía el estado y la salida actuales, incrementa `handled` y mantiene el worker en ejecución. Si un callback de `ob_start()` llama a `exit()` durante el cierre o `rapira_finish_request()`, Rapira corta la salida ya iniciada o suprime la salida de respaldo y devuelve `500`. Rapira incrementa `errors`, y el modo Worker recicla la aplicación cuando se llama dentro de `rapira_finish_request()`.
+- **Una excepción no capturada o `Error`** invoca `set_exception_handler()` si está registrado. De lo contrario conserva cualquier estado distinto de `200` y cabeceras ya establecidas, o devuelve `500` (cuerpo vacío con `display_errors = 0`). Si la salida ya comenzó, Rapira corta la respuesta. Incrementa `errors` y mantiene el worker en ejecución.
 - **Un error fatal de PHP** termina el script persistente, reinicia la aplicación en el mismo hilo e incrementa `recycles`. Consulta [Modelo de procesos](/es/docs/process-model).
 
 ## Archivos estáticos {#static-files}

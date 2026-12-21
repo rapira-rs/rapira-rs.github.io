@@ -30,7 +30,7 @@ Ejecuta el ejecutable empaquetado sin argumentos:
 | `--php-ini <REL>` | sin definir | Ruta opcional a `php.ini` relativa a `APP_DIR`. |
 | `--level <1..=22>` | `3` | Nivel de compresión Zstd para la carga útil incrustada. |
 
-Rapira valida `rapira.toml` antes de escribir y requiere `[http]` o `[grpc]`. Si pasas `--php-ini`, el archivo debe existir como archivo regular dentro de `APP_DIR`.
+Rapira valida `rapira.toml` antes de escribir y requiere `[http]` o `[grpc]`. Tanto `--config` como `--php-ini` rechazan barras iniciales o finales, barras invertidas, `//` y segmentos `.` o `..` (pasa `rapira.toml`, no `./rapira.toml`). Si pasas `--php-ini`, el archivo debe existir como archivo regular dentro de `APP_DIR`.
 
 Si `--output` queda dentro de `APP_DIR`, Rapira lo omite automáticamente para no empaquetarse a sí mismo. Ejecutar `./my-app serve /path/to/rapira.toml` ignora el paquete incrustado y sirve ese archivo externo. Rapira rechaza volver a empaquetar un ejecutable ya empaquetado. Pasa `--base` con un binario `rapira` limpio cuando ejecutes `pack` desde un binario empaquetado.
 
@@ -83,9 +83,15 @@ Las rutas relativas en `include`, `require`, `include_once`, `require_once` y `f
 
 `open_basedir` de PHP se aplica a aperturas de archivos en el VFS, `stat`, `copy()`, `linkinfo()`, lecturas de directorio, `glob()`, `glob://`, `GlobIterator`, `realpath()`, `readlink()`, `chdir()`, `SplFileInfo` y `SplFileObject`.
 
+Asigna `true` a `$useIncludePath` para buscar en `include_path` con `SplFileObject` o `SplFileInfo::openFile()`. Las rutas absolutas y las que empiezan por `./` o `../` omiten esta búsqueda. `getPathname()` conserva el nombre indicado.
+
+Si la ruta indicada corresponde a un directorio, PHP lanza `LogicException` antes de la búsqueda. Si solo la búsqueda en `include_path` encuentra el directorio, PHP puede abrirlo en modo de lectura. En ese caso, `fread()` devuelve `false` e informa de un error de lectura de directorio.
+
 ### APIs de PHP compatibles y subprocesos
 
 Los hooks del VFS cubren streams de archivos normales (`fopen`, `file_get_contents`, `parse_ini_file`, `fseek`, `feof`, `flock` compartido con `LOCK_SH`/`LOCK_UN`), funciones `stat`, `copy`, `linkinfo`, `realpath`, `readlink`, `SplFileInfo` y `SplFileObject`. La iteración de directorios cubre `opendir`, `scandir`, `DirectoryIterator`, `FilesystemIterator` y `RecursiveDirectoryIterator`. La coincidencia de patrones admite `glob()`, `glob://` y `GlobIterator` (`GLOB_MARK`, `GLOB_NOSORT`, `GLOB_NOCHECK`, `GLOB_NOESCAPE`, `GLOB_BRACE`, `GLOB_ONLYDIR`). El bloqueo exclusivo `flock(..., LOCK_EX)` falla con `EROFS`.
+
+Con `GLOB_BRACE`, `glob()` procesa las alternativas en orden y conserva las coincidencias duplicadas. De forma predeterminada, ordena las coincidencias de cada alternativa por separado. `GLOB_NOCHECK` conserva cada patrón sin coincidencias en su posición original. A continuación, PHP aplica `open_basedir` y `GLOB_ONLYDIR` a todos los resultados, incluidos esos patrones.
 
 El VFS `/app` existe solo dentro de Rapira y PHP. Los subprocesos iniciados con `proc_open()`, `exec()` o extensiones nativas ven solo el sistema de archivos del host y heredan el directorio de trabajo del proceso del host.
 
@@ -145,7 +151,7 @@ RAPIRA_EXTRACT_DIR=/var/cache/my-app ./my-app
 
 Rapira extrae atómicamente en `<DIR>/<first-16-hex-of-manifest-sha256>/`. Reutiliza ese directorio si el archivo de configuración del paquete (`rapira.toml` o la ruta `--config`) ya está presente. Las versiones nuevas del paquete se extraen en un directorio de hash nuevo.
 
-`--extract-dir` funciona en PHP 8.4, PHP 8.5 y PHP 8.6, y se aplica solo al ejecutar un ejecutable empaquetado sin subcomando. Pasar `--extract-dir` con `serve`, `pack` o un binario sin empaquetar sale con código `1`.
+`--extract-dir` funciona en PHP 8.4, PHP 8.5 y PHP 8.6, y se aplica solo al ejecutar un ejecutable empaquetado sin subcomando. Pasar `--extract-dir` antes de `serve`, `pack` o `php`, o en un binario sin empaquetar, sale con código `1`. En `rapira php`, `--extract-dir` después de `php` no es una opción de Rapira; Rapira lo trata como `<SCRIPT>` o un argumento del script.
 
 ## Ejecutar un binario empaquetado en un contenedor
 

@@ -139,6 +139,8 @@ Sirve archivos coincidentes de `GET` y `HEAD` antes de que PHP se ejecute. Rutas
 
 Comprime respuestas HTTP con `zstd` o `gzip` según `Accept-Encoding`. Añade `"compress"` a `http.middleware` para activar los valores predeterminados. La tabla `[http.compress]` es opcional. `http.middleware` se ejecuta de fuera hacia dentro. Pon `"compress"` antes de `"static"` (`["compress", "static"]`) para comprimir archivos estáticos y respuestas PHP. Pon `"compress"` después de `"static"` para comprimir solo respuestas PHP.
 
+Rapira comprime únicamente respuestas `2xx` distintas de `204` a `206`. Omite `Cache-Control: no-transform`, cabeceras `Content-Encoding` o `Content-Range` existentes, `Content-Digest` o `Repr-Digest`, y porciones de bytes de `sendFile()` en modo Dispatcher. Las llamadas a `sendFile()` de archivo completo y las respuestas en streaming de Dispatcher se comprimen con normalidad. Para respuestas `HEAD` distintas de `304`, Rapira comprueba `min_size` frente a la longitud del cuerpo omitido cuando está disponible, y omite `Content-Encoding` cuando no se conoce la longitud. Las respuestas `304` elegibles y las respuestas `HEAD` sin longitud conocida siguen recibiendo `Vary: Accept-Encoding`. Rapira debilita sus valores `ETag` fuertes cuando el cliente acepta compresión.
+
 | Clave | Tipo | Por defecto | Significado |
 | --- | --- | --- | --- |
 | `min_size` | entero | `1024` | Tamaño mínimo de respuesta en bytes antes de aplicar compresión. |
@@ -161,7 +163,7 @@ Define límites para el análisis de `multipart/form-data` en el host en modo Di
 
 | Clave | Tipo | Por defecto | Significado |
 | --- | --- | --- | --- |
-| `dir` | cadena | directorio temporal del sistema | Directorio temporal para archivos subidos. Las rutas relativas usan como base el directorio del archivo de configuración. Rapira crea `rapira-spool-<pid>` con subdirectorios numerados y lo elimina al apagar. |
+| `dir` | cadena | directorio temporal del sistema | Directorio base para las subidas. Las rutas relativas parten del directorio del archivo de configuración. Cada servidor mantiene un bloqueo exclusivo sobre `rapira-spool-<pid>` o `rapira-spool-<pid>-<n>` si el nombre está en uso. Al arrancar, Rapira elimina los directorios obsoletos solo si puede bloquearlos. Al detenerse, Rapira elimina su directorio después de liberar el último archivo subido. |
 | `max_file_size_mb` | entero | `2` | Tamaño máximo por archivo en MiB. |
 | `max_field_size_kb` | entero | `256` | Tamaño máximo por campo de formulario en KiB. |
 | `max_files` | entero | `20` | Máximo de partes de archivo por petición. |
@@ -269,7 +271,7 @@ Ajustes de proceso globales del servidor. Consulta [En producción](/es/docs/dep
 
 | Clave | Tipo | Por defecto | Significado |
 | --- | --- | --- | --- |
-| `pidfile` | cadena | ninguno | Archivo que guarda el PID del servidor para scripts de señales. Las rutas relativas usan como base el directorio del archivo de configuración. |
+| `pidfile` | cadena | ninguno | Archivo normal para el PID del servidor. Las rutas relativas parten del directorio del archivo de configuración. Si se configura, cada servidor en ejecución en Linux y macOS necesita un archivo distinto. |
 | `stop_timeout_secs` | entero | `30` | Plazo límite total de apagado en segundos (`1` a `86400`). |
 
 Las conexiones drenan durante `stop_timeout_secs - 5` segundos, o la mitad de `stop_timeout_secs` cuando es inferior a 10 segundos. El valor predeterminado de `30` segundos da 25 segundos para drenaje y 5 segundos para el cierre de PHP.

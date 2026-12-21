@@ -79,7 +79,9 @@ listen = "127.0.0.1:8000"
 # listen = "unix:/run/rapira/rapira.sock"
 ```
 
-Rapira crea sockets Unix con modo `0666`. Restringe el acceso mediante permisos de directorio: define `RuntimeDirectoryMode=0750` y define `Group=` en un grupo que contenga al usuario del proxy.
+Rapira bloquea `<socket>.rapira-lock` mientras comprueba la ruta del socket e inicia la escucha. Para el socket de este ejemplo, el archivo de bloqueo es `/run/rapira/rapira.sock.rapira-lock`. Rapira libera el bloqueo al iniciar la escucha. Deja el archivo en su sitio entre arranques.
+
+Rapira crea sockets Unix con modo `0666`. Restringe el acceso mediante permisos de directorio: define `RuntimeDirectoryMode=0750` y define `Group=` en un grupo que contenga al usuario del proxy. Al arrancar, Rapira elimina una ruta existente solo si es un socket Unix inactivo, conservando archivos regulares, enlaces simbólicos y escuchas activas.
 
 Usa cabeceras de proxy con guiones como `X-Forwarded-For`, nunca guiones bajos (`X_Forwarded_For`). En los modos Classic y Worker, Rapira descarta cabeceras de petición que contengan caracteres distintos de letras ASCII, dígitos y guiones. Consulta [Nombres de cabeceras y claves de `$_SERVER`](/es/docs/http).
 
@@ -107,7 +109,9 @@ stop_timeout_secs = 30
 kill -USR2 "$(cat /run/rapira/rapira.pid)"
 ```
 
-Rapira elimina el pidfile en apagados normales y salidas directas del host (`70`, `101`, `124`, `130`). Un pidfile sobrante indica `SIGKILL`, una señal de fallo o un corte eléctrico; el siguiente arranque lo sobrescribe.
+Rapira bloquea el archivo PID antes de iniciar PHP. Un segundo servidor no puede arrancar con el mismo archivo bloqueado. El archivo permanece vacío hasta que PHP se inicia. Rapira escribe entonces su PID.
+
+Rapira elimina su archivo PID en apagados normales y salidas directas del host (`70`, `101`, `124`, `130`). Si sustituyes el archivo, Rapira conserva el nuevo. Tras `SIGKILL`, un fallo o un corte eléctrico, el siguiente arranque puede reutilizar el archivo desbloqueado.
 
 `stop_timeout_secs` (por defecto `30` s) limita el apagado total (el drenaje recibe `stop_timeout_secs - 5` s, o la mitad cuando es inferior a `10` s). Configura `TimeoutStopSec` de systemd por encima de `stop_timeout_secs`.
 

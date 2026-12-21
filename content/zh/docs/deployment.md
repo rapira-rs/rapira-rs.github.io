@@ -79,7 +79,9 @@ listen = "127.0.0.1:8000"
 # listen = "unix:/run/rapira/rapira.sock"
 ```
 
-Rapira 使用 `0666` 模式创建 Unix 套接字。请通过目录权限限制访问：设置 `RuntimeDirectoryMode=0750`，并将 `Group=` 设为包含代理用户的组。
+Rapira 在检查套接字路径和启动监听器时锁定 `<socket>.rapira-lock`。本例中的锁文件为 `/run/rapira/rapira.sock.rapira-lock`。监听器启动后，Rapira 释放锁。两次启动之间请保留该文件。
+
+Rapira 使用 `0666` 模式创建 Unix 套接字。请通过目录权限限制访问：设置 `RuntimeDirectoryMode=0750`，并将 `Group=` 设为包含代理用户的组。启动时，Rapira 仅在已有路径为非活跃 Unix 套接字时才将其移除，同时保留普通文件、符号链接和活跃监听器。
 
 请使用带连字符的代理请求头（例如 `X-Forwarded-For`），切勿使用下划线（`X_Forwarded_For`）。在 Classic 和 Worker 模式下，Rapira 会剔除名称中包含 ASCII 字母、数字和连字符以外字符的请求头。请参阅[请求头名称与 `$_SERVER` 键](/zh/docs/http)。
 
@@ -107,7 +109,9 @@ stop_timeout_secs = 30
 kill -USR2 "$(cat /run/rapira/rapira.pid)"
 ```
 
-Rapira 在正常停机以及宿主直接退出（`70`、`101`、`124`、`130`）时会移除 pidfile。残留的 pidfile 说明发生过 `SIGKILL`、崩溃信号或断电；下次启动时会覆盖它。
+Rapira 在启动 PHP 前锁定 PID 文件。第二个服务器无法使用同一个已锁定的文件启动。PHP 启动完成前，文件为空。随后 Rapira 写入自己的 PID。
+
+Rapira 在正常停机以及宿主直接退出（`70`、`101`、`124`、`130`）时移除自己的 PID 文件。如果你替换了该文件，Rapira 会保留新文件。发生 `SIGKILL`、崩溃或断电后，Rapira 可以在下次启动时复用已解锁的文件。
 
 `stop_timeout_secs`（默认 `30` 秒）限制总停机时间（排空占用 `stop_timeout_secs - 5` 秒，低于 `10` 秒时占用一半）。请将 systemd 的 `TimeoutStopSec` 设得高于 `stop_timeout_secs`。
 

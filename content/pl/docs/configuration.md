@@ -139,6 +139,8 @@ Serwuje pasujące pliki dla `GET` i `HEAD` przed uruchomieniem PHP. Ukryte ście
 
 Kompresuje odpowiedzi HTTP algorytmem `zstd` lub `gzip` zgodnie z `Accept-Encoding`. Dodaj `"compress"` do `http.middleware`, aby włączyć ustawienia domyślne. Tabela `[http.compress]` jest opcjonalna. `http.middleware` działa od warstwy zewnętrznej do wewnętrznej. Umieść `"compress"` przed `"static"` (`["compress", "static"]`), aby kompresować pliki statyczne i odpowiedzi PHP. Umieść `"compress"` po `"static"`, aby kompresować tylko odpowiedzi PHP.
 
+Rapira kompresuje wyłącznie odpowiedzi `2xx` inne niż od `204` do `206`. Pomija `Cache-Control: no-transform`, istniejące `Content-Encoding` lub `Content-Range`, `Content-Digest` lub `Repr-Digest` oraz wycinki bajtów `sendFile()` w trybie Dispatcher. Wywołania `sendFile()` dla całego pliku oraz odpowiedzi strumieniowe w trybie Dispatcher są kompresowane normalnie. Dla odpowiedzi `HEAD` innych niż `304` Rapira sprawdza `min_size` względem pominiętej długości treści, jeśli jest dostępna, i pomija `Content-Encoding`, gdy długość nie jest znana. Kwalifikujące się odpowiedzi `304` oraz odpowiedzi `HEAD` o nieznanej długości nadal otrzymują `Vary: Accept-Encoding`. Rapira osłabia ich silne wartości `ETag`, gdy klient akceptuje kompresję.
+
 | Klucz | Typ | Domyślnie | Znaczenie |
 | --- | --- | --- | --- |
 | `min_size` | liczba całkowita | `1024` | Minimalny rozmiar odpowiedzi w bajtach przed zastosowaniem kompresji. |
@@ -161,7 +163,7 @@ Ustawia limity parsowania `multipart/form-data` po stronie hosta w trybie Dispat
 
 | Klucz | Typ | Domyślnie | Znaczenie |
 | --- | --- | --- | --- |
-| `dir` | tekst | systemowy katalog tymczasowy | Katalog buforowania dla przesyłanych plików. Ścieżki względne używają katalogu pliku konfiguracyjnego jako podstawy. Rapira tworzy `rapira-spool-<pid>` z numerowanymi podkatalogami i usuwa go przy zamykaniu. |
+| `dir` | tekst | systemowy katalog tymczasowy | Katalog bazowy przesyłanych plików. Ścieżki względne zaczynają się w katalogu pliku konfiguracyjnego. Każdy serwer utrzymuje wyłączną blokadę katalogu `rapira-spool-<pid>` lub `rapira-spool-<pid>-<n>`, jeśli nazwa jest zajęta. Przy uruchomieniu Rapira usuwa nieaktualne katalogi tylko wtedy, gdy może je zablokować. Podczas zamykania Rapira usuwa swój katalog po zwolnieniu ostatniego przesłanego pliku. |
 | `max_file_size_mb` | liczba całkowita | `2` | Maksymalny rozmiar jednej części plikowej w MiB. |
 | `max_field_size_kb` | liczba całkowita | `256` | Maksymalny rozmiar jednego pola formularza w KiB. |
 | `max_files` | liczba całkowita | `20` | Maksymalna liczba części plikowych w żądaniu. |
@@ -269,7 +271,7 @@ Ustawienia procesu dla całego serwera. Zobacz [Wdrożenie produkcyjne](/pl/docs
 
 | Klucz | Typ | Domyślnie | Znaczenie |
 | --- | --- | --- | --- |
-| `pidfile` | tekst | brak | Plik przechowujący PID serwera dla skryptów sygnałów. Ścieżki względne używają katalogu pliku konfiguracyjnego jako podstawy. |
+| `pidfile` | tekst | brak | Zwykły plik z PID serwera. Ścieżki względne zaczynają się w katalogu pliku konfiguracyjnego. Jeśli ustawiono, każdy działający serwer w systemach Linux i macOS potrzebuje osobnego pliku. |
 | `stop_timeout_secs` | liczba całkowita | `30` | Łączny termin zamknięcia w sekundach (`1` do `86400`). |
 
 Połączenia wygasają przez `stop_timeout_secs - 5` sekund lub przez połowę `stop_timeout_secs`, gdy wartość jest poniżej 10 sekund. Domyślne `30` sekund daje 25 sekund na wygaszanie i 5 sekund na zamknięcie PHP.

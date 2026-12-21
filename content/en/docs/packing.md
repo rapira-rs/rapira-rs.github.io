@@ -30,7 +30,7 @@ Run the packed executable with no arguments:
 | `--php-ini <REL>` | unset | Optional `php.ini` path relative to `APP_DIR`. |
 | `--level <1..=22>` | `3` | Zstd compression level for the embedded payload. |
 
-Rapira validates `rapira.toml` before writing and requires `[http]` or `[grpc]`. If you pass `--php-ini`, the file must exist as a regular file inside `APP_DIR`.
+Rapira validates `rapira.toml` before writing and requires `[http]` or `[grpc]`. Both `--config` and `--php-ini` reject leading or trailing slashes, backslashes, `//`, and `.` or `..` segments (pass `rapira.toml`, not `./rapira.toml`). If you pass `--php-ini`, the file must exist as a regular file inside `APP_DIR`.
 
 If `--output` lies inside `APP_DIR`, Rapira skips it automatically so it does not pack itself. Running `./my-app serve /path/to/rapira.toml` ignores the embedded bundle and serves that external file. Rapira refuses to repack an already-packed executable. Pass `--base` with a clean `rapira` binary when running `pack` from a packed binary.
 
@@ -83,9 +83,15 @@ Relative paths in `include`, `require`, `include_once`, `require_once`, and `fop
 
 PHP `open_basedir` applies to VFS file opens, `stat`, `copy()`, `linkinfo()`, directory reads, `glob()`, `glob://`, `GlobIterator`, `realpath()`, `readlink()`, `chdir()`, `SplFileInfo`, and `SplFileObject`.
 
+Set `$useIncludePath` to `true` to search `include_path` with `SplFileObject` or `SplFileInfo::openFile()`. Absolute paths and paths that start with `./` or `../` skip this search. `getPathname()` keeps the supplied name.
+
+If the supplied path names a directory, PHP throws `LogicException` before the search. If only the `include_path` search finds the directory, PHP can open it in read mode. Then `fread()` returns `false` and reports a directory read error.
+
 ### Supported PHP APIs and subprocesses
 
 VFS hooks cover plain-file streams (`fopen`, `file_get_contents`, `parse_ini_file`, `fseek`, `feof`, shared `flock` with `LOCK_SH`/`LOCK_UN`), `stat` functions, `copy`, `linkinfo`, `realpath`, `readlink`, `SplFileInfo`, and `SplFileObject`. Directory iteration covers `opendir`, `scandir`, `DirectoryIterator`, `FilesystemIterator`, and `RecursiveDirectoryIterator`. Pattern matching supports `glob()`, `glob://`, and `GlobIterator` (`GLOB_MARK`, `GLOB_NOSORT`, `GLOB_NOCHECK`, `GLOB_NOESCAPE`, `GLOB_BRACE`, `GLOB_ONLYDIR`). Exclusive `flock(..., LOCK_EX)` fails with `EROFS`.
+
+With `GLOB_BRACE`, `glob()` processes the alternatives in order and keeps duplicate matches. By default, it sorts the matches for each alternative separately. `GLOB_NOCHECK` keeps each unmatched pattern in its original position. PHP then applies `open_basedir` and `GLOB_ONLYDIR` to all results, including these patterns.
 
 The `/app` VFS exists only inside Rapira and PHP. Subprocesses started with `proc_open()`, `exec()`, or native extensions see only the host filesystem and inherit the host process working directory.
 
@@ -145,7 +151,7 @@ RAPIRA_EXTRACT_DIR=/var/cache/my-app ./my-app
 
 Rapira extracts atomically into `<DIR>/<first-16-hex-of-manifest-sha256>/`. It reuses that directory if the bundle's config file (`rapira.toml`, or the `--config` path) is already present. New bundle versions extract to a new hash directory.
 
-`--extract-dir` works on PHP 8.4, PHP 8.5, and PHP 8.6, and applies only when running a packed executable without a subcommand. Passing `--extract-dir` with `serve`, `pack`, or an unpacked binary exits with code `1`.
+`--extract-dir` works on PHP 8.4, PHP 8.5, and PHP 8.6, and applies only when running a packed executable without a subcommand. Passing `--extract-dir` before `serve`, `pack`, or `php`, or on an unpacked binary, exits with code `1`. In `rapira php`, `--extract-dir` after `php` is not a Rapira option; Rapira treats it as `<SCRIPT>` or a script argument.
 
 ## Running a packed binary in a container
 

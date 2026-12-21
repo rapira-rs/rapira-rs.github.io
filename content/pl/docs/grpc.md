@@ -304,7 +304,7 @@ Zasady wywołań strumieniowych z serwera:
 | `$call->isCancelled()` | Zgłasza anulowanie przez klienta, zamknięte połączenie lub upływ terminu ważności. |
 | `$call->isFinalized()` | Zgłasza, czy wywołanie się zakończyło. |
 
-Druga finalizacja rzuca `Rapira\Exception\AlreadyFinalizedError`. Odpowiedź po anulowaniu rzuca `WorkDiscardedException`.
+Druga finalizacja albo dodanie metadanych odpowiedzi po finalizacji lub anulowaniu rzuca `Rapira\Exception\AlreadyFinalizedError`. Wywołanie `respond()` lub `fail()` po anulowaniu rzuca `WorkDiscardedException`.
 
 Jeśli PHP porzuci wywołanie bez jego sfinalizowania lub rzuci nieprzechwycony obiekt throwable, klient otrzymuje `INTERNAL` (`internal error`) bez komunikatu PHP.
 
@@ -435,7 +435,7 @@ Odczytuj metadane żądania z `$call->getContext()->metadata`. `values($name)` z
 
 Rapira usuwa nagłówki transportowe (`grpc-timeout`, `content-type`, `te`) i odrzuca niedrukowalne wartości tekstowe ASCII. Dla kluczy `-bin` Rapira dzieli wartości po znaku `,`, dekoduje każdy fragment z base64 do surowych bajtów i odrzuca fragmenty, których nie da się zdekodować. Gdy włączone jest [OpenTelemetry](/pl/docs/opentelemetry/#host-spans), Rapira zastępuje przychodzące metadane `traceparent` kontekstem spanu serwera hosta, zachowując `tracestate` i `baggage`. Gdy OpenTelemetry jest wyłączone, nagłówki śledzenia trafiają do PHP bez zmian.
 
-Ustaw metadane odpowiedzi przed wywołaniem `respond()` lub `fail()`:
+Ustaw metadane odpowiedzi przed wywołaniem `respond()` lub `fail()`. Dodanie metadanych odpowiedzi po finalizacji, rozłączeniu klienta lub upływie terminu ważności rzuca `Rapira\Exception\AlreadyFinalizedError`:
 
 ```php
 $requestId = $call->getContext()->metadata->values('x-request-id')[0] ?? '';
@@ -509,9 +509,11 @@ Rapira wczytuje plik tokenów raz przy starcie i porównuje skróty SHA-256 w cz
 
 ## Terminy ważności i anulowanie
 
-Klienci ustawiają limity czasu przez `grpc-timeout` (gRPC, gRPC-Web) lub `connect-timeout-ms` (Connect). `grpc.default_timeout_secs` ustawia rezerwowy termin ważności, gdy klient go nie wyśle, a `grpc.max_timeout_secs` ogranicza limity czasu klientów od góry. Oba są domyślnie nieustawione (brak terminu ważności i brak limitu czasu odczytu żądania); ustaw oba dla niezaufanych klientów.
+Klienci ustawiają limity czasu przez `grpc-timeout` (gRPC, gRPC-Web) lub `connect-timeout-ms` (Connect). `grpc.default_timeout_secs` ustawia rezerwowy termin ważności, gdy klient go nie wyśle, a `grpc.max_timeout_secs` ogranicza limity czasu klientów od góry. Oba są domyślnie nieustawione (brak terminu ważności i brak limitu czasu odczytu żądania); ustaw oba dla niezaufanych klientów. Terminy ważności dotyczą wywołań unarnych, strumieni z serwera PHP, wbudowanego `grpc.health.v1.Health/Watch` oraz wbudowanych strumieni refleksji.
 
-`$call->getContext()->deadline` przechowuje termin ważności jako uniksowy znacznik czasu w sekundach lub `null`. `receivedAt` przechowuje znacznik czasu zakończenia odczytu komunikatu żądania przez Rapirę.
+`$call->getContext()->deadline` przechowuje termin ważności jako uniksowy znacznik czasu w sekundach lub `null`. `receivedAt` zawiera uniksowy znacznik czasu zakończenia odczytu komunikatu żądania przez Rapirę, przed konwersją JSON.
+
+Termin ważności obejmuje konwersję JSON i kompresję odpowiedzi na wywołania unarne. W strumieniach PHP Rapira sprawdza termin przed wysłaniem nagłówków odpowiedzi, każdego komunikatu i końcowego statusu powodzenia. Wolny klient może otrzymać `DEADLINE_EXCEEDED`, nawet jeśli PHP zakończy pracę przed upływem terminu.
 
 Przetestuj dwusekundowy termin ważności:
 
@@ -580,7 +582,7 @@ grpcurl -plaintext -import-path proto -proto echo.proto -d '{"text":"hello"}' 12
 
 ## Kontrole stanu
 
-Rapira obsługuje [protokół kontroli stanu gRPC](https://github.com/grpc/grpc/blob/master/doc/health-checking.md) (`grpc.health.v1.Health`) na nasłuchu gRPC. `Check` i `Watch` zwracają `SERVING` dla `""` oraz każdej obsługiwanej usługi, a `NOT_SERVING` podczas zamykania.
+Rapira obsługuje [protokół kontroli stanu gRPC](https://github.com/grpc/grpc/blob/master/doc/health-checking.md) (`grpc.health.v1.Health`) na nasłuchu gRPC. `Check` i `Watch` zwracają `SERVING` dla `""` oraz każdej obsługiwanej usługi, a `NOT_SERVING` podczas zamykania. Terminy ważności wywołań (`grpc-timeout`, `connect-timeout-ms` i skonfigurowane limity czasu) również kończą strumienie `Watch` ze statusem `DEADLINE_EXCEEDED`.
 
 Usługa kontroli stanu nie sonduje PHP; jeśli PHP nie zdoła się uruchomić, stan pozostaje `SERVING`, podczas gdy wywołania RPC zwracają `UNAVAILABLE`. `grpc.services` nie może wymieniać wbudowanych usług kontroli stanu ani refleksji.
 
@@ -606,7 +608,7 @@ curl -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:50051/grpc.hea
 - Nieprawidłowy Connect JSON zwraca `INVALID_ARGUMENT` przed uruchomieniem PHP. Dekoder JSON ignoruje nieznane pola, ale odrzuca nieznane nazwy enum.
 - Metody z `option idempotency_level = NO_SIDE_EFFECTS;` przyjmują również żądania Connect `GET`.
 - Komunikaty obsługują kompresję gzip; inne kodowania zwracają `UNIMPLEMENTED`.
-- Żądania usług PHP mają stałe limity 4 MiB treści oraz 4 MiB zdekompresowanego komunikatu (`RESOURCE_EXHAUSTED` powyżej limitu).
+- Usługi PHP przyjmują komunikaty żądań o rozmiarze do 4 MiB. Rapira sprawdza rozmiar komunikatu po dekompresji i zwraca `RESOURCE_EXHAUSTED` po przekroczeniu limitu.
 - Odpowiedź PHP, której nie udaje się zakodować jako Connect JSON, zwraca `INTERNAL` i loguje ostrzeżenie (binarny protobuf pomija konwersję JSON).
 - Dekodowanie żądań Connect JSON ogranicza pamięć zdekodowanych elementów do 32 MiB na pole oraz głębokość zagnieżdżenia protobuf do 100. Żądania przekraczające którykolwiek z tych limitów zwracają `INVALID_ARGUMENT` przed uruchomieniem PHP. Dla niezaufanych klientów umieść przed Rapirą proxy ograniczające rozmiar zdekompresowanego żądania.
 - `$call->getContext()->tls` wynosi zawsze `null`. Zakończ TLS na proxy (używając HTTP/2 jako upstream do Rapiry dla natywnego gRPC).
@@ -633,7 +635,7 @@ Dodaj [`rapira.stub.php`](https://github.com/rapira-rs/rapira/blob/main/crates/s
 <summary>Jak działają limity rozmiaru przychodzących danych?</summary>
 <div class="faq-answer">
 
-Limit 4 MiB treści żądania obejmuje pięciobajtowy prefiks ramki komunikatu. Wbudowane usługi kontroli stanu i refleksji ograniczają przychodzące komunikaty do 16 KiB. Żaden z tych limitów nie ogranicza rozmiaru odpowiedzi.
+Rapira przyjmuje treści żądań o rozmiarze do 4 MiB plus pięć bajtów przed dekompresją. Żądania gRPC i gRPC-Web oraz żądania Connect ze strumieniowaniem odpowiedzi przez serwer mają pięciobajtowy prefiks ramki. Ten prefiks nie wlicza się do limitu 4 MiB komunikatu. Żądania unarne Connect nie mają prefiksu ramki. Wbudowane usługi kontroli stanu i refleksji ograniczają przychodzące komunikaty do 16 KiB. Te limity dotyczą tylko żądań.
 
 </div>
 </details>

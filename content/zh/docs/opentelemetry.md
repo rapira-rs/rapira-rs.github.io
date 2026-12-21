@@ -410,9 +410,9 @@ try {
 
 ## 监控、日志与停机 {#monitoring}
 
-- **已丢弃 span 指标：**当同时启用 `[observability.metrics]` 和 OpenTelemetry 时，`/metrics` 会暴露 `rapira_otel_spans_dropped_total` 计数器（无标签）。它统计因 ID 无效而被拒绝的 PHP span，以及因有界 `BatchSpanProcessor` 队列已满而被丢弃的已采样宿主或 PHP span。请参阅[指标和健康检查](/zh/docs/observability/)。
-- **日志目标：**OpenTelemetry 警告（无效的 PHP span ID 和停机刷新超时）以 `warn` 级别记录在 `otel` 目标下。请参阅[日志](/zh/docs/logging/#per-target-overrides)。
-- **停机刷新：**在监听器排空且 PHP worker 停止后，Rapira 会在剩余的 `[server].stop_timeout_secs` 时间预算内（默认 `30` 秒）刷新缓冲的 span。如果排空率先达到 `stop_timeout_secs`，Rapira 会立即退出，不再等待导出刷新。
+- **已丢弃 span 指标**：当同时启用 `[observability.metrics]` 和 OpenTelemetry 时，`/metrics` 会暴露 `rapira_otel_spans_dropped_total` 计数器（无标签）。它统计因 ID 无效而被拒绝的 PHP span，以及因有界 `BatchSpanProcessor` 队列已满而被丢弃的已采样宿主或 PHP span。请参阅[指标和健康检查](/zh/docs/observability/)。
+- **日志目标**：OpenTelemetry 警告（无效的 PHP span ID 和停机刷新超时）以 `warn` 级别记录在 `otel` 目标下。请参阅[日志](/zh/docs/logging/#per-target-overrides)。
+- **停机刷新**：PHP worker 停止后，Rapira 会发送队列中的 span，包括最后一个未满的批次。如果队列已满，只有停机线程会等待队列腾出空间。Rapira 会等待所有正在进行的导出完成，最长等到服务器停机期限。`[server].stop_timeout_secs`（默认 `30` 秒）包含排空连接所需的时间。如果在排空连接期间达到期限，Rapira 会直接退出，不再等待导出。
 
 > [!TIP]
 > 在高吞吐生产服务中，请设置 `OTEL_TRACES_SAMPLER=parentbased_traceidratio` 和 `OTEL_TRACES_SAMPLER_ARG=0.1`。采样可降低队列满载导致丢弃的风险；请同时在 `/metrics` 上监控 `rapira_otel_spans_dropped_total`。

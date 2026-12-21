@@ -13,7 +13,7 @@ description: Запуск Laravel в режимах Classic, Worker и Dispatche
 - Laravel 11, 12 или 13.
 - Rapira 0.9 или новее. См. [Установка](/ru/docs/intro/installation/).
 
-Для обслуживания HTTP не требуется бинарник `php` на хосте. В Rapira пока нет подкоманды PHP CLI. Запускайте Composer и `artisan` в стандартном образе Docker или с помощью бинарника `php` на хосте. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
+Для обслуживания HTTP не требуется бинарник `php` на хосте. Запускайте `artisan` командой `rapira php artisan`, доступной в Rapira v0.12.0 и новее. Запускайте Composer в стандартном образе Docker или с помощью бинарника `php` на хосте. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
 
 Новому приложению `laravel/laravel` требуется `pdo_sqlite` (включён во все релизы Rapira). Если вы [собираете из исходников](/ru/docs/intro/build-from-source/), включите расширения, необходимые вашим драйверам.
 
@@ -129,8 +129,8 @@ Rapira направляет каждый нестатический запрос
 Прогрейте кеши Laravel до запуска Rapira:
 
 ```sh
-php artisan config:cache
-php artisan route:cache
+rapira php artisan config:cache
+rapira php artisan route:cache
 ```
 
 Настройте число воркеров и перезапуск приложения в `rapira.toml`:
@@ -147,7 +147,7 @@ max_requests = 500
 
 После деплоя отправьте `SIGUSR2` для перезагрузки приложений и сброса OPcache. Правила перезапуска для `opcache.file_cache`, `opcache.restrict_api` и `opcache.preload` см. в разделе [Деплой без простоя](/ru/docs/deployment/#zero-downtime-deploys).
 
-В [контейнере Distroless](/ru/docs/intro/installation/#distroless) только для чтения установите `LOG_CHANNEL=stderr` перед запуском `php artisan config:cache`. Также выполните `php artisan view:cache`. Используйте внешние драйверы сессий, кеша и очередей (или доступную для записи внешнюю БД) вместо SQLite. Смонтируйте `/tmp` доступным для записи при запуске.
+В [контейнере Distroless](/ru/docs/intro/installation/#distroless) только для чтения установите `LOG_CHANNEL=stderr` перед запуском `rapira php artisan config:cache`. Также выполните `rapira php artisan view:cache`. Используйте внешние драйверы сессий, кеша и очередей (или доступную для записи внешнюю БД) вместо SQLite. Смонтируйте `/tmp` доступным для записи при запуске.
 
 Проверка состояния `/up` в Laravel компилирует некешированный Blade-шаблон пакета через `tempnam()`, что требует доступной для записи точки монтирования `/app/storage/framework/views`. Поскольку пустой `tmpfs` скрывает шаблоны, скомпилированные при сборке, используйте пробы `/livez` и `/readyz` Rapira или маршрут проверки без Blade, чтобы оставить представления только для чтения. Если вы используете файловые драйверы сессий или кеша, смонтируйте `/app/storage` доступным для записи.
 

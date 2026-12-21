@@ -229,13 +229,15 @@ Rapira lee cuerpos sin procesar y campos multiparte en memoria antes de que PHP 
 
 Establece `content-length` en `writeHead()` cuando conozcas el tamaño total. Escribir más allá envía solo los bytes restantes, termina la respuesta y lanza `ContentLengthExceededError`. Sin `content-length`, Rapira enmarca el cuerpo automáticamente. Consulta [Transmisión de la respuesta](/es/docs/http#response-transmission).
 
-Para transmitir una respuesta en streaming, llama a `writeBody()` con `$eos = false` por cada fragmento. Después llama a `writeBody('')` para terminar la respuesta.
+Para transmitir una respuesta en streaming, llama a `writeBody()` con `$eos = false` por cada fragmento. Después llama a `writeBody('')` para terminar la respuesta. Cuando se aplica `[http.compress]`, Rapira vacía las tramas comprimidas de forma incremental tras cada fragmento.
 
 Si un cliente lento llena el canal de respuesta, las escrituras bloquean el hilo worker PHP hasta que se abre espacio o se cierra el canal. Esto bloquea todos los Fibers en ese hilo worker.
 
 ## Subidas
 
-Rapira analiza cuerpos `multipart/form-data` antes de que PHP reciba la petición y asigna a `Request::$body` un `Rapira\Http\Multipart`:
+Si el cuerpo está vacío, PHP recibe una cadena vacía. Rapira solo comprueba los parámetros multiparte cuando el cuerpo contiene datos.
+
+Rapira analiza los cuerpos `multipart/form-data` no vacíos antes de que PHP reciba la petición y asigna a `Request::$body` un `Rapira\Http\Multipart`:
 
 | Clase | Propiedades |
 | --- | --- |
@@ -245,9 +247,11 @@ Rapira analiza cuerpos `multipart/form-data` antes de que PHP reciba la petició
 
 Dentro de un parámetro entre comillas `name` o `filename` de `content-disposition`, Rapira desescapa `\\` a `\` y `\"` a `"`. Esto coincide con PHP en los modos Classic y Worker y deja intactas otras barras invertidas. Una `\` final dentro de un valor entre comillas escapa la comilla de cierre, causando `400` o uniendo parámetros posteriores al valor.
 
-Rapira escribe cada archivo subido en un subdirectorio numerado de `rapira-spool-<pid>` bajo `http.uploads.dir` y expone su ruta en `UploadedFile::$tmpPath`. Rapira borra los archivos temporales cuando termina la respuesta. Mueve un archivo con `rename()` antes de finalizar la respuesta para conservarlo.
+Rapira escribe cada archivo subido en un subdirectorio numerado del directorio temporal del servidor dentro de `http.uploads.dir`. Usa `UploadedFile::$tmpPath` para leer el archivo. El archivo sigue disponible hasta que termina el intercambio, incluso si el cliente se desconecta o el servidor inicia el apagado. Para conservarlo, muévelo con `rename()` antes de finalizar el intercambio.
 
-Rapira devuelve `400` para cuerpos multiparte mal formados y `413` cuando una petición supera los límites de [`[http.uploads]`](/es/docs/configuration#the-http-uploads-table) sin invocar a PHP.
+Rapira devuelve `400` si el cuerpo multiparte tiene un formato incorrecto. Los nombres de los parámetros deben ser únicos en la cabecera `Content-Type` de la petición y en cada cabecera `Content-Disposition` y `Content-Type` de cada parte. Por ejemplo, `boundary` y `Boundary` en la misma cabecera cuentan como un duplicado. Partes distintas pueden usar el mismo nombre de campo.
+
+Rapira devuelve `413` si la petición supera los límites de [`[http.uploads]`](/es/docs/configuration#the-http-uploads-table). En ambos casos, Rapira rechaza la petición antes de invocar a PHP.
 
 ## Enviar un archivo {#send-a-file}
 
@@ -267,7 +271,7 @@ En un binario empaquetado ejecutándose con el VFS `/app` en memoria, `sendFile(
 
 Pasar `$offset < 0`, `$length < 1` o un `$path` que contenga un byte NUL lanza `\ValueError`.
 
-Rapira no establece `content-type`, `etag` ni cabeceras de rango para `sendFile()`. Defínelos con `writeHead()`:
+Rapira no establece `content-type`, `etag` ni cabeceras de rango para `sendFile()`. Una porción de bytes de `sendFile()` (`$offset > 0` o `$length` menor que el archivo) que inicia la respuesta desactiva `[http.compress]`, mientras que un `sendFile()` del archivo completo se comprime con normalidad. Define las cabeceras de respuesta con `writeHead()`:
 
 ```php
 $exchange->writeHead(200, ['content-type' => ['application/pdf']]);

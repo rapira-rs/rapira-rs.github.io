@@ -229,13 +229,15 @@ Rapira wczytuje surowe treści oraz pola multipart do pamięci przed przekazanie
 
 Ustaw `content-length` w `writeHead()`, gdy znasz całkowity rozmiar. Zapis powyżej tej długości wysyła tylko mieszczące się bajty, kończy odpowiedź i rzuca `ContentLengthExceededError`. Bez `content-length` Rapira automatycznie dzieli treść na ramki. Zobacz [Przesyłanie odpowiedzi](/pl/docs/http#response-transmission).
 
-Aby strumieniować odpowiedź, wywołuj `writeBody()` z `$eos = false` dla każdego fragmentu. Następnie wywołaj `writeBody('')`, aby zakończyć odpowiedź.
+Aby strumieniować odpowiedź, wywołuj `writeBody()` z `$eos = false` dla każdego fragmentu. Następnie wywołaj `writeBody('')`, aby zakończyć odpowiedź. Gdy ma zastosowanie `[http.compress]`, Rapira opróżnia skompresowane ramki przyrostowo po każdym fragmencie.
 
 Jeśli wolny klient zapełni kanał odpowiedzi, zapisy blokują wątek workera PHP do chwili zwolnienia miejsca lub zamknięcia kanału. Blokuje to wszystkie Fibery w tym wątku workera.
 
 ## Przesyłane pliki
 
-Rapira parsuje treści `multipart/form-data` przed przekazaniem żądania do PHP i ustawia `Request::$body` na `Rapira\Http\Multipart`:
+Jeśli treść żądania jest pusta, PHP otrzymuje pusty ciąg znaków. Rapira sprawdza parametry multipart tylko wtedy, gdy treść żądania zawiera dane.
+
+Rapira parsuje niepuste treści `multipart/form-data` przed przekazaniem żądania do PHP i ustawia `Request::$body` na `Rapira\Http\Multipart`:
 
 | Klasa | Właściwości |
 | --- | --- |
@@ -245,9 +247,11 @@ Rapira parsuje treści `multipart/form-data` przed przekazaniem żądania do PHP
 
 W ujętym w cudzysłów parametrze `name` lub `filename` nagłówka `content-disposition` Rapira zamienia `\\` na `\` oraz `\"` na `"`. Odpowiada to działaniu PHP w trybach Classic i Worker i pozostawia inne ukośniki odwrotne bez zmian. Końcowy `\` w wartości w cudzysłowie maskuje zamykający cudzysłów, powodując `400` lub włączenie kolejnych parametrów do wartości.
 
-Rapira zapisuje każdy przesłany plik w numerowanym podkatalogu `rapira-spool-<pid>` w `http.uploads.dir` i udostępnia jego ścieżkę w `UploadedFile::$tmpPath`. Rapira usuwa pliki tymczasowe po zakończeniu odpowiedzi. Przenieś plik przez `rename()` przed sfinalizowaniem odpowiedzi, aby go zachować.
+Rapira zapisuje każdy przesłany plik w numerowanym podkatalogu katalogu tymczasowego serwera w `http.uploads.dir`. Aby odczytać plik, użyj `UploadedFile::$tmpPath`. Plik pozostaje dostępny do końca wymiany, nawet jeśli klient się rozłączy lub serwer rozpocznie zamykanie. Aby zachować plik, przenieś go za pomocą `rename()` przed zakończeniem wymiany.
 
-Rapira zwraca `400` dla nieprawidłowych treści multipart oraz `413`, gdy żądanie przekracza limity [`[http.uploads]`](/pl/docs/configuration#the-http-uploads-table), bez wywoływania PHP.
+Rapira zwraca `400`, jeśli treść multipart ma nieprawidłowy format. Nazwy parametrów muszą być unikalne w nagłówku `Content-Type` żądania oraz w każdym nagłówku `Content-Disposition` i `Content-Type` poszczególnych części. Na przykład `boundary` i `Boundary` w tym samym nagłówku to powtórzenie parametru. Różne części mogą mieć tę samą nazwę pola.
+
+Rapira zwraca `413`, gdy żądanie przekracza limity [`[http.uploads]`](/pl/docs/configuration#the-http-uploads-table). W obu przypadkach Rapira odrzuca żądanie przed wywołaniem PHP.
 
 ## Wysyłanie pliku {#send-a-file}
 
@@ -267,7 +271,7 @@ W spakowanym pliku binarnym działającym z VFS `/app` w pamięci `sendFile()` r
 
 Przekazanie `$offset < 0`, `$length < 1` lub `$path` zawierającego bajt NUL rzuca `\ValueError`.
 
-Rapira nie ustawia `content-type`, `etag` ani nagłówków zakresu dla `sendFile()`. Ustaw je za pomocą `writeHead()`:
+Rapira nie ustawia `content-type`, `etag` ani nagłówków zakresu dla `sendFile()`. Wycinek bajtów `sendFile()` (`$offset > 0` lub `$length` mniejsze od pliku), który rozpoczyna odpowiedź, wyłącza `[http.compress]`, podczas gdy wywołanie `sendFile()` dla całego pliku jest kompresowane normalnie. Ustaw nagłówki odpowiedzi za pomocą `writeHead()`:
 
 ```php
 $exchange->writeHead(200, ['content-type' => ['application/pdf']]);

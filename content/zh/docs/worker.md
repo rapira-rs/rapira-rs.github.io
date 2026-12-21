@@ -53,7 +53,7 @@ rapira serve rapira.toml
 - **无参调用 `$handler`：**使用 `function (): void` 签名，并通过 `use` 捕获依赖项。Rapira 会忽略返回值。
 - **发送处理函数输出：**`echo`、`print`、`header()`、`http_response_code()` 和 `setcookie()` 构造响应。请参阅 [HTTP](/zh/docs/http)。
 - **通知关闭：**每个请求后返回 `true`；当 worker 停止或重启应用时返回 `false`。收到 `false` 时请退出循环与脚本。
-- **仅限顶层循环：**在处理函数内部、shutdown 函数或析构函数中调用 `handle_request()` 会抛出 `\Error`。
+- **仅限顶层循环：**在处理函数内部，或在请求期间的请求 shutdown 函数或析构函数中调用 `handle_request()`，会抛出 `\Error`。在脚本结束后的周期 shutdown 阶段调用它会返回 `false`。
 
 每次处理函数返回后，Rapira 会运行请求 shutdown 函数、刷新输出缓冲、关闭 session 并发送响应。
 
@@ -78,7 +78,7 @@ while (\Rapira\handle_request($web)) {
 
 每个应用实例都在解析后的入口脚本目录中启动，且 `chdir()` 会在同一应用实例的后续请求中保留。不带 `$cwd` 调用 `proc_open()` 会在服务器启动目录中启动子进程；传入 `getcwd()` 作为 `$cwd` 可使用应用目录。
 
-请为每个请求在处理函数内部打开 `php://input`。复用先前请求或启动阶段的句柄可能会读取到错误的请求体或失败。
+请为每个请求在处理函数内部打开 `php://input`。先前请求的句柄仍然读取该请求的输入数据。启动时打开的句柄始终为空。读取完毕后，请关闭句柄以释放它对请求体的引用。
 
 > [!WARNING]
 > 静态属性、单例、注册表和 `ini_set()` 更改会在请求之间保留。在应用能够彻底重置全局状态之前，请使用 [Classic 模式](/zh/docs/classic)。
@@ -155,7 +155,7 @@ while (\Rapira\handle_request($handler)) {
 - **未回收的循环引用：**引用计数会立即释放无环对象，而循环引用图需等待循环回收器。在请求之间调用 `gc_collect_cycles()` 可使回收时机更可控。
 - **请求卡住：**设置 `http.pool.request_terminate_timeout_secs` 可在请求超出限制时中断 PHP 并唤醒阻塞的响应写入。看门狗宽限期和退出码 `124` 请参阅[线程池管理](/zh/docs/process-model#pool-management)。
 - **启动失败：**如果脚本在调用 `handle_request()` 前退出，Rapira 会带退避间隔重试。若在服务任何请求前达到 `http.pool.max_boot_failures`（默认 `5`），Rapira 会以退出码 `70` 退出。请参阅[线程池管理](/zh/docs/process-model#pool-management)。
-- **未捕获异常与致命错误：**处理函数中未捕获的异常会触发 `set_exception_handler()` 或返回 `500`（或截断已开始输出的响应），而不会终止循环。`exit()` 和 `die()` 仅结束当前请求并发送已有输出。致命错误会终止脚本并干净地重启它。
+- **未捕获异常与致命错误：**处理函数中未捕获的异常会触发 `set_exception_handler()`、保留非 `200` 状态码与响应头、返回 `500` 或截断已开始的输出；循环会继续运行。`exit()` 和 `die()` 仅结束当前请求并发送已有输出，但在清理阶段或 `rapira_finish_request()` 期间的 `ob_start()` 处理函数内调用时除外。致命错误或在 `rapira_finish_request()` 期间失败的 `ob_start()` 处理函数会干净地重启应用。
 - **响应后任务：**在运行响应后任务前调用 [`rapira_finish_request()`](/zh/docs/http#finishing-the-response-early) 先发送响应。
 
 ## 检查存活对象 {#object-inspection}

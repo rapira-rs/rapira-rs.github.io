@@ -53,7 +53,7 @@ Consulta [Configuración](/es/docs/configuration#http-pool) para ver todas las c
 - **Llama a `$handler` sin argumentos:** Usa `function (): void` y captura las dependencias con `use`. Rapira ignora cualquier valor de retorno.
 - **Envía la salida del handler:** `echo`, `print`, `header()`, `http_response_code()` y `setcookie()` construyen la respuesta. Consulta [HTTP](/es/docs/http).
 - **Señala el cierre:** Devuelve `true` tras cada petición y `false` cuando el worker se detiene o reinicia la aplicación. Sal del bucle y del script cuando devuelva `false`.
-- **Solo en el bucle de nivel superior:** Llamar a `handle_request()` dentro de su handler, una función de shutdown o un destructor lanza `\Error`.
+- **Solo en el bucle de nivel superior:** Llamar a `handle_request()` dentro de su handler, o dentro de una función de shutdown de la petición o un destructor durante una petición, lanza `\Error`. Llamarla durante el shutdown de ciclo después de que termine el script devuelve `false`.
 
 Después de que cada handler retorne, Rapira ejecuta las funciones de shutdown de la petición, vacía los búferes de salida, cierra la sesión y envía la respuesta.
 
@@ -78,7 +78,7 @@ Los objetos creados fuera del handler persisten hasta que termina el ciclo de la
 
 Cada instancia de aplicación comienza en el directorio resuelto del script de entrada, y `chdir()` persiste en las peticiones posteriores de esa instancia de aplicación. Llamar a `proc_open()` sin `$cwd` inicia el proceso hijo en el directorio de arranque del servidor. Pasa `getcwd()` como `$cwd` para usar el directorio de la aplicación.
 
-Abre `php://input` dentro del handler para cada petición. Reutilizar un manejador de una petición anterior o del arranque puede leer el cuerpo equivocado o fallar.
+Abre `php://input` dentro del handler para cada petición. Un manejador de una petición anterior sigue leyendo la entrada de esa petición. Un manejador que abres durante el arranque permanece vacío. Cierra el manejador cuando termines de leer para liberar su referencia al cuerpo.
 
 > [!WARNING]
 > Las propiedades estáticas, los singletons, los registros y los cambios de `ini_set()` persisten entre peticiones. Usa el [modo Classic](/es/docs/classic) hasta que tu aplicación reinicie el estado global limpiamente.
@@ -155,7 +155,7 @@ Usa `\Rapira\get_mode()` en scripts que admitan múltiples modos. Consulta [Leer
 - **Ciclos de referencias sin recoger:** El conteo de referencias libera los objetos acíclicos al instante, mientras los grafos cíclicos esperan al recolector de ciclos. Llamar a `gc_collect_cycles()` entre peticiones mantiene predecible el momento de recolección.
 - **Peticiones bloqueadas:** Configura `http.pool.request_terminate_timeout_secs` para interrumpir PHP y despertar escrituras de respuesta bloqueadas cuando una petición supera el límite. Consulta [Gestión del pool](/es/docs/process-model#pool-management) para ver el período de gracia del watchdog y el código de salida `124`.
 - **Arranques fallidos:** Si el script termina antes de llamar a `handle_request()`, Rapira reintenta con espera progresiva. Tras alcanzar `http.pool.max_boot_failures` (por defecto `5`) antes de atender cualquier petición, Rapira sale con código `70`. Consulta [Gestión del pool](/es/docs/process-model#pool-management).
-- **Excepciones no capturadas frente a errores fatales:** Una excepción no capturada en el handler invoca `set_exception_handler()` o devuelve `500` (o corta una respuesta ya iniciada) sin terminar el bucle. `exit()` y `die()` terminan solo la petición actual y envían la salida acumulada. Un error fatal termina el script y lo reinicia limpiamente.
+- **Excepciones no capturadas frente a errores fatales:** Una excepción no capturada en el handler invoca `set_exception_handler()`, conserva un estado distinto de `200` y cabeceras, devuelve `500` o corta la salida ya iniciada. El bucle sigue ejecutándose. `exit()` y `die()` terminan solo la petición actual y envían la salida acumulada, salvo que se llamen dentro de un handler de `ob_start()` durante el cierre o `rapira_finish_request()`. Un error fatal o un handler de `ob_start()` fallido durante `rapira_finish_request()` reinicia la aplicación limpiamente.
 - **Trabajo posterior a la respuesta:** Llama a [`rapira_finish_request()`](/es/docs/http#finishing-the-response-early) para enviar la respuesta antes de ejecutar tareas posteriores a la respuesta.
 
 ## Inspeccionar objetos vivos {#object-inspection}

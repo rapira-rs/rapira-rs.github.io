@@ -3,7 +3,7 @@ title: Установка
 description: Установите Rapira на Linux, macOS, Windows или в Docker. Проверьте контрольные суммы и настройте php.ini.
 ---
 
-Каждый пакет или архив Rapira включает исполняемый файл `rapira` и встроенную потокобезопасную (ZTS) среду выполнения PHP. Для обслуживания HTTP и gRPC не требуется отдельный бинарник `php` на хосте. Пакеты, архивы и образы Distroless не включают команду `php` CLI или `php-fpm`. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
+Каждый пакет или архив Rapira включает исполняемый файл `rapira` и встроенную потокобезопасную (ZTS) среду выполнения PHP. Для обслуживания HTTP и gRPC не требуется отдельный бинарник `php` на хосте. Пакеты, архивы и образы Distroless не включают `php-fpm` и запускают PHP-скрипты через `rapira php` в Rapira v0.12.0 и новее. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
 
 <section class="faq-section">
 <details class="faq-item">
@@ -28,7 +28,7 @@ PHP собирает несколько серверных интерфейсо�
 - Задайте общее число воркеров во всех пулах равным `1`.
 - Установите `opcache.enable = 0` в `php.ini`.
 
-Rapira не использует и не изменяет установленный системный PHP, `php-fpm` или PHP из Homebrew. Для Composer, `bin/console` и `artisan` требуется бинарник `php` на хосте или стандартный образ Docker. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
+Rapira не использует и не изменяет установленный системный PHP, `php-fpm` или PHP из Homebrew. Запускайте `bin/console` и `artisan` с помощью `rapira php`, а для Composer используйте бинарник `php` на хосте или стандартный образ Docker. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
 
 <section class="faq-section">
 <details class="faq-item">
@@ -291,7 +291,9 @@ entrypoint = "/app/public/index.php"
 mode = "classic"
 ```
 
-Каждый образ содержит `/usr/local/bin/rapira`, `/usr/local/lib/libphp.so`, встроенные расширения и `/usr/local/etc/php/conf.d`. Константа `PHP_VERSION` хранит точную патч-версию PHP, а стандартные образы `trixie` и `alpine` также задают переменную окружения `PHP_VERSION`. На PHP 8.4 OPcache поставляется в виде `opcache.so` с INI-файлом, который его включает. На PHP 8.5 и PHP 8.6 OPcache встроен в `libphp.so`. Стандартные образы `trixie` и `alpine` сохраняют `/usr/local/bin/php` для команд CLI (например, `bin/console` и `artisan`), но не содержат Composer. См. [Запуск команд PHP CLI](/ru/docs/cli/#php-cli).
+Каждый образ содержит `/usr/local/bin/rapira`, `/usr/local/lib/libphp.so`, встроенные расширения и `/usr/local/etc/php/conf.d`. Константа `PHP_VERSION` хранит точную патч-версию PHP, а стандартные образы `trixie` и `alpine` также задают переменную окружения `PHP_VERSION`. В PHP 8.4 OPcache поставляется как `opcache.so` с включающим INI-файлом. PHP 8.5 и 8.6 встраивают OPcache в `libphp.so`.
+
+Все образы (`trixie`, `alpine` и Distroless) поддерживают `rapira php` для скриптов, `bin/console` и `artisan`. Стандартные образы `trixie` и `alpine` сохраняют `/usr/local/bin/php` для Composer, но не включают сам Composer. См. [Запуск PHP CLI команд](/ru/docs/cli/#php-cli).
 
 Все образы включают `bcmath`, `intl`, `mbstring`, `pdo_pgsql`, `pgsql` и `sodium`. Образы PHP 8.6 собирают `mbstring` с `--disable-mbregex` (без Oniguruma). Образы PHP 8.4 и PHP 8.5 также включают `igbinary`. Rapira не поставляет расширение `redis`.
 

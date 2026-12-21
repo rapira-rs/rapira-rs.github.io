@@ -30,7 +30,7 @@ rapira pack . -o dist/my-app
 | `--php-ini <REL>` | 未设置 | 相对于 `APP_DIR` 的可选 `php.ini` 路径。 |
 | `--level <1..=22>` | `3` | 嵌入负载的 Zstd 压缩级别。 |
 
-Rapira 在写入前会校验 `rapira.toml`，并要求包含 `[http]` 或 `[grpc]`。如果传入 `--php-ini`，该文件必须作为普通文件存在于 `APP_DIR` 内。
+Rapira 在写入前会校验 `rapira.toml`，并要求包含 `[http]` 或 `[grpc]`。`--config` 和 `--php-ini` 均拒绝开头或结尾的斜杠、反斜杠、`//` 以及 `.` 或 `..` 路径段（请传入 `rapira.toml`，不要传入 `./rapira.toml`）。如果传入 `--php-ini`，该文件必须作为普通文件存在于 `APP_DIR` 内。
 
 如果 `--output` 位于 `APP_DIR` 内，Rapira 会自动跳过它以避免将自身打包进去。运行 `./my-app serve /path/to/rapira.toml` 会忽略嵌入的应用包并使用该外部配置文件。Rapira 拒绝重新打包已经打包的可执行文件；从已打包的二进制文件运行 `pack` 时，请通过 `--base` 指定干净的 `rapira` 二进制文件。
 
@@ -83,9 +83,15 @@ Rapira 在写入前会校验 `rapira.toml`，并要求包含 `[http]` 或 `[grpc
 
 PHP `open_basedir` 适用于 VFS 文件打开、`stat`、`copy()`、`linkinfo()`、目录读取、`glob()`、`glob://`、`GlobIterator`、`realpath()`、`readlink()`、`chdir()`、`SplFileInfo` 和 `SplFileObject`。
 
+将 `$useIncludePath` 设为 `true`，即可通过 `SplFileObject` 或 `SplFileInfo::openFile()` 搜索 `include_path`。对于绝对路径和以 `./` 或 `../` 开头的路径，PHP 会跳过此搜索。`getPathname()` 会保留传入的名称。
+
+如果传入的路径指向目录，PHP 会在搜索前抛出 `LogicException`。如果只有搜索 `include_path` 才能找到该目录，PHP 可以用只读模式打开它。此时，`fread()` 会返回 `false` 并报告目录读取错误。
+
 ### 支持的 PHP API 与子进程
 
 VFS 挂钩覆盖普通文件流（`fopen`、`file_get_contents`、`parse_ini_file`、`fseek`、`feof`、带 `LOCK_SH`/`LOCK_UN` 的共享 `flock`）、`stat` 函数、`copy`、`linkinfo`、`realpath`、`readlink`、`SplFileInfo` 和 `SplFileObject`。目录遍历涵盖 `opendir`、`scandir`、`DirectoryIterator`、`FilesystemIterator` 和 `RecursiveDirectoryIterator`。模式匹配支持 `glob()`、`glob://` 和 `GlobIterator`（`GLOB_MARK`、`GLOB_NOSORT`、`GLOB_NOCHECK`、`GLOB_NOESCAPE`、`GLOB_BRACE`、`GLOB_ONLYDIR`）。排他锁 `flock(..., LOCK_EX)` 会以 `EROFS` 失败。
+
+使用 `GLOB_BRACE` 时，`glob()` 会按给定顺序处理各个备选模式，并保留重复的匹配项。默认情况下，它会分别对每个模式的匹配项进行排序。`GLOB_NOCHECK` 会将没有匹配项的模式保留在原位置。随后，PHP 会对所有结果（包括这些模式）应用 `open_basedir` 和 `GLOB_ONLYDIR`。
 
 `/app` VFS 仅存在于 Rapira 和 PHP 内部。通过 `proc_open()`、`exec()` 或原生扩展启动的子进程只能看到主机文件系统，并继承主机进程的工作目录。
 
@@ -145,7 +151,7 @@ RAPIRA_EXTRACT_DIR=/var/cache/my-app ./my-app
 
 Rapira 会原子地提取到 `<DIR>/<first-16-hex-of-manifest-sha256>/`。如果包内的配置文件（`rapira.toml`，或 `--config` 路径）已存在，则会直接复用该目录。新的打包版本会提取到新的哈希目录。
 
-`--extract-dir` 适用于 PHP 8.4、PHP 8.5 和 PHP 8.6，且仅在不带子命令运行打包后的可执行文件时生效。将 `--extract-dir` 传给 `serve`、`pack` 或未打包的二进制文件会以退出码 `1` 退出。
+`--extract-dir` 适用于 PHP 8.4、PHP 8.5 和 PHP 8.6，且仅在不带子命令运行打包后的可执行文件时生效。在 `serve`、`pack` 或 `php` 之前传入 `--extract-dir`，或在未打包的二进制文件上使用它，都会以退出码 `1` 退出。在 `rapira php` 中，`php` 之后的 `--extract-dir` 不是 Rapira 选项；Rapira 会将其视为 `<SCRIPT>` 或脚本参数。
 
 ## 在容器中运行打包后的二进制文件
 

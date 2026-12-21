@@ -5,6 +5,33 @@ description: "Release highlights, breaking changes, upgrade guides, and examples
 
 Open the [Download](/download/) page for Linux, macOS, and Windows binaries, packages, and SHA-256 checksums.
 
+## v0.12.0 {#v0-12-0}
+
+Rapira v0.12.0 adds native key-value storage with in-memory and Redis/Valkey drivers, the shared `Rapira\Future` async handle, and the `rapira php` CLI subcommand. It also adds Classic and Worker `flush()` streaming, Linux `x86_64` and `arm64` PGO release builds, multi-arch Alpine musl Docker images with SLSA provenance, direct RFC 9110 static file serving, and startup `RLIMIT_NOFILE` raising.
+
+### Key-value storage, `Rapira\Future`, and per-handle timeouts {#v0-12-0-kv icon="layers" badge="major"}
+
+Configure named storages under `[kv.<name>]` in `rapira.toml` with the built-in `memory` or `redis` (standalone, Cluster, and Sentinel) drivers and access them from Classic, Worker, or Dispatcher mode through `\Rapira\Kv\get_client()`. Every storage operation returns a `\Rapira\Future` (`isComplete()` and `await()`), and `KvStorage::withTimeout(?int $timeout)` bounds operations from invocation across connect, reconnect, and response. See [Key-value storage](/docs/kv/) and [The `[kv]` section](/docs/configuration/#kv).
+
+### Built-in `rapira php` CLI subcommand {#v0-12-0-cli icon="package" badge="major"}
+
+Run standalone CLI scripts with `rapira php [-c PATH] [-n] [-d KEY=VAL] <SCRIPT> [ARGS...]` in classic mode (`PHP_SAPI === "cli"`) with standard CLI INI defaults and no server plugin classes. See [Running PHP CLI commands](/docs/cli/#php-cli).
+
+### Streaming output on `flush()` in Classic and Worker modes {#v0-12-0-flush icon="stream"}
+
+Calling `\flush()` in Classic or Worker mode commits headers and streams output chunk by chunk with 64 KiB write coalescing, `Content-Length` enforcement, and client-disconnect abort handling while keeping zero-copy buffering for non-flushed responses. See [Response transmission](/docs/http/#response-transmission) and [Streaming and large responses](/docs/classic/#large-responses).
+
+### Linux PGO builds, Alpine musl images, and SLSA provenance {#v0-12-0-packages icon="bolt"}
+
+Linux `x86_64` and `arm64` release binaries (dynamic and static) and Debian Trixie/Distroless Docker images now ship with native Profile-Guided Optimization. Multi-arch (`amd64` and `arm64`) Alpine musl images (`php8.4-alpine`, `php8.5-alpine`, `php8.6-alpine`) join Debian Trixie and Distroless via Docker Bake, with signed SLSA v1.0 provenance attestations pushed to GHCR. See [Docker](/docs/intro/installation/#docker) and [Verifying checksums](/docs/intro/installation/#verifying-checksums).
+
+### Runtime, HTTP, static files, gRPC, and OpenTelemetry improvements {#v0-12-0-fixes icon="package"}
+
+- **Startup `RLIMIT_NOFILE` and `EMFILE` logging:** Raises the soft file descriptor limit up to `min(rlim_max, 524288)` on Unix startup without lowering higher limits and logs `EMFILE`/`ENFILE` accept exhaustion at `error` level with rate limiting.
+- **Direct RFC 9110 static file serving:** Replaces `tower-http::ServeDir` with direct serving, content-hashed strong ETags, reusable byte-range buffers, and response-selection validation.
+- **HTTP, uploads, and gRPC hardening:** Keeps upload spool files alive until Dispatcher finalizes the exchange, batches multipart parsing (`+274%` batched throughput), rejects repeated multipart parameters, supports multipart offsets above 4 GiB, allows the 5-byte gRPC frame prefix within the 4 MiB message limit, and enforces deadlines through response encoding.
+- **Pidfiles, Unix sockets, VFS, and OpenTelemetry:** Locks pidfiles and serializes Unix socket startup, isolates per-handle `php://input` cursors, aligns `/app` VFS `glob()` and removes `php_strlcat` for glibc 2.38+ compatibility, finishes pending OTLP span exports within the stop deadline, and switches `rustls` TLS from `ring` to `aws-lc-rs`.
+
 ## v0.11.0 {#v0-11-0}
 
 Rapira v0.11.0 adds native OpenTelemetry tracing with PHP span export and allows each HTTP or gRPC dispatcher worker thread to handle up to 128 concurrent units with PHP Fibers. It also removes non-thread-safe (NTS) PHP support, drops Oniguruma (`--disable-mbregex`), adopts C23, bounds Connect JSON decode memory, and accelerates static-file cache misses.

@@ -66,8 +66,8 @@ PHP 二进制接口（ABI）会在次版本之间发生变化。每个 `rapira` 
 下载 `.deb` 软件包并使用 `apt` 安装：
 
 ```bash
-curl -LO https://github.com/rapira-rs/rapira/releases/download/v0.11.0/rapira-php8.6_0.11.0-1_amd64.deb
-sudo apt install ./rapira-php8.6_0.11.0-1_amd64.deb
+curl -LO https://github.com/rapira-rs/rapira/releases/download/v0.12.0/rapira-php8.6_0.12.0-1_amd64.deb
+sudo apt install ./rapira-php8.6_0.12.0-1_amd64.deb
 rapira --version
 ```
 
@@ -80,8 +80,8 @@ PHP 8.4 和 PHP 8.5 软件包需要 glibc 2.34 及 OpenSSL 3.0 或更高版本�
 下载 `.rpm` 软件包并使用 `dnf` 安装：
 
 ```bash
-curl -LO https://github.com/rapira-rs/rapira/releases/download/v0.11.0/rapira-php8.6-0.11.0-1.x86_64.rpm
-sudo dnf install ./rapira-php8.6-0.11.0-1.x86_64.rpm
+curl -LO https://github.com/rapira-rs/rapira/releases/download/v0.12.0/rapira-php8.6-0.12.0-1.x86_64.rpm
+sudo dnf install ./rapira-php8.6-0.12.0-1.x86_64.rpm
 rapira --version
 ```
 
@@ -129,18 +129,18 @@ brew link rapira-php85
 {{< code-group >}}
 {{< code-tab label="Linux" >}}
 ```bash
-curl -LO https://github.com/rapira-rs/rapira/releases/download/v0.11.0/rapira-v0.11.0-php8.6-linux-x86_64.tar.gz
-tar xzf rapira-v0.11.0-php8.6-linux-x86_64.tar.gz
-sudo mv rapira-v0.11.0-php8.6-linux-x86_64 /opt/rapira
+curl -LO https://github.com/rapira-rs/rapira/releases/download/v0.12.0/rapira-v0.12.0-php8.6-linux-x86_64.tar.gz
+tar xzf rapira-v0.12.0-php8.6-linux-x86_64.tar.gz
+sudo mv rapira-v0.12.0-php8.6-linux-x86_64 /opt/rapira
 sudo ln -s /opt/rapira/bin/rapira /usr/local/bin/rapira
 rapira --version
 ```
 {{< /code-tab >}}
 {{< code-tab label="macOS" >}}
 ```bash
-curl -LO https://github.com/rapira-rs/rapira/releases/download/v0.11.0/rapira-v0.11.0-php8.6-macos-aarch64.tar.gz
-tar xzf rapira-v0.11.0-php8.6-macos-aarch64.tar.gz
-sudo mv rapira-v0.11.0-php8.6-macos-aarch64 /opt/rapira
+curl -LO https://github.com/rapira-rs/rapira/releases/download/v0.12.0/rapira-v0.12.0-php8.6-macos-aarch64.tar.gz
+tar xzf rapira-v0.12.0-php8.6-macos-aarch64.tar.gz
+sudo mv rapira-v0.12.0-php8.6-macos-aarch64 /opt/rapira
 sudo ln -s /opt/rapira/bin/rapira /usr/local/bin/rapira
 rapira --version
 ```
@@ -160,9 +160,9 @@ rapira --version
 将静态二进制文件安装到 `PATH`：
 
 ```bash
-curl -LO https://github.com/rapira-rs/rapira/releases/download/v0.11.0/rapira-v0.11.0-php8.6-linux-x86_64-static.tar.gz
-tar xzf rapira-v0.11.0-php8.6-linux-x86_64-static.tar.gz
-sudo install -m 0755 rapira-v0.11.0-php8.6-linux-x86_64-static/bin/rapira /usr/local/bin/rapira
+curl -LO https://github.com/rapira-rs/rapira/releases/download/v0.12.0/rapira-v0.12.0-php8.6-linux-x86_64-static.tar.gz
+tar xzf rapira-v0.12.0-php8.6-linux-x86_64-static.tar.gz
+sudo install -m 0755 rapira-v0.12.0-php8.6-linux-x86_64-static/bin/rapira /usr/local/bin/rapira
 rapira --version
 ```
 
@@ -176,7 +176,7 @@ rapira --version
 {{< code-tab label="Linux" >}}
 ```bash
 mkdir -p "$HOME/.local/opt" "$HOME/.local/bin"
-mv rapira-v0.11.0-php8.6-linux-x86_64 "$HOME/.local/opt/rapira"
+mv rapira-v0.12.0-php8.6-linux-x86_64 "$HOME/.local/opt/rapira"
 ln -s "$HOME/.local/opt/rapira/bin/rapira" "$HOME/.local/bin/rapira"
 "$HOME/.local/bin/rapira" --version
 ```
@@ -184,7 +184,7 @@ ln -s "$HOME/.local/opt/rapira/bin/rapira" "$HOME/.local/bin/rapira"
 {{< code-tab label="macOS" >}}
 ```bash
 mkdir -p "$HOME/.local/opt" "$HOME/.local/bin"
-mv rapira-v0.11.0-php8.6-macos-aarch64 "$HOME/.local/opt/rapira"
+mv rapira-v0.12.0-php8.6-macos-aarch64 "$HOME/.local/opt/rapira"
 ln -s "$HOME/.local/opt/rapira/bin/rapira" "$HOME/.local/bin/rapira"
 "$HOME/.local/bin/rapira" --version
 ```
@@ -249,19 +249,19 @@ rapira serve C:\app\rapira.toml
 {{< code-group >}}
 {{< code-tab label="Linux" >}}
 ```bash
-curl -LO https://github.com/rapira-rs/rapira/releases/download/v0.11.0/rapira-v0.11.0-SHA256SUMS.txt
-sha256sum -c --ignore-missing rapira-v0.11.0-SHA256SUMS.txt
+curl -LO https://github.com/rapira-rs/rapira/releases/download/v0.12.0/rapira-v0.12.0-SHA256SUMS.txt
+sha256sum -c --ignore-missing rapira-v0.12.0-SHA256SUMS.txt
 ```
 {{< /code-tab >}}
 {{< code-tab label="macOS" >}}
 ```bash
-curl -LO https://github.com/rapira-rs/rapira/releases/download/v0.11.0/rapira-v0.11.0-SHA256SUMS.txt
-grep rapira-v0.11.0-php8.6-macos-aarch64.tar.gz rapira-v0.11.0-SHA256SUMS.txt | shasum -a 256 -c
+curl -LO https://github.com/rapira-rs/rapira/releases/download/v0.12.0/rapira-v0.12.0-SHA256SUMS.txt
+grep rapira-v0.12.0-php8.6-macos-aarch64.tar.gz rapira-v0.12.0-SHA256SUMS.txt | shasum -a 256 -c
 ```
 {{< /code-tab >}}
 {{< code-tab label="Windows" >}}
 ```powershell
-$file = "rapira-v0.11.0-php8.6-windows-x86_64.zip"
+$file = "rapira-v0.12.0-php8.6-windows-x86_64.zip"
 $expected = "<sha256-from-download-page>"
 if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $expected) { throw "Checksum mismatch" }
 ```

@@ -19,10 +19,6 @@ future_sub = "Planificado después de v0.14.0"
 shipped_heading = "Publicado recientemente"
 shipped_all = "Todas las versiones"
 
-[items.client_kv]
-title = "API de plugins cliente y plugin KV"
-description = "Añadir plugins cliente sin pool mediante `Rapira\\get_client()` en todos los modos de ejecución. Publicar un plugin clave-valor con driver en memoria y soporte para backends externos."
-
 [items.lock_plugin]
 title = "Plugin de bloqueos distribuidos"
 description = "Ofrecer un cliente de bloqueos basados en concesiones con renovación de TTL y adquisición no bloqueante. Incluir drivers en memoria y Redis para coordinación entre nodos e idempotencia."
@@ -54,6 +50,14 @@ description = "Gestionar conexiones WebSocket directamente en Rust y añadir un 
 [items.nonblocking_io]
 title = "E/S de PHP no bloqueante"
 description = "Suspender PHP Fibers durante esperas de base de datos y red mediante hooks de E/S del host para que un hilo worker atienda otro trabajo."
+
+[items.dev_reload]
+title = "Observador de archivos en modo dev y recarga automática"
+description = "Vigilar los archivos de la aplicación durante el desarrollo local y recargar automáticamente los pools de workers PHP cuando cambien archivos fuente o plantillas."
+
+[shipped.v0_12_0]
+title = "Plugin clave-valor, CLI rapira php, streaming en flush(), PGO e imágenes Alpine"
+description = "Almacenamiento clave-valor nativo con drivers en memoria y Redis/Valkey, handles compartidos Rapira\\Future, timeouts por handle, el subcomando CLI rapira php, streaming en flush() para modos Classic y Worker, compilaciones Linux x86_64 y arm64 con PGO e imágenes Docker Alpine musl multiarquitectura con procedencia SLSA."
 
 [shipped.v0_11_0]
 title = "Trazas OpenTelemetry nativas y dispatchers concurrentes con Fibers"

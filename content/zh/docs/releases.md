@@ -5,6 +5,33 @@ description: "Rapira 各版本的重要变更、破坏性变更、升级指南�
 
 打开[下载页](/zh/download/)获取 Linux、macOS 和 Windows 的二进制文件、软件包和 SHA-256 校验和。
 
+## v0.12.0 {#v0-12-0}
+
+Rapira v0.12.0 新增带内存和 Redis/Valkey 驱动的原生键值存储、共享异步句柄 `Rapira\Future` 以及 `rapira php` CLI 子命令。该版本还新增 Classic 和 Worker 模式的 `flush()` 流式输出、Linux `x86_64` 与 `arm64` 的 PGO 发布构建、带 SLSA 溯源证明的多架构 Alpine musl Docker 镜像、符合 RFC 9110 的直接静态文件服务，以及启动时提升 `RLIMIT_NOFILE`。
+
+### 键值存储、`Rapira\Future` 与单句柄超时 {#v0-12-0-kv icon="layers" badge="major"}
+
+在 `rapira.toml` 的 `[kv.<name>]` 小节中使用内置 `memory` 或 `redis`（独立、Cluster 与 Sentinel）驱动配置命名存储，并在 Classic、Worker 或 Dispatcher 模式中通过 `\Rapira\Kv\get_client()` 访问。每个存储操作都返回一个 `\Rapira\Future`（`isComplete()` 与 `await()`），`KvStorage::withTimeout(?int $timeout)` 会从调用开始对连接、重连和响应全程设置超时。请参阅[键值存储](/zh/docs/kv/)与[`[kv]` 小节](/zh/docs/configuration/#kv)。
+
+### 内置 `rapira php` CLI 子命令 {#v0-12-0-cli icon="package" badge="major"}
+
+使用 `rapira php [-c PATH] [-n] [-d KEY=VAL] <SCRIPT> [ARGS...]` 在经典模式（`PHP_SAPI === "cli"`）下运行独立 CLI 脚本，使用标准 CLI INI 默认值且不注册服务器插件类。请参阅[运行 PHP CLI 命令](/zh/docs/cli/#php-cli)。
+
+### Classic 与 Worker 模式下的 `flush()` 流式输出 {#v0-12-0-flush icon="stream"}
+
+在 Classic 或 Worker 模式下调用 `\flush()` 会立即提交响应头并按块流式输出，支持 64 KiB 写入合并、`Content-Length` 校验和客户端断开中止处理，同时对未刷新响应保留零拷贝缓冲。请参阅[响应传输](/zh/docs/http/#response-transmission)与[流式输出与大响应](/zh/docs/classic/#large-responses)。
+
+### Linux PGO 构建、Alpine musl 镜像与 SLSA 溯源证明 {#v0-12-0-packages icon="bolt"}
+
+Linux `x86_64` 和 `arm64` 发布二进制文件（动态与静态）以及 Debian Trixie/Distroless Docker 镜像现已启用原生 Profile-Guided Optimization。多架构（`amd64` 与 `arm64`）Alpine musl 镜像（`php8.4-alpine`、`php8.5-alpine`、`php8.6-alpine`）通过 Docker Bake 加入 Debian Trixie 和 Distroless 矩阵，并将已签名的 SLSA v1.0 构建溯源证明推送至 GHCR。请参阅 [Docker](/zh/docs/intro/installation/#docker) 与[校验和验证](/zh/docs/intro/installation/#verifying-checksums)。
+
+### 运行时、HTTP、静态文件、gRPC 与 OpenTelemetry 改进 {#v0-12-0-fixes icon="package"}
+
+- **启动提升 `RLIMIT_NOFILE` 与 `EMFILE` 日志：**在 Unix 启动时将软文件描述符上限提升至最高 `min(rlim_max, 524288)` 且不会降低更高的限制，并以 `error` 级别限频记录 `accept` 中的 `EMFILE`/`ENFILE` 耗尽。
+- **直接 RFC 9110 静态文件服务：**使用直接服务替换 `tower-http::ServeDir`，提供基于内容哈希的强 ETag、可复用字节范围缓冲区以及所选响应校验。
+- **HTTP、上传与 gRPC 加固：**在 Dispatcher 完成交换前保留上传临时文件，批量解析 multipart（批量吞吐量提升 `+274%`），拒绝重复的 multipart 参数，支持超过 4 GiB 的 multipart 偏移量，在 4 MiB 消息限制内允许 5 字节 gRPC 帧前缀，并在响应编码阶段持续执行截止时间。
+- **PID 文件、Unix 套接字、VFS 与 OpenTelemetry：**锁定 PID 文件并串行化 Unix 套接字启动，隔离每个句柄的 `php://input` 游标，对齐 `/app` VFS 的 `glob()` 并移除 `php_strlcat` 以兼容 glibc 2.38+，在停止截止时间内完成待处理的 OTLP span 导出，并将 `rustls` TLS 从 `ring` 切换到 `aws-lc-rs`。
+
 ## v0.11.0 {#v0-11-0}
 
 Rapira v0.11.0 新增原生 OpenTelemetry 追踪及 PHP span 导出，并允许每个 HTTP 或 gRPC dispatcher worker 线程借助 PHP Fibers 同时处理最多 128 个并发工作单元。该版本还移除了非线程安全（NTS）PHP 支持、移除 Oniguruma（`--disable-mbregex`）、采用 C23、限制 Connect JSON 解码内存并提升了静态文件缓存未命中的吞吐量。

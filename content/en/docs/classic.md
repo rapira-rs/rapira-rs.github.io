@@ -7,7 +7,7 @@ Classic mode runs a standard PHP entry script such as `public/index.php` in a fr
 
 ## New state for each request
 
-Each request runs a full PHP request cycle: initialization, script execution, and shutdown. PHP discards globals, static properties, the dependency injection container, and ORM identity maps before the next request. Persistent connections and extension state remain on the worker thread.
+Each request runs a full PHP request cycle: initialization, script execution, and shutdown. PHP discards globals, static properties, the dependency injection container, ORM identity maps, and `ini_set()` changes before the next request. Persistent connections and extension state remain on the worker thread.
 
 Each request starts in the resolved entry script directory. At the end of a request, PHP restores the directory saved before running the entry script (usually the server startup directory). PHP then runs shutdown callbacks and final destructors. Use absolute paths such as `__DIR__ . '/var/last.log'` in shutdown code.
 

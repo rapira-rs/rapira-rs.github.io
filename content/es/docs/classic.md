@@ -7,7 +7,7 @@ El modo Classic ejecuta un script de entrada PHP estándar como `public/index.ph
 
 ## Estado nuevo en cada petición
 
-Cada petición ejecuta un ciclo completo de petición PHP: inicialización, ejecución del script y cierre. PHP descarta las variables globales, las propiedades estáticas, el contenedor de inyección de dependencias y los mapas de identidad del ORM antes de la siguiente petición. Las conexiones persistentes y el estado de las extensiones permanecen en el hilo worker.
+Cada petición ejecuta un ciclo completo de petición PHP: inicialización, ejecución del script y cierre. PHP descarta las variables globales, las propiedades estáticas, el contenedor de inyección de dependencias, los mapas de identidad del ORM y los cambios de `ini_set()` antes de la siguiente petición. Las conexiones persistentes y el estado de las extensiones permanecen en el hilo worker.
 
 Cada petición comienza en el directorio resuelto del script de entrada. Al final de una petición, PHP restaura el directorio guardado antes de ejecutar el script de entrada (normalmente el directorio de arranque del servidor). Después PHP ejecuta los callbacks de shutdown y los destructores finales. Usa rutas absolutas como `__DIR__ . '/var/last.log'` en el código de shutdown.
 

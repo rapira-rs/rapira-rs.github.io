@@ -19,10 +19,6 @@ future_sub = "Planned after v0.14.0"
 shipped_heading = "Recently shipped"
 shipped_all = "All releases"
 
-[items.client_kv]
-title = "Client plugin API and KV plugin"
-description = "Add pool-less client plugins through `Rapira\\get_client()` across all execution modes. Ship a key-value plugin with an in-memory driver and external backend support."
-
 [items.lock_plugin]
 title = "Distributed lock plugin"
 description = "Provide a lease-based lock client with TTL renewal and non-blocking acquire. Ship in-memory and Redis drivers for multi-node coordination and idempotency."
@@ -54,6 +50,14 @@ description = "Manage WebSocket connections directly in Rust and add a pub/sub b
 [items.nonblocking_io]
 title = "Non-blocking PHP I/O"
 description = "Suspend PHP Fibers during database and network waits through host I/O hooks so one worker thread serves other work."
+
+[items.dev_reload]
+title = "Dev mode file watcher and auto-reload"
+description = "Watch application files during local development and reload PHP worker pools automatically when source files or templates change."
+
+[shipped.v0_12_0]
+title = "Key-value plugin, rapira php CLI, flush() streaming, PGO, and Alpine images"
+description = "Native key-value storage with memory and Redis/Valkey drivers, shared Rapira\\Future handles, per-handle timeouts, the rapira php CLI subcommand, Classic and Worker flush() streaming, Linux x86_64 and arm64 PGO builds, and multi-arch Alpine musl Docker images with SLSA provenance."
 
 [shipped.v0_11_0]
 title = "Native OpenTelemetry tracing and concurrent Fiber dispatchers"

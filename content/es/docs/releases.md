@@ -5,6 +5,33 @@ description: "Novedades de las versiones, cambios incompatibles, guías de actua
 
 Abre la página [Descargar](/es/download/) para obtener binarios, paquetes y sumas de verificación SHA-256 para Linux, macOS y Windows.
 
+## v0.12.0 {#v0-12-0}
+
+Rapira v0.12.0 añade almacenamiento clave-valor nativo con drivers en memoria y Redis/Valkey, el handle asíncrono compartido `Rapira\Future` y el subcomando CLI `rapira php`. También añade streaming en `flush()` para los modos Classic y Worker, compilaciones Linux `x86_64` y `arm64` con PGO, imágenes Docker Alpine musl multiarquitectura con procedencia SLSA, servicio directo de archivos estáticos RFC 9110 y elevación de `RLIMIT_NOFILE` al arrancar.
+
+### Almacenamiento clave-valor, `Rapira\Future` y timeouts por handle {#v0-12-0-kv icon="layers" badge="major"}
+
+Configura almacenamientos con nombre bajo `[kv.<name>]` en `rapira.toml` con los drivers integrados `memory` o `redis` (independiente, Cluster y Sentinel) y accede a ellos desde Classic, Worker o Dispatcher mediante `\Rapira\Kv\get_client()`. Cada operación devuelve un `\Rapira\Future` (`isComplete()` y `await()`), y `KvStorage::withTimeout(?int $timeout)` limita las operaciones desde su invocación a través de conexión, reconexión y respuesta. Consulta [Almacenamiento clave-valor](/es/docs/kv/) y [La sección `[kv]`](/es/docs/configuration/#kv).
+
+### Subcomando CLI integrado `rapira php` {#v0-12-0-cli icon="package" badge="major"}
+
+Ejecuta scripts CLI independientes con `rapira php [-c PATH] [-n] [-d KEY=VAL] <SCRIPT> [ARGS...]` en modo clásico (`PHP_SAPI === "cli"`) con valores INI estándar de CLI y sin clases de plugins de servidor. Consulta [Ejecutar comandos PHP CLI](/es/docs/cli/#php-cli).
+
+### Salida en streaming con `flush()` en los modos Classic y Worker {#v0-12-0-flush icon="stream"}
+
+Llamar a `\flush()` en modo Classic o Worker envía las cabeceras y transmite la salida por fragmentos con agrupación de escrituras de 64 KiB, control de `Content-Length` y gestión de desconexión del cliente, manteniendo el buffering de copia cero para respuestas sin `flush()`. Consulta [Transmisión de la respuesta](/es/docs/http/#response-transmission) y [Streaming y respuestas grandes](/es/docs/classic/#large-responses).
+
+### Compilaciones Linux con PGO, imágenes Alpine musl y procedencia SLSA {#v0-12-0-packages icon="bolt"}
+
+Los binarios de lanzamiento para Linux `x86_64` y `arm64` (dinámicos y estáticos) y las imágenes Docker Debian Trixie/Distroless ahora se compilan con Profile-Guided Optimization nativa. Las imágenes multiarquitectura (`amd64` y `arm64`) Alpine musl (`php8.4-alpine`, `php8.5-alpine`, `php8.6-alpine`) se suman a Debian Trixie y Distroless mediante Docker Bake, con atestaciones de procedencia SLSA v1.0 firmadas y publicadas en GHCR. Consulta [Docker](/es/docs/intro/installation/#docker) y [Verificar sumas de comprobación](/es/docs/intro/installation/#verifying-checksums).
+
+### Mejoras de runtime, HTTP, archivos estáticos, gRPC y OpenTelemetry {#v0-12-0-fixes icon="package"}
+
+- **Elevación de `RLIMIT_NOFILE` al arrancar y registro de `EMFILE`:** Eleva el límite blando de descriptores de archivo hasta `min(rlim_max, 524288)` en el arranque Unix sin reducir límites superiores y registra el agotamiento `EMFILE`/`ENFILE` en `accept` con nivel `error` y límite de frecuencia.
+- **Servicio directo de archivos estáticos RFC 9110:** Sustituye `tower-http::ServeDir` por servicio directo, ETags fuertes basados en hash de contenido, búferes reutilizables de rangos de bytes y validación de la respuesta seleccionada.
+- **Endurecimiento de HTTP, subidas y gRPC:** Mantiene vivos los archivos de spool hasta que Dispatcher finaliza el intercambio, agrupa el análisis multiparte (`+274%` de rendimiento por lotes), rechaza parámetros multiparte repetidos, admite desplazamientos multiparte superiores a 4 GiB, permite el prefijo de trama gRPC de 5 bytes dentro del límite de mensaje de 4 MiB y aplica los plazos hasta codificar la respuesta.
+- **Pidfiles, sockets Unix, VFS y OpenTelemetry:** Bloquea los pidfiles y serializa el arranque de sockets Unix, aísla cursores de `php://input` por handle, alinea `glob()` del VFS `/app` y elimina `php_strlcat` para compatibilidad con glibc 2.38+, termina las exportaciones de spans OTLP pendientes dentro del plazo de parada y cambia el TLS de `rustls` de `ring` a `aws-lc-rs`.
+
 ## v0.11.0 {#v0-11-0}
 
 Rapira v0.11.0 añade trazado nativo de OpenTelemetry con exportación de spans desde PHP y permite que cada hilo worker de los dispatchers HTTP y gRPC gestione hasta 128 unidades concurrentes con PHP Fibers. También elimina el soporte para PHP non-thread-safe (NTS), retira Oniguruma (`--disable-mbregex`), adopta C23, acota la memoria de decodificación de Connect JSON y acelera los fallos de caché en archivos estáticos.

@@ -1,4 +1,4 @@
-current_release = "v0.11.0"
+current_release = "v0.12.0"
 milestones_url = "https://github.com/rapira-rs/rapira/milestones"
 issues_url = "https://github.com/rapira-rs/rapira/issues"
 
@@ -14,13 +14,13 @@ href = "#shipped"
 
 [[rail]]
 version = "v0.12.0"
-status = "in_progress"
-href = "#active"
+status = "shipped"
+href = "#shipped"
 
 [[rail]]
 version = "v0.13.0"
-status = "planned"
-href = "#planned"
+status = "in_progress"
+href = "#active"
 
 [[rail]]
 version = "v0.14.0"
@@ -33,25 +33,39 @@ status = "future"
 href = "#future"
 
 [active]
-version = "v0.12.0"
-milestone_url = "https://github.com/rapira-rs/rapira/milestone/7"
+version = "v0.13.0"
+milestone_url = "https://github.com/rapira-rs/rapira/milestone/8"
 
   [[active.items]]
-  id = "client_kv"
-  status = "in_progress"
-  version = "v0.12.0"
-  milestone_url = "https://github.com/rapira-rs/rapira/milestone/7"
-  issues = [365]
-
-[planned]
-range = "v0.13.0 - v0.14.0"
-
-  [[planned.items]]
   id = "lock_plugin"
-  status = "planned"
+  status = "in_progress"
   version = "v0.13.0"
   milestone_url = "https://github.com/rapira-rs/rapira/milestone/8"
   issues = [366]
+
+  [[active.items]]
+  id = "tls_http2_http3"
+  status = "in_progress"
+  version = "v0.13.0"
+  milestone_url = "https://github.com/rapira-rs/rapira/milestone/8"
+  issues = [139, 377, 378, 70]
+
+  [[active.items]]
+  id = "early_hints"
+  status = "in_progress"
+  version = "v0.13.0"
+  milestone_url = "https://github.com/rapira-rs/rapira/milestone/8"
+  issues = [126]
+
+  [[active.items]]
+  id = "dev_reload"
+  status = "in_progress"
+  version = "v0.13.0"
+  milestone_url = "https://github.com/rapira-rs/rapira/milestone/8"
+  issues = [373]
+
+[planned]
+range = "v0.14.0"
 
   [[planned.items]]
   id = "jobs_plugin"
@@ -69,20 +83,19 @@ id = "queue_drivers"
 issues = [371, 370, 369]
 
 [[future]]
-id = "tls_http2_http3"
-issues = [139, 377, 378, 70]
-
-[[future]]
-id = "early_hints"
-issues = [126]
-
-[[future]]
 id = "websockets_broadcast"
 issues = [66, 163]
 
 [[future]]
 id = "nonblocking_io"
 issues = [375]
+
+[[shipped]]
+id = "v0_12_0"
+version = "v0.12.0"
+date = "2026-12"
+release_doc = "/docs/releases"
+release_anchor = "v0-12-0"
 
 [[shipped]]
 id = "v0_11_0"

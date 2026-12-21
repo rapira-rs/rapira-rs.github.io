@@ -19,10 +19,6 @@ future_sub = "计划于 v0.14.0 之后"
 shipped_heading = "近期已发布"
 shipped_all = "所有版本"
 
-[items.client_kv]
-title = "客户端插件 API 与 KV 插件"
-description = "在所有执行模式下通过 `Rapira\\get_client()` 支持无池客户端插件。提供键值存储插件，内置内存驱动并支持外部存储后端。"
-
 [items.lock_plugin]
 title = "分布式锁插件"
 description = "提供基于租约的锁客户端，支持 TTL 续期与非阻塞获取。提供内存和 Redis 驱动，用于多节点协调与幂等控制。"
@@ -54,6 +50,14 @@ description = "在 Rust 中直接管理 WebSocket 连接，并新增用于实时
 [items.nonblocking_io]
 title = "非阻塞 PHP I/O"
 description = "通过宿主 I/O 钩子在数据库和网络等待期间挂起 PHP Fibers，让单个 worker 线程继续处理其他任务。"
+
+[items.dev_reload]
+title = "开发模式文件监听与自动重载"
+description = "在本地开发期间监听应用文件，并在源码或模板更改时自动重载 PHP worker 线程池。"
+
+[shipped.v0_12_0]
+title = "键值存储插件、rapira php CLI、flush() 流式输出、PGO 与 Alpine 镜像"
+description = "提供带内存和 Redis/Valkey 驱动的原生键值存储、共享 Rapira\\Future 句柄、单句柄超时、rapira php CLI 子命令、Classic 和 Worker 模式的 flush() 流式输出、Linux x86_64 和 arm64 PGO 构建，以及带 SLSA 溯源证明的多架构 Alpine musl Docker 镜像。"
 
 [shipped.v0_11_0]
 title = "原生 OpenTelemetry 追踪与基于 Fiber 的并发 Dispatcher"

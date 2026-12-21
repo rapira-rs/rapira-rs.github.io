@@ -96,6 +96,10 @@ key = "sidebar_group_running"
   page = "/docs/deployment"
   key = "sidebar_deployment"
 
+  [[groups.items]]
+  page = "/docs/privacy"
+  key = "sidebar_privacy"
+
 [[groups]]
 key = "sidebar_group_frameworks"
 

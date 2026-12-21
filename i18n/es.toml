@@ -65,6 +65,7 @@ sidebar_observability = "Métricas y comprobaciones de estado"
 sidebar_opentelemetry = "OpenTelemetry"
 sidebar_packing = "Empaquetar una aplicación"
 sidebar_deployment = "En producción"
+sidebar_privacy = "Privacidad"
 
 sidebar_group_frameworks = "Integración con frameworks"
 sidebar_frameworks_overview = "Visión general"

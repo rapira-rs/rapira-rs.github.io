@@ -62,9 +62,24 @@ The `[http.uploads]` table applies only to Dispatcher mode. Rapira rejects it in
 
 Rapira initializes PHP once before workers start, so all worker threads share one OPcache memory region. With OPcache enabled, requests reuse compiled bytecode instead of recompiling unchanged scripts. See [Running in production](/docs/deployment) for OPcache reload rules.
 
-## Large responses
+## Streaming and large responses {#large-responses}
 
-Classic mode buffers the complete response in memory until the script ends or calls `rapira_finish_request()`, up to a 1 GiB cap. PHP `flush()` does not stream data to the client. For large files or streaming responses, use [Dispatcher mode](/docs/dispatcher#send-a-file) (`Exchange::writeBody()` with `$eos = false`, or `Exchange::sendFile()`) or a reverse proxy header such as nginx `X-Accel-Redirect`. See [Response transmission](/docs/http#response-transmission).
+Classic mode buffers an unflushed response in memory until the script ends or calls `rapira_finish_request()`, up to a 1 GiB cap. Call `flush()` to send headers immediately and stream chunks without hitting the 1 GiB cap. Enabling `ob_implicit_flush(true)` flushes after each output write.
+
+```php
+<?php
+// stream.php
+header('Content-Type: text/event-stream');
+header('Cache-Control: no-cache');
+
+for ($i = 1; $i <= 3; $i++) {
+    echo "data: event {$i}\n\n";
+    flush();
+    sleep(1);
+}
+```
+
+When PHP output buffering is active (`ob_start()`), call `ob_flush()` before `flush()`. For zero-copy file streaming (`Exchange::sendFile()`), use [Dispatcher mode](/docs/dispatcher#send-a-file) or a reverse proxy header such as `X-Accel-Redirect`. See [Response transmission](/docs/http#response-transmission).
 
 ## Classic versus Worker mode
 

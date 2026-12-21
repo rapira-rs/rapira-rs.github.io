@@ -65,6 +65,7 @@ sidebar_observability = "指标和健康检查"
 sidebar_opentelemetry = "OpenTelemetry"
 sidebar_packing = "打包应用"
 sidebar_deployment = "生产环境部署"
+sidebar_privacy = "隐私"
 
 sidebar_group_frameworks = "框架集成"
 sidebar_frameworks_overview = "概览"

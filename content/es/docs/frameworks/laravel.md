@@ -116,7 +116,7 @@ Las sesiones de Laravel y los tokens CSRF funcionan mediante el driver de sesió
 
 ## Respuestas
 
-El bridge admite respuestas con búfer, respuestas en streaming (`response()->stream()`) y respuestas de archivo (`response()->download()` / `response()->file()`, enviadas mediante `Exchange::sendFile()` en modo Dispatcher con respaldo en PHP). El streaming incremental de fragmentos con `ob_flush()`/`flush()` requiere modo Dispatcher; los modos Classic y Worker almacenan en búfer toda la respuesta hasta que el handler termina o llama a `rapira_finish_request()`. La salida `echo` de controladores se imprime antes del cuerpo en respuestas con búfer y en streaming.
+El bridge admite respuestas con búfer, respuestas en streaming (`response()->stream()`) y respuestas de archivo (`response()->download()` / `response()->file()`, enviadas mediante `Exchange::sendFile()` en modo Dispatcher con respaldo en PHP). Llama a `ob_flush()` y `flush()` dentro de un callback en streaming para enviar fragmentos de forma incremental en los tres modos. La salida `echo` de controladores se imprime antes del cuerpo en respuestas con búfer y en streaming.
 
 En los modos Classic y Worker, el bridge llama a [`rapira_finish_request()`](/es/docs/http#finishing-the-response-early) tras enviar la respuesta. El middleware terminable y la limpieza de Octane se ejecutan después de que el cliente reciba el cuerpo.
 

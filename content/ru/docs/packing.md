@@ -37,7 +37,7 @@ Rapira проверяет `rapira.toml` перед записью и требу�
 > [!NOTE]
 > `rapira pack` встраивает приложение в базовый бинарник и не встраивает разделяемые библиотеки. Передайте [статический релизный бинарник для Linux](/ru/docs/intro/installation/#static-linux) в `--base` для получения одного самодостаточного файла со встроенным PHP. Если базовый бинарник динамически слинкован с `libphp.so`, держите соответствующую `libphp.so` на хосте. Либо запускайте его в образе `ghcr.io/rapira-rs/rapira` с той же минорной версией PHP и библиотекой C.
 >
-> На Windows держите `php8ts.dll` и её DLL времени выполнения рядом с упакованным исполняемым файлом или в `PATH`. Держите `ext\` рядом с упакованным исполняемым файлом либо задайте абсолютный путь `extension_dir` в `--php-ini` или `PHPRC`. PHP не ищет расширения в `PATH`. Установите соответствующий [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) на целевом хосте.
+> На Windows держите `php8ts.dll` и её DLL времени выполнения рядом с упакованным исполняемым файлом или в `PATH`. Держите `ext\` рядом с упакованным исполняемым файлом. Иначе задайте абсолютный путь `extension_dir` в файле `php.ini`, который встраивает `--php-ini` или выбирает `PHPRC`. PHP не ищет расширения в `PATH`. Установите соответствующий [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) на целевом хосте.
 
 ## Поддерживаемые цели и ограничения бандла
 

@@ -37,7 +37,7 @@ Si `--output` queda dentro de `APP_DIR`, Rapira lo omite automáticamente para n
 > [!NOTE]
 > `rapira pack` incrusta tu aplicación en el binario base y no incluye bibliotecas compartidas. Pasa un [binario estático de release para Linux](/es/docs/intro/installation/#static-linux) a `--base` para obtener un único archivo autocontenido con PHP incrustado. Si el binario base se enlaza dinámicamente a `libphp.so`, mantén el `libphp.so` correspondiente en el host. Como alternativa, ejecútalo en una imagen `ghcr.io/rapira-rs/rapira` con la misma versión menor de PHP y biblioteca C.
 >
-> En Windows, mantén `php8ts.dll` y sus DLL de ejecución junto al ejecutable empaquetado o en `PATH`. Mantén `ext\` junto al ejecutable empaquetado, o define un `extension_dir` absoluto en `--php-ini` o `PHPRC`. PHP no busca extensiones en `PATH`. Instala el [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) correspondiente en el host de destino.
+> En Windows, mantén `php8ts.dll` y sus DLL de ejecución junto al ejecutable empaquetado o en `PATH`. Mantén `ext\` junto al ejecutable empaquetado. De lo contrario, define un `extension_dir` absoluto en el archivo `php.ini` que incrusta `--php-ini` o selecciona `PHPRC`. PHP no busca extensiones en `PATH`. Instala el [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) correspondiente en el host de destino.
 
 ## Destinos compatibles y límites del paquete
 

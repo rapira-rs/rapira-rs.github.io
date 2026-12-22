@@ -37,7 +37,7 @@ Jeśli `--output` leży wewnątrz `APP_DIR`, Rapira pomija go automatycznie, aby
 > [!NOTE]
 > `rapira pack` osadza Twoją aplikację w bazowym pliku binarnym i nie dołącza bibliotek współdzielonych. Przekaż [statyczną binarkę wydania dla Linuksa](/pl/docs/intro/installation/#static-linux) do `--base`, aby uzyskać jeden samowystarczalny plik z osadzonym PHP. Jeśli bazowy plik binarny linkuje się dynamicznie z `libphp.so`, utrzymuj pasującą `libphp.so` na hoście. Możesz też uruchamiać go w obrazie `ghcr.io/rapira-rs/rapira` z tą samą wersją pomocniczą PHP i biblioteką C.
 >
-> Na Windowsie trzymaj `php8ts.dll` i jej biblioteki DLL czasu wykonania obok spakowanego pliku wykonywalnego lub w `PATH`. Trzymaj `ext\` obok spakowanego pliku wykonywalnego albo ustaw bezwzględną ścieżkę `extension_dir` w `--php-ini` lub `PHPRC`. PHP nie szuka rozszerzeń w `PATH`. Zainstaluj pasujący pakiet [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) na hoście docelowym.
+> Na Windowsie trzymaj `php8ts.dll` i jej biblioteki DLL czasu wykonania obok spakowanego pliku wykonywalnego lub w `PATH`. Trzymaj `ext\` obok spakowanego pliku wykonywalnego. W przeciwnym razie ustaw bezwzględną ścieżkę `extension_dir` w pliku `php.ini`, który osadza `--php-ini` lub wskazuje `PHPRC`. PHP nie szuka rozszerzeń w `PATH`. Zainstaluj pasujący pakiet [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) na hoście docelowym.
 
 ## Obsługiwane cele i limity paczki
 

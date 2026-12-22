@@ -24,7 +24,7 @@ Run the packed executable with no arguments:
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `APP_DIR` | required | Directory containing the PHP application and `rapira.toml`. |
-| `-o, --output <PATH>` | required | Output executable path. Rapira writes the binary atomically with mode `0755`. |
+| `-o, --output <PATH>` | required | Output executable path. Rapira writes the binary atomically (with mode `0755` on Linux and macOS). |
 | `--base <BINARY>` | running `rapira` | Clean `rapira` executable to embed the bundle into. |
 | `--config <REL>` | `rapira.toml` | Path to `rapira.toml` relative to `APP_DIR`. |
 | `--php-ini <REL>` | unset | Optional `php.ini` path relative to `APP_DIR`. |
@@ -36,12 +36,16 @@ If `--output` lies inside `APP_DIR`, Rapira skips it automatically so it does no
 
 > [!NOTE]
 > `rapira pack` embeds your application into the base binary and does not bundle shared libraries. Pass a [static Linux release binary](/docs/intro/installation/#static-linux) to `--base` for a single self-contained file with PHP embedded. If the base binary links dynamically to `libphp.so`, keep the matching `libphp.so` on the host. Alternatively, run it in a `ghcr.io/rapira-rs/rapira` image with the same PHP minor version and C library.
+>
+> On Windows, keep `php8ts.dll` and its runtime DLLs beside the packed executable or on `PATH`. Keep `ext\` beside the packed executable. Otherwise, set an absolute `extension_dir` in the `php.ini` file that `--php-ini` embeds or `PHPRC` selects. PHP does not search `PATH` for extensions. Install the matching [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) on the target host.
 
 ## Supported targets and bundle limits
 
-On Linux and macOS, `rapira pack` supports **64-bit ELF** and **64-bit little-endian Mach-O** executables.
+`rapira pack` supports **64-bit ELF** (Linux), **64-bit little-endian Mach-O** (macOS), and **64-bit PE (`PE64`)** (Windows x64 and ARM64) executables.
 
 On macOS, Rapira places the bundle inside `__LINKEDIT` before `LC_CODE_SIGNATURE` and writes an ad-hoc SHA-256 signature so the binary runs without an extra signing step. It keeps `LC_SYMTAB` aligned with the signature boundary so `codesign --force` preserves the bundle.
+
+On Windows, Rapira appends the bundle as a `PE64` overlay trailer and strips any existing Authenticode signature table before embedding. You can sign the packed executable with Authenticode after packing because Rapira locates the trailer before `IMAGE_DIRECTORY_ENTRY_SECURITY`.
 
 Bundle limits and checks:
 

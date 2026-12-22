@@ -37,13 +37,13 @@ A configuration file with `[kv]` alone fails startup; configure `[http]` or `[gr
 Rapira preserves the order of `[kv.<name>]` tables from `rapira.toml`. Calling `$client->getStorageNames()` returns the configured names in that exact order. See [The `[kv]` section](/docs/configuration/#kv) for the full TOML key schema.
 
 > [!WARNING]
-> Reload signals (`SIGUSR2`, `SIGHUP`) recycle PHP apps without reloading `[kv]` settings. Restart Rapira after editing `[kv.<name>]` in `rapira.toml`.
+> On Linux and macOS, reload signals (`SIGUSR2`, `SIGHUP`) recycle PHP apps without reloading `[kv]` settings. Restart Rapira after editing `[kv.<name>]` in `rapira.toml`.
 
 ## Drivers {#drivers}
 
 ### Memory driver {#driver-memory}
 
-The `memory` driver provides a process-wide in-memory key-value store shared across all PHP worker threads and pools. Data persists across requests, app recycles (`max_requests`), and reloads (`SIGUSR2`, `SIGHUP`), and resets when the server restarts.
+The `memory` driver provides a process-wide in-memory key-value store shared across all PHP worker threads and pools. Data persists across requests, app recycles (`max_requests`), and Linux or macOS reloads (`SIGUSR2`, `SIGHUP`), and resets when the server restarts.
 
 ```toml
 [kv.cache]
@@ -61,7 +61,7 @@ When `value_limit_mb` is unset, Rapira subtracts `key_limit_bytes` and `128` byt
 
 Reads on `get()`, `getMany()`, `has()`, and `setTtl()` reject expired keys lazily. When `sweep_interval_sec` is positive, a background task periodically scans the store to reclaim unread expired entries.
 
-Memory operations execute synchronously in process memory and return already-completed `Rapira\Future` objects. Configuring only `memory` storages does not start a multi-threaded I/O runtime.
+Memory operations execute synchronously in process memory, ignore operation timeouts (`withTimeout()`), and return already-completed `Rapira\Future` objects. Configuring only `memory` storages does not start a multi-threaded I/O runtime.
 
 ### Redis driver {#driver-redis}
 
@@ -81,7 +81,7 @@ connect_timeout_ms = 2000
 resp3 = false
 ```
 
-Supported URL schemes are `redis://` (plain TCP), `rediss://` (TLS validated against bundled WebPKI root certificates), and `redis+unix://` (Unix domain socket, for example `redis+unix:///run/redis.sock`). Optional `username`, `password`, `db`, and `resp3` keys override fields parsed from `url`. Omitting `resp3` keeps any `?protocol=resp3` query parameter from `url`, while explicit `resp3 = false` forces RESP2.
+Supported URL schemes are `redis://` (plain TCP), `rediss://` (TLS with bundled WebPKI roots), and `redis+unix://` on Linux and macOS (for example `redis+unix:///run/redis.sock`). Windows rejects `redis+unix://` URLs at startup. Optional `username`, `password`, `db`, and `resp3` keys override fields parsed from `url`. Omitting `resp3` keeps any `?protocol=resp3` query parameter from `url`, while explicit `resp3 = false` forces RESP2.
 
 #### Cluster
 
@@ -150,7 +150,7 @@ Key and value rules enforced across all drivers:
 - **Synchronous validation:** Empty keys, keys longer than `key_limit_bytes`, values larger than `value_limit_mb`, and `$ttl < 1` throw `\ValueError` immediately before starting an operation. Non-string entries in `getMany()`, `deleteMany()`, or `setMany()` throw `\TypeError` immediately.
 - **Numeric PHP array keys:** PHP converts canonical decimal integer string keys (such as `"42"`) to `int` array keys in `getMany()` results. Passing PHP `int` keys to `setMany()` converts them to decimal strings.
 - **Backend errors:** Unreachable servers, protocol errors, and driver `timeout_ms` expirations reject the returned `Future` with `Rapira\Kv\Exception\StorageException` when `await()` runs.
-- **Per-handle timeouts:** `$storage->withTimeout($timeout)` returns a new handle whose operations time out after `$timeout` microseconds (`null` restores `timeout_ms`) while leaving the original handle unchanged. The timeout starts when you call the storage method (not when you call `await()`), covers connect, reconnect, and response, and rejects with `StorageException` (not `TimeoutException`).
+- **Per-handle timeouts:** `$storage->withTimeout($timeout)` returns a new handle with a `$timeout` microsecond operation limit (`null` restores `timeout_ms`) and leaves the original handle unchanged. The timeout starts when you call the storage method (not `await()`) and covers connect, reconnect, and response. Expired operations reject with `StorageException` (not `TimeoutException`). The `memory` driver executes inline and ignores this timeout.
 - **Failed writes:** If `set()`, `setMany()`, `delete()`, `deleteMany()`, `setTtl()`, or `clear()` throws `StorageException` (including a timeout or lost connection after send), the write outcome is unknown. The backend may have applied the write in full or in part; callers that must know must read back.
 
 ### Basic usage (Classic mode)
@@ -217,12 +217,12 @@ Key `Future` semantics:
 - **Retry after timeout:** When `$timeout` elapses, `await()` throws `Rapira\Exception\TimeoutException` while the underlying operation keeps running. You can call `await()` again on the same `Future` later.
 - **Idempotent `await()`:** Calling `await()` again on a settled `Future` returns the same value or rethrows the same exception object instance (`===`).
 - **Unawaited operations:** Calling a storage method starts the operation immediately, and it runs to completion even if you drop the `Future` without calling `await()`. Unawaited operations can outlive the current request, have no guaranteed relative completion order, and log failures on target `rapira` at `error` level with `plugin = "kv"`.
-- **PHP execution timers and watchdog:** `await()` pauses Linux per-thread PHP execution timers (`max_execution_time`), respects the remaining wall-clock budget, and wakes immediately when [`request_terminate_timeout_secs`](/docs/process-model/#pool-management) fires.
+- **PHP execution timers and watchdog:** `await()` pauses Linux per-thread PHP execution timers (`max_execution_time`) and respects the remaining wall-clock budget. On Windows, `max_execution_time` stays active during `await()`, and `await()` checks it every 10 ms. On all platforms, `await()` wakes immediately when [`request_terminate_timeout_secs`](/docs/process-model/#pool-management) fires.
 
 ## Logging and shutdown {#logging-and-shutdown}
 
 - **Log targets:** Storage startup messages (`info`), Sentinel primary refresh failures (`warn`), and driver shutdown warnings (`warn`) emit under the `kv` target. Unawaited `Future` failures emit under the `rapira` target at `error` level with `plugin = "kv"`. See [Logging](/docs/logging/#per-target-overrides).
-- **Graceful shutdown:** After PHP workers stop, Rapira drains in-flight `Future` operations and shuts down KV drivers within the remaining [`[server].stop_timeout_secs`](/docs/configuration/#server) budget. If the deadline expires with unfinished futures, Rapira logs a warning on the `rapira` target and exits. A second `SIGTERM` or `SIGINT` forces immediate exit with code `130`.
+- **Graceful shutdown:** After PHP workers stop, Rapira drains in-flight `Future` operations and shuts down KV drivers within the remaining [`[server].stop_timeout_secs`](/docs/configuration/#server) budget. If the deadline expires with unfinished futures, Rapira logs a warning on the `rapira` target and exits. A second `SIGTERM` or `SIGINT` (or `Ctrl-C` / `Ctrl-Break` on Windows) forces immediate exit with code `130`.
 
 <section class="faq-section">
 <details class="faq-item">

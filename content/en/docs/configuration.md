@@ -297,7 +297,7 @@ Configures named key-value storages accessed from PHP through `\Rapira\Kv\get_cl
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `driver` | string | required | Must be `"redis"`. |
-| `url` | string | unset | Standalone `redis://`, `rediss://`, or `redis+unix://` URL. |
+| `url` | string | unset | Standalone `redis://`, `rediss://`, or `redis+unix://` URL (`redis+unix://` is Linux and macOS only). |
 | `cluster` | list of strings | unset | Non-empty list of Redis Cluster seed URLs. |
 | `sentinel` | list of strings | unset | Non-empty list of Redis Sentinel URLs (requires `service_name`). |
 | `service_name` | string | unset | Sentinel primary service name (Sentinel mode only). |
@@ -317,7 +317,7 @@ Server-wide process settings. See [Running in production](/docs/deployment).
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `pidfile` | string | none | Regular file for the server PID. Relative paths start in the configuration file directory. If set, each running server on Linux and macOS needs a separate file. |
+| `pidfile` | string | none | Regular file for the server PID. Relative paths start in the configuration file directory. If set, each running server needs a separate file. |
 | `stop_timeout_secs` | integer | `30` | Total shutdown deadline in seconds (`1` through `86400`). |
 
 Connections drain for `stop_timeout_secs - 5` seconds, or half of `stop_timeout_secs` when below 10 seconds. Default `30` seconds gives 25 seconds for drain and 5 seconds for PHP shutdown.

@@ -1,6 +1,6 @@
 ---
 title: En producción
-description: Unidad systemd de producción en Linux, estructura de configuración, proxy inverso, recargas sin cortes, registros JSON, comprobaciones de estado, métricas y reciclaje de workers.
+description: Configuración de unidad systemd en Linux y servicio en Windows para producción, estructura de configuración, proxy inverso, recargas sin cortes, registros JSON, comprobaciones de estado, métricas y reciclaje de workers.
 ---
 
 Esta guía muestra un despliegue de producción en Linux usando systemd, un proxy inverso, registros JSON, sondas de estado y reciclaje de workers. Instala Rapira primero según [Instalación](/es/docs/intro/installation).
@@ -61,6 +61,14 @@ Todos los escuchas, sockets de cliente y workers de PHP ZTS comparten una misma 
 
 Para ejecutar múltiples aplicaciones en un host, usa una unidad plantilla como `rapira@.service` con `RuntimeDirectory=rapira-%i`. Da a cada instancia su propio archivo de configuración, dirección de escucha y rutas `/run/rapira-<instance>/` para sockets y pidfiles.
 
+## Servicio de Windows {#windows-service}
+
+Rapira se ejecuta en primer plano en Windows y se detiene con los eventos de control de consola `Ctrl-C` y `Ctrl-Break`. Usa un envoltorio de servicios de Windows como [WinSW](https://github.com/winsw/winsw) para ejecutar `rapira.exe serve` como servicio de Windows.
+
+Pasa la ruta absoluta a `rapira.toml` en el comando del servicio. Configura el envoltorio para enviar un evento de control de consola durante el apagado. Ajusta el tiempo de espera de parada del servicio por encima de `[server].stop_timeout_secs` para que Rapira termine de drenar las conexiones y apagar PHP.
+
+En Windows, reinicia el servicio para desplegar código o configuración nuevos porque no existen señales de recarga. Los listeners en Windows aceptan solo direcciones TCP (`host:port` o `:port`).
+
 ## Rutas de configuración
 
 Esta estructura coloca `rapira.toml` y `php.ini` en `/etc/rapira/` y define `PHPRC=/etc/rapira`. Un binario `rapira` sin empaquetar no tiene ruta de configuración compilada; pasa cualquier archivo a `rapira serve` y define `PHPRC` para que PHP encuentre `php.ini`. Consulta [Empaquetar una aplicación](/es/docs/packing) para incrustar configuración y código en un ejecutable.
@@ -111,9 +119,9 @@ stop_timeout_secs = 30
 kill -USR2 "$(cat /run/rapira/rapira.pid)"
 ```
 
-Rapira bloquea el archivo PID antes de iniciar PHP. Un segundo servidor no puede arrancar con el mismo archivo bloqueado. El archivo permanece vacío hasta que PHP se inicia. Rapira escribe entonces su PID.
+Rapira bloquea el archivo PID y borra cualquier contenido obsoleto antes de iniciar PHP. Un segundo servidor no puede arrancar con el mismo archivo bloqueado. En Windows, Rapira abre el archivo PID con uso compartido de solo lectura para que otras herramientas puedan leer el PID mientras bloquea escrituras simultáneas, eliminación y sustitución. El archivo permanece vacío hasta que PHP se inicia. Rapira escribe entonces su PID.
 
-Rapira elimina su archivo PID en apagados normales y salidas directas del host (`70`, `101`, `124`, `130`). Si sustituyes el archivo, Rapira conserva el nuevo. Tras `SIGKILL`, un fallo o un corte eléctrico, el siguiente arranque puede reutilizar el archivo desbloqueado.
+Rapira elimina su archivo PID en apagados normales y salidas directas del host (`70`, `101`, `124`, `130`). En Linux y macOS, si sustituyes el archivo, Rapira conserva el nuevo. Tras `SIGKILL`, una finalización forzada externa en Windows, un fallo o un corte eléctrico, el siguiente arranque limpia y reutiliza el archivo desbloqueado.
 
 `stop_timeout_secs` (por defecto `30` s) limita el apagado total (el drenaje recibe `stop_timeout_secs - 5` s, o la mitad cuando es inferior a `10` s). Configura `TimeoutStopSec` de systemd por encima de `stop_timeout_secs`.
 

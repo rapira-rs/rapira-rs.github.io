@@ -1,6 +1,6 @@
 ---
 title: 生产环境部署
-description: 生产环境 Linux systemd unit、配置目录布局、反向代理、零停机重载、JSON 日志、健康检查、指标与 worker 回收。
+description: 生产环境 Linux systemd unit 与 Windows 服务配置、配置目录布局、反向代理、零停机重载、JSON 日志、健康检查、指标与 worker 回收。
 ---
 
 本指南展示如何结合 systemd、反向代理、JSON 日志、健康探针和 worker 回收进行生产环境 Linux 部署。请先按[安装](/zh/docs/intro/installation)安装 Rapira。
@@ -61,6 +61,14 @@ sudo systemctl enable --now rapira
 
 要在同一台主机上运行多个应用，请使用带 `RuntimeDirectory=rapira-%i` 的模板 unit（例如 `rapira@.service`）。为每个实例分配独立的配置文件、监听地址以及用于套接字和 pidfile 的 `/run/rapira-<instance>/` 路径。
 
+## Windows 服务 {#windows-service}
+
+在 Windows 上，Rapira 在前台运行，并响应 `Ctrl-C` 和 `Ctrl-Break` 控制台控制事件停止。使用 [WinSW](https://github.com/winsw/winsw) 等 Windows 服务包装器将 `rapira.exe serve` 作为 Windows 服务运行。
+
+在服务命令中传入 `rapira.toml` 的绝对路径。配置包装器在停机期间发送控制台控制事件。将服务停止超时设置为大于 `[server].stop_timeout_secs`，以便 Rapira 完成连接排空和 PHP 关闭。
+
+Windows 不存在重载信号，因此部署新代码或配置时请重启服务。Windows 上的监听器仅接受 TCP 地址（`host:port` 或 `:port`）。
+
 ## 配置路径
 
 这种布局将 `rapira.toml` 和 `php.ini` 放在 `/etc/rapira/` 中，并设置 `PHPRC=/etc/rapira`。未打包的 `rapira` 二进制文件没有编译期内置配置路径；请将任意文件传给 `rapira serve` 并设置 `PHPRC` 让 PHP 找到 `php.ini`。如需将配置与代码嵌入单个可执行文件，请参阅[打包应用](/zh/docs/packing)。
@@ -111,9 +119,9 @@ stop_timeout_secs = 30
 kill -USR2 "$(cat /run/rapira/rapira.pid)"
 ```
 
-Rapira 在启动 PHP 前锁定 PID 文件。第二个服务器无法使用同一个已锁定的文件启动。PHP 启动完成前，文件为空。随后 Rapira 写入自己的 PID。
+Rapira 在启动 PHP 前锁定 PID 文件并清除旧内容。第二个服务器无法使用同一个已锁定的文件启动。在 Windows 上，Rapira 以只读共享模式打开 PID 文件，使其他工具可以读取 PID，同时阻止并发写入、删除和替换。PHP 启动完成前，文件为空。随后 Rapira 写入自己的 PID。
 
-Rapira 在正常停机以及宿主直接退出（`70`、`101`、`124`、`130`）时移除自己的 PID 文件。如果你替换了该文件，Rapira 会保留新文件。发生 `SIGKILL`、崩溃或断电后，Rapira 可以在下次启动时复用已解锁的文件。
+Rapira 在正常停机以及宿主直接退出（`70`、`101`、`124`、`130`）时移除自己的 PID 文件。在 Linux 和 macOS 上，如果你替换了该文件，Rapira 会保留新文件。发生 `SIGKILL`、Windows 上的外部强制终止、崩溃或断电后，下次启动会清除并复用已解锁的文件。
 
 `stop_timeout_secs`（默认 `30` 秒）限制总停机时间（排空占用 `stop_timeout_secs - 5` 秒，低于 `10` 秒时占用一半）。请将 systemd 的 `TimeoutStopSec` 设得高于 `stop_timeout_secs`。
 

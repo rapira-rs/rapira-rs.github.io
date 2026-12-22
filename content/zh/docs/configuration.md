@@ -297,7 +297,7 @@ HTTP 和 gRPC 可以在同一台服务器中各自使用独立线程池和入口
 | 键 | 类型 | 默认值 | 含义 |
 | --- | --- | --- | --- |
 | `driver` | 字符串 | 必填 | 必须为 `"redis"`。 |
-| `url` | 字符串 | 未设置 | 独立模式 `redis://`、`rediss://` 或 `redis+unix://` URL。 |
+| `url` | 字符串 | 未设置 | 独立模式 `redis://`、`rediss://` 或 `redis+unix://` URL（`redis+unix://` 仅支持 Linux 和 macOS）。 |
 | `cluster` | 字符串列表 | 未设置 | 非空的 Redis Cluster 种子 URL 列表。 |
 | `sentinel` | 字符串列表 | 未设置 | 非空的 Redis Sentinel URL 列表（需要 `service_name`）。 |
 | `service_name` | 字符串 | 未设置 | Sentinel 主节点服务名称（仅限 Sentinel 模式）。 |
@@ -317,7 +317,7 @@ HTTP 和 gRPC 可以在同一台服务器中各自使用独立线程池和入口
 
 | 键 | 类型 | 默认值 | 含义 |
 | --- | --- | --- | --- |
-| `pidfile` | 字符串 | 无 | 存放服务器 PID 的普通文件。相对路径以配置文件所在目录为基准。如果已设置，Linux 和 macOS 上每个运行中的服务器都需要独立的文件。 |
+| `pidfile` | 字符串 | 无 | 存放服务器 PID 的普通文件。相对路径以配置文件所在目录为基准。如果已设置，每个运行中的服务器都需要独立的文件。 |
 | `stop_timeout_secs` | 整数 | `30` | 停机总截止时间，单位秒（`1` 到 `86400`）。 |
 
 连接排空持续 `stop_timeout_secs - 5` 秒，当低于 10 秒时为 `stop_timeout_secs` 的一半。默认 `30` 秒提供 25 秒排空时间和 5 秒 PHP 关闭时间。

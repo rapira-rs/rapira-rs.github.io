@@ -24,7 +24,7 @@ rapira pack . -o dist/my-app
 | 选项 | 默认值 | 含义 |
 | --- | --- | --- |
 | `APP_DIR` | 必填 | 包含 PHP 应用和 `rapira.toml` 的目录。 |
-| `-o, --output <PATH>` | 必填 | 输出可执行文件路径。Rapira 会以 `0755` 权限原子写入该二进制文件。 |
+| `-o, --output <PATH>` | 必填 | 输出可执行文件路径。Rapira 会原子写入该二进制文件（在 Linux 和 macOS 上权限为 `0755`）。 |
 | `--base <BINARY>` | 当前运行的 `rapira` | 用于嵌入应用包的干净 `rapira` 可执行文件。 |
 | `--config <REL>` | `rapira.toml` | 相对于 `APP_DIR` 的 `rapira.toml` 路径。 |
 | `--php-ini <REL>` | 未设置 | 相对于 `APP_DIR` 的可选 `php.ini` 路径。 |
@@ -35,13 +35,15 @@ Rapira 在写入前会校验 `rapira.toml`，并要求包含 `[http]` 或 `[grpc
 如果 `--output` 位于 `APP_DIR` 内，Rapira 会自动跳过它以避免将自身打包进去。运行 `./my-app serve /path/to/rapira.toml` 会忽略嵌入的应用包并使用该外部配置文件。Rapira 拒绝重新打包已经打包的可执行文件；从已打包的二进制文件运行 `pack` 时，请通过 `--base` 指定干净的 `rapira` 二进制文件。
 
 > [!NOTE]
-> `rapira pack` 只将应用嵌入到基础二进制文件中，不会打包共享库。向 `--base` 传入[静态 Linux 发布二进制文件](/zh/docs/intro/installation/#static-linux)，即可得到同时嵌入了 PHP 的单个自包含文件。如果基础二进制文件动态链接了 `libphp.so`，请在主机上保留匹配的 `libphp.so`。或者，在具有相同 PHP 次版本和 C 库的 `ghcr.io/rapira-rs/rapira` 镜像中运行它。
+> `rapira pack` 只将应用嵌入到基础二进制文件中，不会打包共享库。向 `--base` 传入[静态 Linux 发布二进制文件](/zh/docs/intro/installation/#static-linux)，即可得到同时嵌入了 PHP 的单个自包含文件。如果基础二进制文件动态链接了 `libphp.so`，请在主机上保留匹配的 `libphp.so`。或者，在具有相同 PHP 次版本和 C 库的 `ghcr.io/rapira-rs/rapira` 镜像中运行它。在 Windows 上，请将 `php8ts.dll`、其运行时 DLL 以及 `ext\` 保留在打包后的可执行文件同目录中或 `PATH` 中。并在目标主机上安装匹配的 [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)。
 
 ## 支持的目标平台与应用包限制
 
-在 Linux 和 macOS 上，`rapira pack` 支持 **64 位 ELF** 和 **64 位小端序 Mach-O** 可执行文件。
+`rapira pack` 支持 **64 位 ELF**（Linux）、**64 位小端序 Mach-O**（macOS）以及 **64 位 PE（`PE64`）**（Windows x64 和 ARM64）可执行文件。
 
 在 macOS 上，Rapira 将应用包置于 `__LINKEDIT` 内 `LC_CODE_SIGNATURE` 之前的位置，并写入 ad-hoc SHA-256 签名，使二进制文件无需额外签名步骤即可运行。它会使 `LC_SYMTAB` 与签名边界保持对齐，因此 `codesign --force` 不会破坏嵌入的应用包。
+
+在 Windows 上，Rapira 将应用包作为 `PE64` 覆盖尾部数据追加，并在嵌入前移除已有的 Authenticode 签名表。打包后仍可使用 Authenticode 签名打包的可执行文件，因为 Rapira 会在 `IMAGE_DIRECTORY_ENTRY_SECURITY` 之前定位尾部数据。
 
 应用包限制与校验：
 

@@ -24,7 +24,7 @@ Ejecuta el ejecutable empaquetado sin argumentos:
 | Opción | Por defecto | Significado |
 | --- | --- | --- |
 | `APP_DIR` | obligatorio | Directorio que contiene la aplicación PHP y `rapira.toml`. |
-| `-o, --output <PATH>` | obligatorio | Ruta del ejecutable de salida. Rapira escribe el binario atómicamente con modo `0755`. |
+| `-o, --output <PATH>` | obligatorio | Ruta del ejecutable de salida. Rapira escribe el binario atómicamente (con modo `0755` en Linux y macOS). |
 | `--base <BINARY>` | `rapira` en ejecución | Ejecutable `rapira` limpio donde incrustar el paquete. |
 | `--config <REL>` | `rapira.toml` | Ruta a `rapira.toml` relativa a `APP_DIR`. |
 | `--php-ini <REL>` | sin definir | Ruta opcional a `php.ini` relativa a `APP_DIR`. |
@@ -35,13 +35,15 @@ Rapira valida `rapira.toml` antes de escribir y requiere `[http]` o `[grpc]`. Ta
 Si `--output` queda dentro de `APP_DIR`, Rapira lo omite automáticamente para no empaquetarse a sí mismo. Ejecutar `./my-app serve /path/to/rapira.toml` ignora el paquete incrustado y sirve ese archivo externo. Rapira rechaza volver a empaquetar un ejecutable ya empaquetado. Pasa `--base` con un binario `rapira` limpio cuando ejecutes `pack` desde un binario empaquetado.
 
 > [!NOTE]
-> `rapira pack` incrusta tu aplicación en el binario base y no incluye bibliotecas compartidas. Pasa un [binario estático de release para Linux](/es/docs/intro/installation/#static-linux) a `--base` para obtener un único archivo autocontenido con PHP incrustado. Si el binario base se enlaza dinámicamente a `libphp.so`, mantén el `libphp.so` correspondiente en el host. Como alternativa, ejecútalo en una imagen `ghcr.io/rapira-rs/rapira` con la misma versión menor de PHP y biblioteca C.
+> `rapira pack` incrusta tu aplicación en el binario base y no incluye bibliotecas compartidas. Pasa un [binario estático de release para Linux](/es/docs/intro/installation/#static-linux) a `--base` para obtener un único archivo autocontenido con PHP incrustado. Si el binario base se enlaza dinámicamente a `libphp.so`, mantén el `libphp.so` correspondiente en el host. Como alternativa, ejecútalo en una imagen `ghcr.io/rapira-rs/rapira` con la misma versión menor de PHP y biblioteca C. En Windows, mantén `php8ts.dll`, sus DLL de ejecución y `ext\` junto al ejecutable empaquetado o en `PATH`. Instala el [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) correspondiente en el host de destino.
 
 ## Destinos compatibles y límites del paquete
 
-En Linux y macOS, `rapira pack` admite ejecutables **ELF de 64 bits** y **Mach-O little-endian de 64 bits**.
+`rapira pack` admite ejecutables **ELF de 64 bits** (Linux), **Mach-O little-endian de 64 bits** (macOS) y **PE de 64 bits (`PE64`)** (Windows x64 y ARM64).
 
 En macOS, Rapira coloca el paquete dentro de `__LINKEDIT` antes de `LC_CODE_SIGNATURE` y escribe una firma ad-hoc SHA-256 para que el binario se ejecute sin un paso adicional de firma. Mantiene `LC_SYMTAB` alineado con el límite de la firma para que `codesign --force` conserve el paquete.
+
+En Windows, Rapira añade el paquete como un tráiler superpuesto `PE64` y elimina cualquier tabla de firma Authenticode existente antes de incrustarlo. Puedes firmar el ejecutable empaquetado con Authenticode después de empaquetar porque Rapira localiza el tráiler antes de `IMAGE_DIRECTORY_ENTRY_SECURITY`.
 
 Límites y comprobaciones del paquete:
 

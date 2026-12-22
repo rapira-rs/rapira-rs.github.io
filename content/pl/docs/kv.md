@@ -37,13 +37,13 @@ Plik konfiguracyjny zawierający samo `[kv]` powoduje błąd startu; skonfiguruj
 Rapira zachowuje kolejność tabel `[kv.<name>]` z pliku `rapira.toml`. Wywołanie `$client->getStorageNames()` zwraca skonfigurowane nazwy dokładnie w tej kolejności. Pełny schemat kluczy TOML opisuje [Sekcja `[kv]`](/pl/docs/configuration/#kv).
 
 > [!WARNING]
-> Sygnały przeładowania (`SIGUSR2`, `SIGHUP`) poddają recyklingowi aplikacje PHP bez przeładowania ustawień `[kv]`. Zrestartuj Rapirę po zmianie `[kv.<name>]` w pliku `rapira.toml`.
+> Na Linuksie i macOS sygnały przeładowania (`SIGUSR2`, `SIGHUP`) poddają recyklingowi aplikacje PHP bez przeładowania ustawień `[kv]`. Zrestartuj Rapirę po zmianie `[kv.<name>]` w pliku `rapira.toml`.
 
 ## Sterowniki {#drivers}
 
 ### Sterownik memory {#driver-memory}
 
-Sterownik `memory` zapewnia magazyn klucz-wartość w pamięci procesu, współdzielony między wszystkimi wątkami workerów PHP i pulami. Dane utrzymują się między żądaniami, recyklingiem aplikacji (`max_requests`) i przeładowaniami (`SIGUSR2`, `SIGHUP`), a zerują się po restarcie serwera.
+Sterownik `memory` zapewnia magazyn klucz-wartość w pamięci procesu, współdzielony między wszystkimi wątkami workerów PHP i pulami. Dane utrzymują się między żądaniami, recyklingiem aplikacji (`max_requests`) oraz przeładowaniami na Linuksie i macOS (`SIGUSR2`, `SIGHUP`), a zerują się po restarcie serwera.
 
 ```toml
 [kv.cache]
@@ -61,7 +61,7 @@ Gdy `value_limit_mb` nie jest ustawione, Rapira odejmuje `key_limit_bytes` oraz 
 
 Odczyty w `get()`, `getMany()`, `has()` oraz `setTtl()` leniwie odrzucają wygasłe klucze. Gdy `sweep_interval_sec` jest dodatnie, zadanie w tle okresowo skanuje magazyn, aby odzyskać nieodczytane wygasłe wpisy.
 
-Operacje w pamięci wykonują się synchronicznie w pamięci procesu i zwracają już zakończone obiekty `Rapira\Future`. Skonfigurowanie samych magazynów `memory` nie uruchamia wielowątkowego środowiska I/O.
+Operacje w pamięci wykonują się synchronicznie w pamięci procesu, ignorują limity czasu operacji (`withTimeout()`) i zwracają już zakończone obiekty `Rapira\Future`. Skonfigurowanie samych magazynów `memory` nie uruchamia wielowątkowego środowiska I/O.
 
 ### Sterownik Redis {#driver-redis}
 
@@ -81,7 +81,7 @@ connect_timeout_ms = 2000
 resp3 = false
 ```
 
-Obsługiwane schematy URL to `redis://` (zwykły TCP), `rediss://` (TLS weryfikowany przy użyciu wbudowanych głównych certyfikatów WebPKI) oraz `redis+unix://` (gniazdo domeny Unix, na przykład `redis+unix:///run/redis.sock`). Opcjonalne klucze `username`, `password`, `db` i `resp3` nadpisują pola odczytane z `url`. Pominięcie `resp3` zachowuje parametr zapytania `?protocol=resp3` z `url`, natomiast jawne `resp3 = false` wymusza RESP2.
+Obsługiwane schematy URL to `redis://` (zwykły TCP), `rediss://` (TLS z wbudowanymi głównymi certyfikatami WebPKI) oraz `redis+unix://` na Linuksie i macOS (na przykład `redis+unix:///run/redis.sock`). Windows odrzuca adresy URL `redis+unix://` przy uruchomieniu. Opcjonalne klucze `username`, `password`, `db` i `resp3` nadpisują pola odczytane z `url`. Pominięcie `resp3` zachowuje parametr zapytania `?protocol=resp3` z `url`, natomiast jawne `resp3 = false` wymusza RESP2.
 
 #### Cluster
 
@@ -150,7 +150,7 @@ Reguły dotyczące kluczy i wartości obowiązujące we wszystkich sterownikach:
 - **Walidacja synchroniczna:** Puste klucze, klucze dłuższe niż `key_limit_bytes`, wartości większe niż `value_limit_mb` oraz `$ttl < 1` rzucają `\ValueError` natychmiast przed rozpoczęciem operacji. Elementy niebędące ciągami znaków w `getMany()`, `deleteMany()` lub `setMany()` rzucają `\TypeError` natychmiast.
 - **Numeryczne klucze tablic PHP:** PHP konwertuje kanoniczne dziesiętne klucze całkowite w postaci tekstowej (takie jak `"42"`) na klucze tablicowe `int` w wynikach `getMany()`. Przekazanie kluczy `int` PHP do `setMany()` konwertuje je na ciągi dziesiętne.
 - **Błędy backendu:** Nieosiągalne serwery, błędy protokołu i przekroczenia `timeout_ms` sterownika odrzucają zwrócony obiekt `Future` wyjątkiem `Rapira\Kv\Exception\StorageException` podczas wywołania `await()`.
-- **Limity czasu na uchwyt:** `$storage->withTimeout($timeout)` zwraca nowy uchwyt, którego operacje kończą się przekroczeniem czasu po `$timeout` mikrosekundach (`null` przywraca `timeout_ms`), nie zmieniając oryginalnego uchwytu. Limit czasu biegnie od wywołania metody magazynu (nie od `await()`), obejmuje połączenie, ponowne połączenie i odpowiedź oraz odrzuca operację wyjątkiem `StorageException` (nie `TimeoutException`).
+- **Limity czasu na uchwyt:** `$storage->withTimeout($timeout)` zwraca nowy uchwyt z limitem czasu operacji `$timeout` mikrosekund (`null` przywraca `timeout_ms`), nie zmieniając oryginalnego uchwytu. Limit czasu biegnie od wywołania metody magazynu (nie od `await()`) i obejmuje połączenie, ponowne połączenie oraz odpowiedź. Operacje po przekroczeniu czasu kończą się wyjątkiem `StorageException` (nie `TimeoutException`). Sterownik `memory` działa synchronicznie w locie i ignoruje ten limit czasu.
 - **Nieudane zapisy:** Jeśli `set()`, `setMany()`, `delete()`, `deleteMany()`, `setTtl()` lub `clear()` rzuci `StorageException` (w tym po przekroczeniu czasu lub utracie połączenia po wysłaniu), wynik zapisu jest nieznany. Backend mógł zastosować zapis w całości lub w części; wywołujący, który musi mieć pewność, musi odczytać wartość ponownie.
 
 ### Podstawowe użycie (tryb Classic)
@@ -217,12 +217,12 @@ Najważniejsza semantyka `Future`:
 - **Ponowna próba po limicie czasu:** Gdy upłynie `$timeout`, `await()` rzuca `Rapira\Exception\TimeoutException`, podczas gdy sama operacja działa dalej. Możesz później wywołać `await()` ponownie na tym samym obiekcie `Future`.
 - **Idempotentne `await()`:** Ponowne wywołanie `await()` na zakończonym obiekcie `Future` zwraca tę samą wartość albo rzuca ponownie tę samą instancję obiektu wyjątku (`===`).
 - **Operacje bez `await()`:** Wywołanie metody magazynu uruchamia operację natychmiast i wykonuje ją do końca nawet wtedy, gdy porzucisz obiekt `Future` bez wywołania `await()`. Operacje bez `await()` mogą trwać dłużej niż bieżące żądanie, nie mają gwarantowanej kolejności zakończenia względem siebie i logują błędy w celu `rapira` na poziomie `error` z polem `plugin = "kv"`.
-- **Timery wykonania PHP i watchdog:** `await()` wstrzymuje linuksowe timery wykonania PHP per wątek (`max_execution_time`), respektuje pozostały budżet czasu rzeczywistego i wybudza się natychmiast, gdy zadziała [`request_terminate_timeout_secs`](/pl/docs/process-model/#pool-management).
+- **Timery wykonania PHP i watchdog:** `await()` wstrzymuje linuksowe timery wykonania PHP per wątek (`max_execution_time`) i respektuje pozostały budżet czasu rzeczywistego. Na Windowsie `max_execution_time` pozostaje aktywny podczas `await()` i jest sprawdzany co 10 ms. Na wszystkich platformach `await()` wybudza się natychmiast, gdy zadziała [`request_terminate_timeout_secs`](/pl/docs/process-model/#pool-management).
 
 ## Logi i zamykanie {#logging-and-shutdown}
 
 - **Cele logowania:** Komunikaty uruchamiania magazynów (`info`), błędy odświeżania węzła primary w Sentinel (`warn`) oraz ostrzeżenia zamykania sterowników (`warn`) emitowane są pod celem `kv`. Błędy operacji `Future` bez `await()` emitowane są pod celem `rapira` na poziomie `error` z polem `plugin = "kv"`. Zobacz [Logi](/pl/docs/logging/#per-target-overrides).
-- **Kontrolowane zamykanie:** Po zatrzymaniu workerów PHP Rapira wygasza trwające operacje `Future` i zamyka sterowniki KV w pozostałym budżecie czasu [`[server].stop_timeout_secs`](/pl/docs/configuration/#server). Jeśli termin upłynie przy niezakończonych operacjach `Future`, Rapira loguje ostrzeżenie w celu `rapira` i kończy działanie. Drugi sygnał `SIGTERM` lub `SIGINT` wymusza natychmiastowe wyjście z kodem `130`.
+- **Kontrolowane zamykanie:** Po zatrzymaniu workerów PHP Rapira wygasza trwające operacje `Future` i zamyka sterowniki KV w pozostałym budżecie czasu [`[server].stop_timeout_secs`](/pl/docs/configuration/#server). Jeśli termin upłynie przy niezakończonych operacjach `Future`, Rapira loguje ostrzeżenie w celu `rapira` i kończy działanie. Drugi sygnał `SIGTERM` lub `SIGINT` (lub `Ctrl-C` / `Ctrl-Break` na Windowsie) wymusza natychmiastowe wyjście z kodem `130`.
 
 <section class="faq-section">
 <details class="faq-item">

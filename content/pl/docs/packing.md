@@ -24,7 +24,7 @@ Uruchom spakowany plik wykonywalny bez argumentów:
 | Opcja | Domyślnie | Znaczenie |
 | --- | --- | --- |
 | `APP_DIR` | wymagane | Katalog zawierający aplikację PHP i `rapira.toml`. |
-| `-o, --output <PATH>` | wymagane | Ścieżka wyjściowego pliku wykonywalnego. Rapira zapisuje plik binarny atomowo z uprawnieniami `0755`. |
+| `-o, --output <PATH>` | wymagane | Ścieżka wyjściowego pliku wykonywalnego. Rapira zapisuje plik binarny atomowo (z uprawnieniami `0755` na Linuksie i macOS). |
 | `--base <BINARY>` | uruchomiona `rapira` | Czysty plik wykonywalny `rapira` do osadzenia paczki. |
 | `--config <REL>` | `rapira.toml` | Ścieżka do `rapira.toml` względem `APP_DIR`. |
 | `--php-ini <REL>` | nieustawione | Opcjonalna ścieżka do `php.ini` względem `APP_DIR`. |
@@ -35,13 +35,15 @@ Rapira waliduje `rapira.toml` przed zapisem i wymaga `[http]` lub `[grpc]`. Zar�
 Jeśli `--output` leży wewnątrz `APP_DIR`, Rapira pomija go automatycznie, aby nie spakował samego siebie. Uruchomienie `./my-app serve /path/to/rapira.toml` ignoruje osadzoną paczkę i obsługuje ten zewnętrzny plik. Rapira odmawia ponownego pakowania już spakowanego pliku wykonywalnego. Przekaż `--base` z czystym plikiem binarnym `rapira`, gdy uruchamiasz `pack` ze spakowanego pliku binarnego.
 
 > [!NOTE]
-> `rapira pack` osadza Twoją aplikację w bazowym pliku binarnym i nie dołącza bibliotek współdzielonych. Przekaż [statyczną binarkę wydania dla Linuksa](/pl/docs/intro/installation/#static-linux) do `--base`, aby uzyskać jeden samowystarczalny plik z osadzonym PHP. Jeśli bazowy plik binarny linkuje się dynamicznie z `libphp.so`, utrzymuj pasującą `libphp.so` na hoście. Możesz też uruchamiać go w obrazie `ghcr.io/rapira-rs/rapira` z tą samą wersją pomocniczą PHP i biblioteką C.
+> `rapira pack` osadza Twoją aplikację w bazowym pliku binarnym i nie dołącza bibliotek współdzielonych. Przekaż [statyczną binarkę wydania dla Linuksa](/pl/docs/intro/installation/#static-linux) do `--base`, aby uzyskać jeden samowystarczalny plik z osadzonym PHP. Jeśli bazowy plik binarny linkuje się dynamicznie z `libphp.so`, utrzymuj pasującą `libphp.so` na hoście. Możesz też uruchamiać go w obrazie `ghcr.io/rapira-rs/rapira` z tą samą wersją pomocniczą PHP i biblioteką C. Na Windowsie trzymaj `php8ts.dll`, jej biblioteki DLL czasu wykonania oraz `ext\` obok spakowanego pliku wykonywalnego lub w `PATH`. Zainstaluj pasujący pakiet [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) na hoście docelowym.
 
 ## Obsługiwane cele i limity paczki
 
-Na Linuksie i macOS `rapira pack` obsługuje **64-bitowe pliki wykonywalne ELF** oraz **64-bitowe pliki wykonywalne Mach-O little-endian**.
+`rapira pack` obsługuje **64-bitowe pliki wykonywalne ELF** (Linux), **64-bitowe pliki wykonywalne Mach-O little-endian** (macOS) oraz **64-bitowe pliki PE (`PE64`)** (Windows x64 i ARM64).
 
 Na macOS Rapira umieszcza paczkę wewnątrz `__LINKEDIT` przed `LC_CODE_SIGNATURE` i zapisuje podpis ad-hoc SHA-256, aby plik binarny uruchamiał się bez dodatkowego kroku podpisywania. Utrzymuje `LC_SYMTAB` wyrównany z granicą podpisu, więc `codesign --force` zachowuje paczkę.
+
+Na Windowsie Rapira dopisuje paczkę jako nakładkę `PE64` na końcu pliku i przed osadzeniem usuwa istniejącą tabelę podpisu Authenticode. Spakowany plik wykonywalny można podpisać za pomocą Authenticode po spakowaniu, ponieważ Rapira szuka nakładki przed `IMAGE_DIRECTORY_ENTRY_SECURITY`.
 
 Limity i sprawdzenia paczki:
 

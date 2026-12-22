@@ -37,13 +37,13 @@ Un archivo de configuración con solo `[kv]` hace fallar el arranque; configura 
 Rapira conserva el orden de las tablas `[kv.<name>]` de `rapira.toml`. Llamar a `$client->getStorageNames()` devuelve los nombres configurados en ese orden exacto. Consulta [La sección `[kv]`](/es/docs/configuration/#kv) para ver el esquema completo de claves TOML.
 
 > [!WARNING]
-> Las señales de recarga (`SIGUSR2`, `SIGHUP`) reciclan las aplicaciones PHP sin recargar los ajustes de `[kv]`. Reinicia Rapira después de editar `[kv.<name>]` en `rapira.toml`.
+> En Linux y macOS, las señales de recarga (`SIGUSR2`, `SIGHUP`) reciclan las aplicaciones PHP sin recargar los ajustes de `[kv]`. Reinicia Rapira después de editar `[kv.<name>]` en `rapira.toml`.
 
 ## Drivers {#drivers}
 
 ### Driver de memoria {#driver-memory}
 
-El driver `memory` proporciona un almacenamiento clave-valor en memoria de todo el proceso compartido entre todos los hilos worker de PHP y pools. Los datos persisten entre peticiones, reciclajes de aplicación (`max_requests`) y recargas (`SIGUSR2`, `SIGHUP`), y se restablecen cuando el servidor se reinicia.
+El driver `memory` proporciona un almacenamiento clave-valor en memoria de todo el proceso compartido entre todos los hilos worker de PHP y pools. Los datos persisten entre peticiones, reciclajes de aplicación (`max_requests`) y recargas en Linux y macOS (`SIGUSR2`, `SIGHUP`), y se restablecen cuando el servidor se reinicia.
 
 ```toml
 [kv.cache]
@@ -61,7 +61,7 @@ Cuando `value_limit_mb` está sin definir, Rapira resta `key_limit_bytes` y `128
 
 Las lecturas en `get()`, `getMany()`, `has()` y `setTtl()` rechazan claves expiradas de forma diferida. Cuando `sweep_interval_sec` es positivo, una tarea en segundo plano escanea periódicamente el almacenamiento para recuperar entradas expiradas no leídas.
 
-Las operaciones en memoria se ejecutan de forma síncrona en la memoria del proceso y devuelven objetos `Rapira\Future` ya completados. Configurar solo almacenamientos `memory` no inicia un runtime de E/S multihilo.
+Las operaciones en memoria se ejecutan de forma síncrona en la memoria del proceso, ignoran los timeouts de operación (`withTimeout()`) y devuelven objetos `Rapira\Future` ya completados. Configurar solo almacenamientos `memory` no inicia un runtime de E/S multihilo.
 
 ### Driver Redis {#driver-redis}
 
@@ -81,7 +81,7 @@ connect_timeout_ms = 2000
 resp3 = false
 ```
 
-Los esquemas de URL admitidos son `redis://` (TCP plano), `rediss://` (TLS validado contra certificados raíz WebPKI incluidos) y `redis+unix://` (socket de dominio Unix, por ejemplo `redis+unix:///run/redis.sock`). Las claves opcionales `username`, `password`, `db` y `resp3` anulan los campos leídos de `url`. Omitir `resp3` conserva cualquier parámetro de consulta `?protocol=resp3` de `url`, mientras que `resp3 = false` explícito fuerza RESP2.
+Los esquemas de URL admitidos son `redis://` (TCP plano), `rediss://` (TLS con raíces WebPKI incluidas) y `redis+unix://` en Linux y macOS (por ejemplo `redis+unix:///run/redis.sock`). Windows rechaza las URL `redis+unix://` al arrancar. Las claves opcionales `username`, `password`, `db` y `resp3` anulan los campos leídos de `url`. Omitir `resp3` conserva cualquier parámetro de consulta `?protocol=resp3` de `url`, mientras que `resp3 = false` explícito fuerza RESP2.
 
 #### Cluster
 
@@ -150,7 +150,7 @@ Reglas de claves y valores aplicadas en todos los drivers:
 - **Validación síncrona:** Las claves vacías, las claves más largas que `key_limit_bytes`, los valores mayores que `value_limit_mb` y `$ttl < 1` lanzan `\ValueError` de inmediato antes de iniciar una operación. Las entradas que no son cadenas en `getMany()`, `deleteMany()` o `setMany()` lanzan `\TypeError` de inmediato.
 - **Claves numéricas de arrays PHP:** PHP convierte claves de cadena que representan enteros decimales canónicos (como `"42"`) a claves `int` de array en los resultados de `getMany()`. Pasar claves `int` de PHP a `setMany()` las convierte en cadenas decimales.
 - **Errores del backend:** Los servidores inalcanzables, los errores de protocolo y las expiraciones de `timeout_ms` del driver rechazan el `Future` devuelto con `Rapira\Kv\Exception\StorageException` cuando se ejecuta `await()`.
-- **Timeouts por handle:** `$storage->withTimeout($timeout)` devuelve un nuevo handle cuyas operaciones vencen tras `$timeout` microsegundos (`null` restaura `timeout_ms`) sin cambiar el handle original. El timeout empieza al llamar al método de almacenamiento (no al llamar a `await()`), cubre conexión, reconexión y respuesta, y rechaza con `StorageException` (no con `TimeoutException`).
+- **Timeouts por handle:** `$storage->withTimeout($timeout)` devuelve un nuevo handle con un límite de operación de `$timeout` microsegundos (`null` restaura `timeout_ms`) sin cambiar el handle original. El timeout empieza al llamar al método de almacenamiento (no a `await()`) y cubre conexión, reconexión y respuesta. Las operaciones vencidas rechazan con `StorageException` (no con `TimeoutException`). El driver `memory` se ejecuta en línea e ignora este timeout.
 - **Escrituras fallidas:** Si `set()`, `setMany()`, `delete()`, `deleteMany()`, `setTtl()` o `clear()` lanza `StorageException` (incluido un timeout o una pérdida de conexión tras el envío), el resultado de la escritura es desconocido. El backend puede haber aplicado la escritura total o parcialmente; quien deba saberlo debe volver a leer.
 
 ### Uso básico (modo Classic)
@@ -217,12 +217,12 @@ Semántica clave de `Future`:
 - **Reintento tras timeout:** Cuando transcurre `$timeout`, `await()` lanza `Rapira\Exception\TimeoutException` mientras la operación subyacente sigue ejecutándose. Puedes volver a llamar a `await()` más tarde sobre el mismo `Future`.
 - **`await()` idempotente:** Volver a llamar a `await()` sobre un `Future` ya resuelto devuelve el mismo valor o vuelve a lanzar la misma instancia de objeto de excepción (`===`).
 - **Operaciones sin `await()`:** Llamar a un método de almacenamiento inicia la operación de inmediato, y se ejecuta hasta completarse incluso si descartas el `Future` sin llamar a `await()`. Estas operaciones sin `await()` pueden sobrevivir a la petición actual, no tienen un orden relativo de finalización garantizado y registran los fallos en el target `rapira` con nivel `error` y `plugin = "kv"`.
-- **Temporizadores de ejecución de PHP y watchdog:** `await()` pausa los temporizadores de ejecución de PHP por hilo en Linux (`max_execution_time`), respeta el presupuesto restante de reloj de pared y despierta de inmediato cuando se dispara [`request_terminate_timeout_secs`](/es/docs/process-model/#pool-management).
+- **Temporizadores de ejecución de PHP y watchdog:** `await()` pausa los temporizadores de ejecución de PHP por hilo en Linux (`max_execution_time`) y respeta el presupuesto restante de reloj de pared. En Windows, `max_execution_time` permanece activo durante `await()` y se comprueba cada 10 ms. En todas las plataformas, `await()` despierta de inmediato cuando se dispara [`request_terminate_timeout_secs`](/es/docs/process-model/#pool-management).
 
 ## Registros y apagado {#logging-and-shutdown}
 
 - **Targets de registro:** Los mensajes de arranque de almacenamientos (`info`), los fallos de actualización de primario de Sentinel (`warn`) y las advertencias de apagado de drivers (`warn`) se emiten bajo el target `kv`. Los fallos de `Future` sin `await()` se emiten bajo el target `rapira` con nivel `error` y `plugin = "kv"`. Consulta [Registros](/es/docs/logging/#per-target-overrides).
-- **Apagado controlado:** Después de que los workers de PHP se detengan, Rapira drena las operaciones `Future` en curso y apaga los drivers KV dentro del presupuesto restante de [`[server].stop_timeout_secs`](/es/docs/configuration/#server). Si el plazo expira con futuros sin terminar, Rapira registra una advertencia en el target `rapira` y sale. Una segunda señal `SIGTERM` o `SIGINT` fuerza la salida inmediata con código `130`.
+- **Apagado controlado:** Después de que los workers de PHP se detengan, Rapira drena las operaciones `Future` en curso y apaga los drivers KV dentro del presupuesto restante de [`[server].stop_timeout_secs`](/es/docs/configuration/#server). Si el plazo expira con futuros sin terminar, Rapira registra una advertencia en el target `rapira` y sale. Una segunda señal `SIGTERM` o `SIGINT` (o `Ctrl-C` / `Ctrl-Break` en Windows) fuerza la salida inmediata con código `130`.
 
 <section class="faq-section">
 <details class="faq-item">

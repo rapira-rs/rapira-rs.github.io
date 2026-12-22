@@ -297,7 +297,7 @@ Configura almacenamientos clave-valor con nombre accesibles desde PHP mediante `
 | Clave | Tipo | Por defecto | Significado |
 | --- | --- | --- | --- |
 | `driver` | cadena | obligatorio | Debe ser `"redis"`. |
-| `url` | cadena | sin definir | URL independiente `redis://`, `rediss://` o `redis+unix://`. |
+| `url` | cadena | sin definir | URL independiente `redis://`, `rediss://` o `redis+unix://` (`redis+unix://` es solo para Linux y macOS). |
 | `cluster` | lista de cadenas | sin definir | Lista no vacía de URLs semilla de Redis Cluster. |
 | `sentinel` | lista de cadenas | sin definir | Lista no vacía de URLs de Redis Sentinel (requiere `service_name`). |
 | `service_name` | cadena | sin definir | Nombre de servicio primario de Sentinel (solo en modo Sentinel). |
@@ -317,7 +317,7 @@ Ajustes de proceso globales del servidor. Consulta [En producción](/es/docs/dep
 
 | Clave | Tipo | Por defecto | Significado |
 | --- | --- | --- | --- |
-| `pidfile` | cadena | ninguno | Archivo normal para el PID del servidor. Las rutas relativas parten del directorio del archivo de configuración. Si se configura, cada servidor en ejecución en Linux y macOS necesita un archivo distinto. |
+| `pidfile` | cadena | ninguno | Archivo normal para el PID del servidor. Las rutas relativas parten del directorio del archivo de configuración. Si se configura, cada servidor en ejecución necesita un archivo distinto. |
 | `stop_timeout_secs` | entero | `30` | Plazo límite total de apagado en segundos (`1` a `86400`). |
 
 Las conexiones drenan durante `stop_timeout_secs - 5` segundos, o la mitad de `stop_timeout_secs` cuando es inferior a 10 segundos. El valor predeterminado de `30` segundos da 25 segundos para drenaje y 5 segundos para el cierre de PHP.

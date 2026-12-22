@@ -297,7 +297,7 @@ Konfiguruje nazwane magazyny klucz-wartość dostępne z PHP przez `\Rapira\Kv\g
 | Klucz | Typ | Domyślnie | Znaczenie |
 | --- | --- | --- | --- |
 | `driver` | tekst | wymagany | Musi mieć wartość `"redis"`. |
-| `url` | tekst | nieustawiony | Adres URL w trybie standalone: `redis://`, `rediss://` lub `redis+unix://`. |
+| `url` | tekst | nieustawiony | Adres URL w trybie standalone: `redis://`, `rediss://` lub `redis+unix://` (`redis+unix://` działa tylko na Linuksie i macOS). |
 | `cluster` | lista tekstów | nieustawiony | Niepusta lista początkowych adresów URL dla Redis Cluster. |
 | `sentinel` | lista tekstów | nieustawiony | Niepusta lista adresów URL Redis Sentinel (wymaga `service_name`). |
 | `service_name` | tekst | nieustawiony | Nazwa usługi głównego węzła (primary) Sentinel (tylko w trybie Sentinel). |
@@ -317,7 +317,7 @@ Ustawienia procesu dla całego serwera. Zobacz [Wdrożenie produkcyjne](/pl/docs
 
 | Klucz | Typ | Domyślnie | Znaczenie |
 | --- | --- | --- | --- |
-| `pidfile` | tekst | brak | Zwykły plik z PID serwera. Ścieżki względne zaczynają się w katalogu pliku konfiguracyjnego. Jeśli ustawiono, każdy działający serwer w systemach Linux i macOS potrzebuje osobnego pliku. |
+| `pidfile` | tekst | brak | Zwykły plik z PID serwera. Ścieżki względne zaczynają się w katalogu pliku konfiguracyjnego. Jeśli ustawiono, każdy działający serwer potrzebuje osobnego pliku. |
 | `stop_timeout_secs` | liczba całkowita | `30` | Łączny termin zamknięcia w sekundach (`1` do `86400`). |
 
 Połączenia wygasają przez `stop_timeout_secs - 5` sekund lub przez połowę `stop_timeout_secs`, gdy wartość jest poniżej 10 sekund. Domyślne `30` sekund daje 25 sekund na wygaszanie i 5 sekund na zamknięcie PHP.

@@ -41,7 +41,7 @@ rapira php -n -d memory_limit=512M script.php --flag
 - `-n`：忽略 `php.ini` 文件和额外的 `.ini` 扫描目录。
 - `-d <KEY[=VAL]>`：设置 INI 指令（`key=val`，或仅传 `key` 表示 `1`）。
 
-`rapira php` 仅运行经典 PHP 脚本，不会注册 `Rapira\Http\*` 和 `Rapira\Grpc\*` 等服务器插件类。服务器插件类仅在 `rapira serve` 中可用。stderr 日志默认级别为 `warn`，并遵循 `RUST_LOG`。CLI 运行禁用 OpenTelemetry 追踪，因此 Rapira 会忽略主机的 `OTEL_*` 变量，且 `\Rapira\OpenTelemetry\export_span()` 不执行任何操作。脚本启动后，发送 `SIGINT`、`SIGTERM`、`SIGQUIT` 或 `SIGHUP` 会以退出码 `128 + signal` 立即终止 `rapira php`。
+`rapira php` 仅运行经典 PHP 脚本，不会注册 `Rapira\Http\*` 和 `Rapira\Grpc\*` 等服务器插件类。服务器插件类仅在 `rapira serve` 中可用。stderr 日志默认级别为 `warn`，并遵循 `RUST_LOG`。CLI 运行禁用 OpenTelemetry 追踪，因此 Rapira 会忽略主机的 `OTEL_*` 变量，且 `\Rapira\OpenTelemetry\export_span()` 不执行任何操作。脚本启动后，在 Linux 和 macOS 上发送 `SIGINT`、`SIGTERM`、`SIGQUIT` 或 `SIGHUP` 会以退出码 `128 + signal` 立即终止 `rapira php`。在 Windows 上，按下 `Ctrl-C` 或 `Ctrl-Break` 会以退出码 `130` 立即停止 `rapira php`。
 
 像 Composer 这类从 `PATH` 启动独立 `php` 二进制文件的工具，可在标准 Docker 镜像中使用 `/usr/local/bin/php`，或使用主机 `php` 二进制文件。标准镜像不包含 Composer、`unzip` 和 PHP `zip` 扩展。使用 `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer` 添加 Composer 时，请安装 `unzip`，因为 PHP 的 `ZipArchive`（`zip` 扩展）不会保留符号链接或可执行权限。在 Distroless 构建中，请在 builder 阶段运行 Composer。在运行时镜像中，请使用 `rapira php` 运行迁移和控制台任务。
 
@@ -104,7 +104,7 @@ Classic 和 Worker 入口脚本请参阅[快速开始](/zh/docs/intro/quickstart
 | `70` | 常驻 worker 在其线程池服务任何工作单元前达到 `max_boot_failures`。 |
 | `101` | PHP worker 线程发生 panic。 |
 | `124` | 某个线程池中的所有 worker 在超过 `request_terminate_timeout_secs` 后的 5 秒看门狗宽限期过后仍处于阻塞状态。 |
-| `130` | 停机期间收到第二个 `SIGTERM` 或 `SIGINT`（或 Windows 上的 `Ctrl-C` / `Ctrl-Break`），强制退出。 |
+| `130` | 停机期间收到第二个 `SIGTERM` 或 `SIGINT`（或 Windows 上的 `Ctrl-C` / `Ctrl-Break`）强制退出，或 Windows 上的 `Ctrl-C` / `Ctrl-Break` 停止了 `rapira php`。 |
 | `255` | 在 `rapira php` 中，未捕获的 PHP 异常、致命错误、解析错误，或在已关闭的输出管道上中止写入。 |
 
-`rapira php` 命令返回其显式 PHP 退出状态的低字节（`0` 到 `255`），或在 `SIGINT`、`SIGTERM`、`SIGQUIT` 或 `SIGHUP` 停止执行时返回 `128 + signal`。
+`rapira php` 命令返回其 PHP 退出状态的低字节（`0` 到 `255`）。在 Linux 和 macOS 上，信号 `SIGINT`、`SIGTERM`、`SIGQUIT` 和 `SIGHUP` 会以退出码 `128 + signal` 退出。在 Windows 上，`Ctrl-C` 和 `Ctrl-Break` 会以退出码 `130` 退出。

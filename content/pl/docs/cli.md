@@ -41,7 +41,7 @@ Polecenie `rapira php` obsługuje następujące opcje:
 - `-n`: Ignoruj pliki `php.ini` i dodatkowe katalogi skanowania `.ini`.
 - `-d <KEY[=VAL]>`: Ustaw dyrektywę INI (`key=val` lub `key` dla `1`).
 
-Polecenie `rapira php` uruchamia wyłącznie klasyczne skrypty PHP i nie rejestruje klas wtyczek serwerowych, takich jak `Rapira\Http\*` i `Rapira\Grpc\*`. Klasy wtyczek serwerowych istnieją tylko w `rapira serve`. Logowanie na stderr przyjmuje domyślnie poziom `warn` i respektuje `RUST_LOG`. Uruchomienia CLI wyłączają śledzenie OpenTelemetry, więc Rapira ignoruje zmienne `OTEL_*` hosta, a `\Rapira\OpenTelemetry\export_span()` nic nie robi. Po uruchomieniu skryptu wysłanie `SIGINT`, `SIGTERM`, `SIGQUIT` lub `SIGHUP` natychmiast kończy `rapira php` z kodem wyjścia `128 + numer sygnału`.
+Polecenie `rapira php` uruchamia wyłącznie klasyczne skrypty PHP i nie rejestruje klas wtyczek serwerowych, takich jak `Rapira\Http\*` i `Rapira\Grpc\*`. Klasy wtyczek serwerowych istnieją tylko w `rapira serve`. Logowanie na stderr przyjmuje domyślnie poziom `warn` i respektuje `RUST_LOG`. Uruchomienia CLI wyłączają śledzenie OpenTelemetry, więc Rapira ignoruje zmienne `OTEL_*` hosta, a `\Rapira\OpenTelemetry\export_span()` nic nie robi. Po uruchomieniu skryptu wysłanie `SIGINT`, `SIGTERM`, `SIGQUIT` lub `SIGHUP` na Linuksie i macOS natychmiast kończy `rapira php` z kodem wyjścia `128 + numer sygnału`. Na Windowsie naciśnięcie `Ctrl-C` lub `Ctrl-Break` natychmiast zatrzymuje `rapira php` z kodem wyjścia `130`.
 
 Narzędzia uruchamiające osobny plik binarny `php` z `PATH`, takie jak Composer, używają `/usr/local/bin/php` w standardowych obrazach Docker lub pliku binarnego `php` na hoście. Standardowy obraz nie zawiera Composera, narzędzia `unzip` ani rozszerzenia PHP `zip`. Zainstaluj `unzip`, gdy dodajesz `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer`, ponieważ klasa PHP `ZipArchive` (rozszerzenie `zip`) nie zachowuje dowiązań symbolicznych ani uprawnień wykonywania. W kompilacjach Distroless uruchamiaj Composera w etapie budującym. Migracje i zadania konsolowe uruchamiaj przez `rapira php` w obrazie uruchomieniowym.
 
@@ -104,7 +104,7 @@ Drugi sygnał `SIGTERM` lub `SIGINT` (albo drugie `Ctrl-C` / `Ctrl-Break` na Win
 | `70` | Rezydentny worker osiągnął `max_boot_failures`, zanim jego pula obsłużyła jednostkę pracy. |
 | `101` | Wątek workera PHP wywołał panikę. |
 | `124` | Każdy worker w jednej puli pozostał zablokowany po 5-sekundowym okresie dodatkowym watchdoga po upływie `request_terminate_timeout_secs`. |
-| `130` | Drugi sygnał `SIGTERM` lub `SIGINT` (albo `Ctrl-C` / `Ctrl-Break` na Windowsie) nadszedł podczas zatrzymywania i wymusił wyjście. |
+| `130` | Drugi sygnał `SIGTERM` lub `SIGINT` (albo `Ctrl-C` / `Ctrl-Break` na Windowsie) wymusił zakończenie podczas zatrzymywania albo `Ctrl-C` / `Ctrl-Break` zatrzymał `rapira php` na Windowsie. |
 | `255` | W `rapira php`: nieprzechwycony wyjątek PHP, błąd krytyczny, błąd składni lub przerwany zapis do zamkniętego potoku wyjściowego. |
 
-Polecenie `rapira php` zwraca młodszy bajt jawnego statusu wyjścia PHP (od `0` do `255`) albo `128 + numer sygnału`, gdy wykonanie przerwie `SIGINT`, `SIGTERM`, `SIGQUIT` lub `SIGHUP`.
+Polecenie `rapira php` zwraca młodszy bajt statusu wyjścia PHP (od `0` do `255`). Na Linuksie i macOS sygnały `SIGINT`, `SIGTERM`, `SIGQUIT` i `SIGHUP` kończą wykonanie z kodem `128 + numer sygnału`. Na Windowsie `Ctrl-C` i `Ctrl-Break` kończą wykonanie z kodem `130`.

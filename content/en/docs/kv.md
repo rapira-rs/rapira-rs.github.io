@@ -217,7 +217,7 @@ Key `Future` semantics:
 - **Retry after timeout:** When `$timeout` elapses, `await()` throws `Rapira\Exception\TimeoutException` while the underlying operation keeps running. You can call `await()` again on the same `Future` later.
 - **Idempotent `await()`:** Calling `await()` again on a settled `Future` returns the same value or rethrows the same exception object instance (`===`).
 - **Unawaited operations:** Calling a storage method starts the operation immediately, and it runs to completion even if you drop the `Future` without calling `await()`. Unawaited operations can outlive the current request, have no guaranteed relative completion order, and log failures on target `rapira` at `error` level with `plugin = "kv"`.
-- **PHP execution timers and watchdog:** `await()` pauses Linux per-thread PHP execution timers (`max_execution_time`) and respects the remaining wall-clock budget. On Windows, `max_execution_time` stays active during `await()` and is checked every 10 ms. On all platforms, `await()` wakes immediately when [`request_terminate_timeout_secs`](/docs/process-model/#pool-management) fires.
+- **PHP execution timers and watchdog:** `await()` pauses Linux per-thread PHP execution timers (`max_execution_time`) and respects the remaining wall-clock budget. On Windows, `max_execution_time` stays active during `await()`, and `await()` checks it every 10 ms. On all platforms, `await()` wakes immediately when [`request_terminate_timeout_secs`](/docs/process-model/#pool-management) fires.
 
 ## Logging and shutdown {#logging-and-shutdown}
 

@@ -35,7 +35,9 @@ Rapira validates `rapira.toml` before writing and requires `[http]` or `[grpc]`.
 If `--output` lies inside `APP_DIR`, Rapira skips it automatically so it does not pack itself. Running `./my-app serve /path/to/rapira.toml` ignores the embedded bundle and serves that external file. Rapira refuses to repack an already-packed executable. Pass `--base` with a clean `rapira` binary when running `pack` from a packed binary.
 
 > [!NOTE]
-> `rapira pack` embeds your application into the base binary and does not bundle shared libraries. Pass a [static Linux release binary](/docs/intro/installation/#static-linux) to `--base` for a single self-contained file with PHP embedded. If the base binary links dynamically to `libphp.so`, keep the matching `libphp.so` on the host. Alternatively, run it in a `ghcr.io/rapira-rs/rapira` image with the same PHP minor version and C library. On Windows, keep `php8ts.dll`, its runtime DLLs, and `ext\` beside the packed executable or on `PATH`. Install the matching [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) on the target host.
+> `rapira pack` embeds your application into the base binary and does not bundle shared libraries. Pass a [static Linux release binary](/docs/intro/installation/#static-linux) to `--base` for a single self-contained file with PHP embedded. If the base binary links dynamically to `libphp.so`, keep the matching `libphp.so` on the host. Alternatively, run it in a `ghcr.io/rapira-rs/rapira` image with the same PHP minor version and C library.
+>
+> On Windows, keep `php8ts.dll` and its runtime DLLs beside the packed executable or on `PATH`. Keep `ext\` beside the packed executable, or set an absolute `extension_dir` in `--php-ini` or `PHPRC`. PHP does not search `PATH` for extensions. Install the matching [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) on the target host.
 
 ## Supported targets and bundle limits
 

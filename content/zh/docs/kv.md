@@ -217,7 +217,7 @@ $flags = $flagsFuture->await();
 - **超时后重试**：当 `$timeout` 到期时，`await()` 会抛出 `Rapira\Exception\TimeoutException`，同时底层操作仍在继续运行。你可以稍后再次对同一个 `Future` 调用 `await()`。
 - **幂等的 `await()`**：对已完成的 `Future` 再次调用 `await()` 会返回相同的值，或重新抛出相同的异常对象实例（`===`）。
 - **未等待的操作**：调用存储方法会立即启动操作，即使你丢弃 `Future` 而不调用 `await()`，操作也会运行至完成。未等待的操作可以比当前请求存活更久，不保证相对完成顺序，并在 `rapira` 目标上以 `error` 级别配合 `plugin = "kv"` 记录失败。
-- **PHP 执行计时器与看门狗**：`await()` 会暂停 Linux 每线程 PHP 执行计时器（`max_execution_time`）并遵守剩余的墙钟时间预算。在 Windows 上，`max_execution_time` 在 `await()` 期间保持活动，并每 10 毫秒检查一次。在所有平台上，`await()` 都会在 [`request_terminate_timeout_secs`](/zh/docs/process-model/#pool-management) 触发时立即唤醒。
+- **PHP 执行计时器与看门狗**：`await()` 会暂停 Linux 每线程 PHP 执行计时器（`max_execution_time`）并遵守剩余的墙钟时间预算。在 Windows 上，`max_execution_time` 在 `await()` 期间保持活动，`await()` 每 10 毫秒检查一次。在所有平台上，`await()` 都会在 [`request_terminate_timeout_secs`](/zh/docs/process-model/#pool-management) 触发时立即唤醒。
 
 ## 日志与停机 {#logging-and-shutdown}
 

@@ -217,7 +217,7 @@ Najważniejsza semantyka `Future`:
 - **Ponowna próba po limicie czasu:** Gdy upłynie `$timeout`, `await()` rzuca `Rapira\Exception\TimeoutException`, podczas gdy sama operacja działa dalej. Możesz później wywołać `await()` ponownie na tym samym obiekcie `Future`.
 - **Idempotentne `await()`:** Ponowne wywołanie `await()` na zakończonym obiekcie `Future` zwraca tę samą wartość albo rzuca ponownie tę samą instancję obiektu wyjątku (`===`).
 - **Operacje bez `await()`:** Wywołanie metody magazynu uruchamia operację natychmiast i wykonuje ją do końca nawet wtedy, gdy porzucisz obiekt `Future` bez wywołania `await()`. Operacje bez `await()` mogą trwać dłużej niż bieżące żądanie, nie mają gwarantowanej kolejności zakończenia względem siebie i logują błędy w celu `rapira` na poziomie `error` z polem `plugin = "kv"`.
-- **Timery wykonania PHP i watchdog:** `await()` wstrzymuje linuksowe timery wykonania PHP per wątek (`max_execution_time`) i respektuje pozostały budżet czasu rzeczywistego. Na Windowsie `max_execution_time` pozostaje aktywny podczas `await()` i jest sprawdzany co 10 ms. Na wszystkich platformach `await()` wybudza się natychmiast, gdy zadziała [`request_terminate_timeout_secs`](/pl/docs/process-model/#pool-management).
+- **Timery wykonania PHP i watchdog:** `await()` wstrzymuje linuksowe timery wykonania PHP per wątek (`max_execution_time`) i respektuje pozostały budżet czasu rzeczywistego. Na Windowsie `max_execution_time` pozostaje aktywny podczas `await()`, a `await()` sprawdza go co 10 ms. Na wszystkich platformach `await()` wybudza się natychmiast, gdy zadziała [`request_terminate_timeout_secs`](/pl/docs/process-model/#pool-management).
 
 ## Logi i zamykanie {#logging-and-shutdown}
 

@@ -41,7 +41,7 @@ rapira php -n -d memory_limit=512M script.php --flag
 - `-n`: Ignore `php.ini` files and additional `.ini` scan directories.
 - `-d <KEY[=VAL]>`: Set an INI directive (`key=val`, or `key` for `1`).
 
-`rapira php` runs classic PHP scripts only and does not register server plugin classes such as `Rapira\Http\*` and `Rapira\Grpc\*`. Server plugin classes exist only in `rapira serve`. Stderr logging defaults to `warn` and honors `RUST_LOG`. CLI runs disable OpenTelemetry tracing, so Rapira ignores host `OTEL_*` variables and `\Rapira\OpenTelemetry\export_span()` does nothing. Once the script starts, sending `SIGINT`, `SIGTERM`, `SIGQUIT`, or `SIGHUP` ends `rapira php` immediately with exit code `128 + signal`.
+`rapira php` runs classic PHP scripts only and does not register server plugin classes such as `Rapira\Http\*` and `Rapira\Grpc\*`. Server plugin classes exist only in `rapira serve`. Stderr logging defaults to `warn` and honors `RUST_LOG`. CLI runs disable OpenTelemetry tracing, so Rapira ignores host `OTEL_*` variables and `\Rapira\OpenTelemetry\export_span()` does nothing. Once the script starts, sending `SIGINT`, `SIGTERM`, `SIGQUIT`, or `SIGHUP` on Linux and macOS ends `rapira php` immediately with exit code `128 + signal`. On Windows, pressing `Ctrl-C` or `Ctrl-Break` stops `rapira php` immediately with exit code `130`.
 
 Tools that spawn a separate `php` binary from `PATH`, such as Composer, use `/usr/local/bin/php` in standard Docker images or a host `php` binary. The standard image omits Composer, `unzip`, and the PHP `zip` extension. Install `unzip` when you add `COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer` because PHP's `ZipArchive` (`zip` extension) does not preserve symlinks or executable permissions. In Distroless builds, run Composer in the builder stage. Run migrations and console tasks with `rapira php` in the runtime image.
 
@@ -104,7 +104,7 @@ A second `SIGTERM` or `SIGINT` (or a second `Ctrl-C` / `Ctrl-Break` on Windows) 
 | `70` | A resident worker reached `max_boot_failures` before its pool served a unit. |
 | `101` | A PHP worker thread panicked. |
 | `124` | Every worker in one pool stayed blocked past the 5-second watchdog grace period after `request_terminate_timeout_secs`. |
-| `130` | A second `SIGTERM` or `SIGINT` (or `Ctrl-C` / `Ctrl-Break` on Windows) arrived during shutdown and forced exit. |
+| `130` | A second `SIGTERM` or `SIGINT` (or `Ctrl-C` / `Ctrl-Break` on Windows) forced shutdown exit, or `Ctrl-C` / `Ctrl-Break` stopped `rapira php` on Windows. |
 | `255` | In `rapira php`, uncaught PHP exception, fatal error, parse error, or aborted write on a closed output pipe. |
 
-A `rapira php` command returns the low byte of its PHP exit status (`0` to `255`). Signals `SIGINT`, `SIGTERM`, `SIGQUIT`, and `SIGHUP` exit with `128 + signal`.
+A `rapira php` command returns the low byte of its PHP exit status (`0` to `255`). On Linux and macOS, signals `SIGINT`, `SIGTERM`, `SIGQUIT`, and `SIGHUP` exit with `128 + signal`. On Windows, `Ctrl-C` and `Ctrl-Break` exit with `130`.

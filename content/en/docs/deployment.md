@@ -1,6 +1,6 @@
 ---
 title: Running in production
-description: Production Linux systemd unit, configuration layout, reverse proxy, zero-downtime reloads, JSON logs, health checks, metrics, and worker recycling.
+description: Production Linux systemd and Windows service setup, configuration layout, reverse proxy, zero-downtime reloads, JSON logs, health checks, metrics, and worker recycling.
 ---
 
 This guide shows a production Linux deployment using systemd, a reverse proxy, JSON logs, health probes, and worker recycling. Install Rapira first as described in [Installation](/docs/intro/installation).
@@ -61,6 +61,14 @@ All listeners, client sockets, and ZTS PHP workers share one process file descri
 
 To run multiple applications on one host, use a template unit such as `rapira@.service` with `RuntimeDirectory=rapira-%i`. Give each instance its own configuration file, listen address, and `/run/rapira-<instance>/` paths for sockets and pidfiles.
 
+## Windows service {#windows-service}
+
+Rapira runs in the foreground on Windows and stops on `Ctrl-C` and `Ctrl-Break` console control events. Use a Windows service wrapper such as [WinSW](https://github.com/winsw/winsw) to run `rapira.exe serve` as a Windows service.
+
+Pass the absolute path to `rapira.toml` in the service command. Configure the wrapper to send a console control event during shutdown. Set the service stop timeout higher than `[server].stop_timeout_secs` so Rapira finishes draining connections and shutting down PHP.
+
+On Windows, restart the service to deploy new code or configuration because reload signals do not exist. Listeners on Windows accept TCP addresses (`host:port` or `:port`) only.
+
 ## Configuration paths
 
 This layout places `rapira.toml` and `php.ini` in `/etc/rapira/` and sets `PHPRC=/etc/rapira`. An unpacked `rapira` binary has no compiled-in config path; pass any file to `rapira serve` and set `PHPRC` so PHP finds `php.ini`. See [Packing an application](/docs/packing) to embed config and code into one executable.
@@ -111,9 +119,9 @@ stop_timeout_secs = 30
 kill -USR2 "$(cat /run/rapira/rapira.pid)"
 ```
 
-Rapira locks the pidfile before PHP starts. A second server cannot start with the same locked file. The file stays empty until PHP starts. Rapira then writes its PID.
+Rapira locks the pidfile and clears any stale content before PHP starts. A second server cannot start with the same locked file. On Windows, Rapira opens the pidfile with read-only sharing so other tools can read the PID while blocking concurrent writes, deletion, and replacement. The file stays empty until PHP starts. Rapira then writes its PID.
 
-Rapira removes its pidfile on normal shutdown and direct host exits (`70`, `101`, `124`, `130`). If you replace the file, Rapira leaves the replacement in place. After `SIGKILL`, a crash or a power loss, the next start can reuse the unlocked file.
+Rapira removes its pidfile on normal shutdown and direct host exits (`70`, `101`, `124`, `130`). On Linux and macOS, if you replace the file, Rapira leaves the replacement in place. After `SIGKILL`, an external forced termination on Windows, a crash, or a power loss, the next start clears and reuses the unlocked file.
 
 `stop_timeout_secs` (default `30` s) limits total shutdown (drain gets `stop_timeout_secs - 5` s, or half when below `10` s). Set systemd `TimeoutStopSec` higher than `stop_timeout_secs`.
 

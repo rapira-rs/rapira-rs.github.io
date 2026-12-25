@@ -390,6 +390,7 @@
     var fHand = [x + 3.0, footY - 15.2];
     var bHand = [x - 2.5, footY - 15.2];
     var hammerTip = null;
+    var hammerAng = 0;
 
     if (pose === 'walk' || pose === 'bag' || pose === 'dogwalk') {
       var sn = Math.sin(ph);
@@ -430,21 +431,24 @@
       bHand = [x - 8.0 + wv * 2.5, footY - 30.8 + Math.abs(wv) * 1.5];
     } else if (pose === 'hammer') {
       var cyc = ph / (Math.PI * 2);
-      var ang;
-      if (cyc < 0.6) ang = 0.34 - (cyc / 0.6) * 2.38;
-      else if (cyc < 0.78) {
-        var dt = (cyc - 0.6) / 0.18;
-        ang = -2.04 + dt * dt * 2.38;
+      var t;
+      if (cyc < 0.55) t = 0.5 - 0.5 * Math.cos((cyc / 0.55) * Math.PI);
+      else if (cyc < 0.72) {
+        var u = (cyc - 0.55) / 0.17;
+        t = 1 - u * u;
+      } else if (cyc < 0.86) {
+        t = Math.sin(((cyc - 0.72) / 0.14) * Math.PI) * 0.16;
       } else {
-        ang = 0.34 - Math.sin(((cyc - 0.78) / 0.22) * Math.PI) * 0.22;
+        t = 0.02;
       }
-      bob = (cyc >= 0.7 && cyc <= 0.84) ? 1.2 : 0;
-      lean = (cyc >= 0.7 && cyc <= 0.84) ? 0.25 : 0.12;
-      fFoot = [x + 5.0, footY];
-      bFoot = [x - 5.0, footY];
-      fHand = [x + 1.8 + Math.cos(ang) * 10.8, footY - 24.8 + Math.sin(ang) * 10.8];
-      bHand = [x + 4.2, footY - 17.4];
-      hammerTip = [fHand[0] + Math.cos(ang + 0.14) * 7.2, fHand[1] + Math.sin(ang + 0.14) * 7.2];
+      lean = 0.22 - t * 0.14;
+      bob = (1 - t) * 1.0;
+      fFoot = [x + 4.8, footY];
+      bFoot = [x - 4.8, footY];
+      fHand = [34.4 - t * 1.0, 23.0 - t * 7.4];
+      bHand = [34.2, 29.4];
+      hammerAng = -0.10 - t * 1.15;
+      hammerTip = [fHand[0] + Math.cos(hammerAng) * 8.6, fHand[1] + Math.sin(hammerAng) * 8.6];
     } else if (pose === 'weld') {
       bob = 1.5;
       lean = 0.26;
@@ -563,17 +567,33 @@
       fillColorRect(s, shX - 5.2, shY + 0.8, 2.6, 4.6, copperMark(192));
     }
 
-    /* Front arm & hand */
+    /* Front arm, hammer shaft inside grip, and hand */
     drawColorCapsule(s, shX, shY, fElb.x, fElb.y, 2.35, coatColor(coat, 192), gray(230));
     drawColorCapsule(s, fElb.x, fElb.y, fHand[0], fHand[1], 2.1, coatColor(coat, 182), gray(224));
+    if (pose === 'hammer' && hammerTip) {
+      drawVolCapsule(
+        s,
+        fHand[0] - Math.cos(hammerAng) * 2.0,
+        fHand[1] - Math.sin(hammerAng) * 2.0,
+        hammerTip[0],
+        hammerTip[1],
+        0.9,
+        208
+      );
+    }
     fillShadedDisc(s, fHand[0], fHand[1], 1.8, fHand[0] + 0.6, fHand[1] - 0.6, 238, 152);
 
     /* Volumetric props & tools */
     if (pose === 'bag') {
       fillColorRect(s, fHand[0] - 3.2, fHand[1] + 0.8, 6.4, 7.2, copperMark(225));
     } else if (pose === 'hammer' && hammerTip) {
-      drawVolCapsule(s, fHand[0], fHand[1], hammerTip[0], hammerTip[1], 1.15, 150);
-      fillColorRect(s, hammerTip[0] - 3.4, hammerTip[1] - 2.4, 6.8, 4.6, copperMark(242));
+      s.save();
+      s.translate(hammerTip[0], hammerTip[1]);
+      s.rotate(hammerAng);
+      fillGrayRect(s, -1.5, -2.2, 3.0, 2.5, 192);
+      fillGrayRect(s, -1.7, -0.3, 3.4, 2.5, 236);
+      fillColorRect(s, -1.7, 2.2, 3.4, 1.5, copperMark(238));
+      s.restore();
     } else if (pose === 'weld') {
       fillColorRect(s, fHand[0] + 0.4, fHand[1] - 1.8, 4.0, 3.2, copperMark(242));
     } else if (pose === 'shovel') {
@@ -1183,7 +1203,7 @@
       plates.climbPit2 = bakeBank(6, function (i) { return { pose: 'climb', phase: (i / 6) * Math.PI * 2, coat: 'sage', pants: 'slate', hat: 'cap' }; }, 496);
       plates.flail2 = bakeBank(4, function (i) { return { pose: 'flail', phase: (i / 4) * Math.PI * 2, coat: 'sage', pants: 'slate', hat: 'cap' }; }, 590);
       plates.climb = bakeBank(6, function (i) { return { pose: 'climb', phase: (i / 6) * Math.PI * 2, coat: 'amber', pants: 'slate', hardHat: true }; }, 480);
-      plates.hammer = bakeBank(6, function (i) { return { pose: 'hammer', phase: (i / 6) * Math.PI * 2, coat: 'amber', pants: 'slate', hardHat: true }; }, 500);
+      plates.hammer = bakeBank(8, function (i) { return { pose: 'hammer', phase: (i / 8) * Math.PI * 2, coat: 'amber', pants: 'slate', hardHat: true }; }, 500);
       plates.weld = bakeBank(4, function (i) { return { pose: 'weld', phase: (i / 4) * Math.PI * 2, coat: 'amber', pants: 'slate', hardHat: true }; }, 520);
       plates.carryBeam = bakeBank(6, function (i) { return { pose: 'carryBeam', phase: (i / 6) * Math.PI * 2, coat: 'amber', pants: 'slate', hardHat: true }; }, 540);
       plates.shovel = bakeBank(6, function (i) { return { pose: 'shovel', phase: (i / 6) * Math.PI * 2, coat: 'amber', pants: 'slate', hardHat: true }; }, 560);
@@ -1535,7 +1555,7 @@
 
       var hCyc = ((time * 0.9) % 1 + 1) % 1;
       if (hCyc >= 0.72 && hCyc <= 0.84 && Math.random() < dt * 34) {
-        sparks.push({ x: 582, y: 84, vx: (Math.random() - 0.5) * 46, vy: -18 - Math.random() * 24, life: 0.34, max: 0.34, hot: Math.random() < 0.55 });
+        sparks.push({ x: 582.5, y: 85.5, vx: (Math.random() - 0.5) * 46, vy: -18 - Math.random() * 24, life: 0.34, max: 0.34, hot: Math.random() < 0.55 });
       }
       if (Math.random() < dt * 18) {
         sparks.push({ x: 585, y: 116, vx: (Math.random() - 0.7) * 48, vy: -14 - Math.random() * 24, life: 0.44 + Math.random() * 0.28, max: 0.72, hot: Math.random() < 0.55 });
@@ -1653,15 +1673,15 @@
 
       /* Workbench with muted ochre worktop, dark legs, and riveted copper block */
       ctx.fillStyle = palette.inkMuted;
-      ctx.fillRect(578, 90, 3, 6);
-      ctx.fillRect(593, 90, 3, 6);
+      ctx.fillRect(579, 91.5, 3, 4.5);
+      ctx.fillRect(594, 91.5, 3, 4.5);
       ctx.fillStyle = palette.ochre;
-      ctx.fillRect(576, 86, 22, 4);
+      ctx.fillRect(577, 88, 22, 3.5);
       ctx.strokeStyle = palette.inkStrong;
       ctx.lineWidth = 0.7;
-      ctx.strokeRect(576, 86, 22, 4);
+      ctx.strokeRect(577, 88, 22, 3.5);
       ctx.fillStyle = palette.accent;
-      ctx.fillRect(580, 83.5, 5, 2.8);
+      ctx.fillRect(580, 85.5, 5, 2.6);
 
       /* Bolted steel gusset plate with crisp border and copper weld point */
       ctx.fillStyle = palette.inkMuted;
@@ -2093,9 +2113,9 @@
       }
 
       /* Hammerer & welder hitting real physical targets on v0.13.0 steel decks */
-      var hf = Math.floor(((time * 0.9) % 1) * 6) % 6;
+      var hf = Math.floor(((time * 0.9) % 1) * 8) % 8;
       var wf = Math.floor(((time * 1.4) % 1) * 4) % 4;
-      drawSprite(plates.hammer, hf, 570, 96, 1, 29);
+      drawSprite(plates.hammer, hf, 571, 96, 1, 29);
       drawSprite(plates.weld, wf, 575, 126, 1, 29);
       if (Math.sin(time * 38) > -0.25) {
         ctx.globalAlpha = 0.55;

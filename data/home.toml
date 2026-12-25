@@ -34,7 +34,7 @@ link_text = "Compare execution modes"
 
 [benchmarks]
 label = "Benchmarks"
-lead = "Measured on pinned hardware and paired GCE runs. Every number links back to its exact methodology."
+lead = "Measured on Google Cloud GCE c3d-highcpu-16 (8 physical AMD EPYC Genoa cores, SMT off, europe-west4-a, gVNIC) with 2x c3d-highcpu-8 loaders and 1x c3d-highcpu-8 PostgreSQL 18.6 host."
 link = "/blog/make-it-faster-the-correct-way/"
 link_text = "Read methodology"
 dashboard_label = "Open live benchmarks"

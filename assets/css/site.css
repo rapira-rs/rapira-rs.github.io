@@ -2598,7 +2598,7 @@ h4:hover .heading-anchor,
 
 .pin-row {
   display: grid;
-  grid-template-columns: 10.5rem minmax(0, 1fr) 5.25rem 5.5rem;
+  grid-template-columns: 13.5rem minmax(0, 1fr) 5.5rem 5.5rem;
   align-items: center;
   gap: 0.75rem;
   padding-block: 0.65rem;
@@ -2816,7 +2816,7 @@ h4:hover .heading-anchor,
 /* Mode visibility toggles for figure-study */
 .mode-panel { display: none; }
 .m-classic, .m-worker, .m-dispatcher,
-.m-static, .m-otel, .m-pgo,
+.m-summary, .m-http, .m-app,
 .m-io, .m-php,
 .m-rate, .m-cap,
 .m-sapi, .m-rapira { display: none; }
@@ -2824,9 +2824,9 @@ h4:hover .heading-anchor,
 .figure-study[data-mode="classic"] .m-classic,
 .figure-study[data-mode="worker"] .m-worker,
 .figure-study[data-mode="dispatcher"] .m-dispatcher,
-.figure-study[data-mode="static"] .m-static,
-.figure-study[data-mode="otel"] .m-otel,
-.figure-study[data-mode="pgo"] .m-pgo,
+.figure-study[data-mode="summary"] .m-summary,
+.figure-study[data-mode="http"] .m-http,
+.figure-study[data-mode="app"] .m-app,
 .figure-study[data-mode="io"] .m-io,
 .figure-study[data-mode="php"] .m-php,
 .figure-study[data-mode="rate"] .m-rate,
@@ -2839,9 +2839,9 @@ h4:hover .heading-anchor,
 .figure-study[data-mode="classic"] div.m-classic,
 .figure-study[data-mode="worker"] div.m-worker,
 .figure-study[data-mode="dispatcher"] div.m-dispatcher,
-.figure-study[data-mode="static"] div.m-static,
-.figure-study[data-mode="otel"] div.m-otel,
-.figure-study[data-mode="pgo"] div.m-pgo,
+.figure-study[data-mode="summary"] div.m-summary,
+.figure-study[data-mode="http"] div.m-http,
+.figure-study[data-mode="app"] div.m-app,
 .figure-study[data-mode="io"] div.m-io,
 .figure-study[data-mode="php"] div.m-php,
 .figure-study[data-mode="rate"] div.m-rate,
@@ -2925,7 +2925,7 @@ h4:hover .heading-anchor,
 }
 
 .sim-canvas-modes {
-  aspect-ratio: 960 / 184;
+  aspect-ratio: 960 / 228;
 }
 
 .sim-caption {
@@ -3093,17 +3093,22 @@ h4:hover .heading-anchor,
   background-color: var(--bg-subtle);
 }
 
-/* Telemetry bar scales (no inline style attributes) */
-.fill-s-base { transform: scaleX(0.803); }
-.fill-s-reg { transform: scaleX(0.439); }
-.fill-s-fix { transform: scaleX(1); }
-.fill-o-off { transform: scaleX(1); }
-.fill-o-aoff { transform: scaleX(0.974); }
-.fill-o-aon { transform: scaleX(0.898); }
-.fill-p-cap { transform: scaleX(0.72); }
-.fill-p-p99 { transform: scaleX(0.94); }
-.fill-p-size { transform: scaleX(0.44); }
-.fill-p-vfs { transform: scaleX(0.62); }
+/* Benchmark bar scales (no inline style attributes) */
+.fill-b-static { transform: scaleX(1); }
+.fill-b-hello { transform: scaleX(0.993); }
+.fill-b-hwork { transform: scaleX(0.916); }
+.fill-b-hotel { transform: scaleX(0.862); }
+.fill-b-grpc { transform: scaleX(0.347); }
+.fill-b-grpco { transform: scaleX(0.336); }
+.fill-b-web { transform: scaleX(0.206); }
+.fill-b-hcls { transform: scaleX(0.18); }
+.fill-b-dbfiber { transform: scaleX(0.109); }
+.fill-b-webd { transform: scaleX(1); }
+.fill-b-webo { transform: scaleX(0.97); }
+.fill-b-webw { transform: scaleX(0.713); }
+.fill-b-dbf { transform: scaleX(0.527); }
+.fill-b-dbd { transform: scaleX(0.439); }
+.fill-b-dbw { transform: scaleX(0.428); }
 
 /* Process diagram worker threads */
 .worker-threads {

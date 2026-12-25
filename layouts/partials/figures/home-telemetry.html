@@ -1,116 +1,164 @@
-<figure class="figure-study figure-telemetry" data-figure="home-telemetry" data-mode="static" aria-label="Verified Rapira benchmark measurements">
+<figure class="figure-study figure-telemetry" data-figure="home-telemetry" data-mode="summary" aria-label="Verified Rapira GCP benchmark measurements">
   <div class="pin-header">
-    <div class="pin-tabs" role="tablist" aria-label="Benchmark dataset">
-      <button type="button" class="pin-tab" role="tab" data-figure-mode="static" aria-selected="true">Static file fix</button>
-      <button type="button" class="pin-tab" role="tab" data-figure-mode="otel" aria-selected="false">OTel pinning</button>
-      <button type="button" class="pin-tab" role="tab" data-figure-mode="pgo" aria-selected="false">PGO &amp; pack</button>
+    <div class="pin-tabs" role="tablist" aria-label="Benchmark workload">
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="summary" aria-selected="true">Summary</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="http" aria-selected="false">HTTP &amp; gRPC</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="app" aria-selected="false">Web &amp; DB</button>
     </div>
     <p class="pin-caption tabular">
-      <span class="m-static">Local pinned · cores 0-7 vs 8-15 · GET /?name=you</span>
-      <span class="m-otel">32-vCPU KVM · cores 0-7 vs 19,20,25-30</span>
-      <span class="m-pgo">Paired GCE A/B x86_64 · Chirper VFS build</span>
+      <span class="m-summary">GCP c3d-highcpu-16 · 8 AMD EPYC Genoa cores · SMT off · PHP 8.6.1 PGO</span>
+      <span class="m-http">wrk2 (1,000 conns) &amp; h2load (100x100 streams) · 2x c3d-highcpu-8 loaders</span>
+      <span class="m-app">Web app &amp; PostgreSQL 18.6 (c3d-highcpu-8 DB host) · 3-round medians</span>
     </p>
   </div>
 
-  <div class="mode-panel m-static">
+  <div class="mode-panel m-summary">
     <div class="pin-chart-scroll">
-      <div class="pin-chart" role="table" aria-label="Static file middleware fix benchmark">
+      <div class="pin-chart" role="table" aria-label="Rapira multi-workload GCP benchmark summary">
         <div class="pin-row pin-head" role="row">
-          <span role="columnheader">Build</span>
-          <span role="columnheader">Throughput (req/s)</span>
-          <span role="columnheader" class="col-right">Delta</span>
-          <span role="columnheader" class="col-right">Baseline</span>
+          <span role="columnheader">Workload</span>
+          <span role="columnheader">Capacity (req/s)</span>
+          <span role="columnheader" class="col-right">p99 (rate)</span>
+          <span role="columnheader" class="col-right">RSS</span>
         </div>
         <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">#354 baseline</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-muted fill-s-base"></span></span><span class="pin-num tabular">578,608</span></span>
-          <span class="tabular col-right" role="cell">0.00%</span>
-          <span class="tabular col-right" role="cell">#354</span>
+          <span class="pin-lbl" role="cell">HTTP static</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-b-static"></span></span><span class="pin-num tabular">473,185</span></span>
+          <span class="tabular col-right" role="cell">3.02 ms</span>
+          <span class="tabular col-right" role="cell">66.4 MiB</span>
         </div>
         <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">#355 regression</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-bad fill-s-reg"></span></span><span class="pin-num tabular">316,165</span></span>
-          <span class="pin-bad tabular col-right" role="cell">-45.4%</span>
-          <span class="tabular col-right" role="cell">#354</span>
+          <span class="pin-lbl" role="cell">HTTP hello</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-b-hello"></span></span><span class="pin-num tabular">469,824</span></span>
+          <span class="tabular col-right" role="cell">3.82 ms</span>
+          <span class="tabular col-right" role="cell">68.2 MiB</span>
         </div>
         <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">#415 fix</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-s-fix"></span></span><span class="pin-num tabular">720,869</span></span>
-          <span class="pin-good tabular col-right" role="cell">+24.6%</span>
-          <span class="tabular col-right" role="cell">#354</span>
+          <span class="pin-lbl" role="cell">gRPC unary (h2c)</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-grpc"></span></span><span class="pin-num tabular">164,071</span></span>
+          <span class="tabular col-right" role="cell">5.37 ms</span>
+          <span class="tabular col-right" role="cell">81.6 MiB</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">Web app</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-web"></span></span><span class="pin-num tabular">97,590</span></span>
+          <span class="tabular col-right" role="cell">1.98 ms</span>
+          <span class="tabular col-right" role="cell">173.5 MiB</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">PostgreSQL (Fibers)</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-dbfiber"></span></span><span class="pin-num tabular">51,390</span></span>
+          <span class="tabular col-right" role="cell">2.54 ms</span>
+          <span class="tabular col-right" role="cell">74.7 MiB</span>
         </div>
       </div>
     </div>
-    <p class="vis-caption tabular">Separate paired GCE CI run (PR #415): 451,472 req/s (+22.44% vs 2aa0751, p99 2.80 ms).</p>
+    <p class="vis-caption tabular">Run 20261221T202144Z (v0.12.0-nightly.383f840, europe-west4-a, collocated gVNIC). Capacity is 3-round median; p99 and RSS come from fixed-rate cells.</p>
   </div>
 
-  <div class="mode-panel m-otel">
+  <div class="mode-panel m-http">
     <div class="pin-chart-scroll">
-      <div class="pin-chart" role="table" aria-label="OpenTelemetry pinned core overhead">
+      <div class="pin-chart" role="table" aria-label="Rapira HTTP and gRPC GCP benchmark results">
         <div class="pin-row pin-head" role="row">
-          <span role="columnheader">Mode</span>
-          <span role="columnheader">Throughput (req/s)</span>
-          <span role="columnheader" class="col-right">Delta</span>
-          <span role="columnheader" class="col-right">p99</span>
+          <span role="columnheader">Workload</span>
+          <span role="columnheader">Capacity (req/s)</span>
+          <span role="columnheader" class="col-right">p99 (rate)</span>
+          <span role="columnheader" class="col-right">RSS</span>
         </div>
         <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">OTel disabled</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-muted fill-o-off"></span></span><span class="pin-num tabular">575,417</span></span>
-          <span class="tabular col-right" role="cell">0.00%</span>
-          <span class="tabular col-right" role="cell">484 us</span>
+          <span class="pin-lbl" role="cell">HTTP static (Dispatcher)</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-b-static"></span></span><span class="pin-num tabular">473,185</span></span>
+          <span class="tabular col-right" role="cell">3.02 ms</span>
+          <span class="tabular col-right" role="cell">66.4 MiB</span>
         </div>
         <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">always_off</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-o-aoff"></span></span><span class="pin-num tabular">560,268</span></span>
-          <span class="tabular col-right" role="cell">-2.63%</span>
-          <span class="tabular col-right" role="cell">699 us</span>
+          <span class="pin-lbl" role="cell">HTTP hello (Dispatcher)</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-b-hello"></span></span><span class="pin-num tabular">469,824</span></span>
+          <span class="tabular col-right" role="cell">3.82 ms</span>
+          <span class="tabular col-right" role="cell">68.2 MiB</span>
         </div>
         <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">always_on</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-o-aon"></span></span><span class="pin-num tabular">516,811</span></span>
-          <span class="pin-accent tabular col-right" role="cell">-10.18%</span>
-          <span class="tabular col-right" role="cell">1.01 ms</span>
+          <span class="pin-lbl" role="cell">HTTP hello (Worker)</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-hwork"></span></span><span class="pin-num tabular">433,460</span></span>
+          <span class="tabular col-right" role="cell">3.84 ms</span>
+          <span class="tabular col-right" role="cell">75.5 MiB</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">HTTP hello + OTel</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-hotel"></span></span><span class="pin-num tabular">407,843</span></span>
+          <span class="tabular col-right" role="cell">4.14 ms</span>
+          <span class="tabular col-right" role="cell">84.0 MiB</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">gRPC unary (h2c)</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-grpc"></span></span><span class="pin-num tabular">164,071</span></span>
+          <span class="tabular col-right" role="cell">5.37 ms</span>
+          <span class="tabular col-right" role="cell">81.6 MiB</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">gRPC unary + OTel</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-grpco"></span></span><span class="pin-num tabular">158,911</span></span>
+          <span class="tabular col-right" role="cell">5.83 ms</span>
+          <span class="tabular col-right" role="cell">99.8 MiB</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">HTTP hello (Classic)</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-muted fill-b-hcls"></span></span><span class="pin-num tabular">84,976</span></span>
+          <span class="tabular col-right" role="cell">2.91 ms</span>
+          <span class="tabular col-right" role="cell">67.1 MiB</span>
         </div>
       </div>
     </div>
-    <p class="vis-caption tabular">4-worker HTTP dispatcher, wrk -t4 -c64, 5 s warmup, 10 s run. Disjoint cores eliminate cross-CCD inversion.</p>
+    <p class="vis-caption tabular">Rate stage targets: 200k req/s (hello), 150k req/s (static), 110k req/s (classic), 153k req/s (gRPC). Loader CPU reaches 81-94% on peak HTTP capacity.</p>
   </div>
 
-  <div class="mode-panel m-pgo">
+  <div class="mode-panel m-app">
     <div class="pin-chart-scroll">
-      <div class="pin-chart" role="table" aria-label="PGO and rapira pack metrics">
+      <div class="pin-chart" role="table" aria-label="Rapira Web and PostgreSQL GCP benchmark results">
         <div class="pin-row pin-head" role="row">
-          <span role="columnheader">Metric</span>
-          <span role="columnheader">Measured result</span>
-          <span role="columnheader" class="col-right">Value</span>
-          <span role="columnheader" class="col-right">Scope</span>
+          <span role="columnheader">Workload</span>
+          <span role="columnheader">Capacity (req/s)</span>
+          <span role="columnheader" class="col-right">p99 (rate)</span>
+          <span role="columnheader" class="col-right">RSS</span>
         </div>
         <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">PGO capacity</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-p-cap"></span></span><span class="pin-num tabular">+1.3..+7.2%</span></span>
-          <span class="pin-good tabular col-right" role="cell">12/13</span>
-          <span class="tabular col-right" role="cell">targets</span>
+          <span class="pin-lbl" role="cell">Web app (Dispatcher)</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-b-webd"></span></span><span class="pin-num tabular">97,590</span></span>
+          <span class="tabular col-right" role="cell">1.98 ms</span>
+          <span class="tabular col-right" role="cell">173.5 MiB</span>
         </div>
         <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">PGO p99 latency</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-p-p99"></span></span><span class="pin-num tabular">up to -9.4%</span></span>
-          <span class="pin-good tabular col-right" role="cell">0 regr</span>
-          <span class="tabular col-right" role="cell">GCE x86_64</span>
+          <span class="pin-lbl" role="cell">Web app + OTel</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-webo"></span></span><span class="pin-num tabular">94,617</span></span>
+          <span class="tabular col-right" role="cell">2.01 ms</span>
+          <span class="tabular col-right" role="cell">187.1 MiB</span>
         </div>
         <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">PGO binary size</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-muted fill-p-size"></span></span><span class="pin-num tabular">-4.4%</span></span>
-          <span class="tabular col-right" role="cell">smaller</span>
-          <span class="tabular col-right" role="cell">GCE x86_64</span>
+          <span class="pin-lbl" role="cell">Web app (Worker)</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-muted fill-b-webw"></span></span><span class="pin-num tabular">69,540</span></span>
+          <span class="tabular col-right" role="cell">1.99 ms</span>
+          <span class="tabular col-right" role="cell">137.8 MiB</span>
         </div>
         <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">VFS pack binary</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-p-vfs"></span></span><span class="pin-num tabular">14.94 MiB</span></span>
-          <span class="tabular col-right" role="cell">192 MB</span>
-          <span class="tabular col-right" role="cell">image</span>
+          <span class="pin-lbl" role="cell">PostgreSQL (Fibers)</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-b-dbf"></span></span><span class="pin-num tabular">51,390</span></span>
+          <span class="tabular col-right" role="cell">2.54 ms</span>
+          <span class="tabular col-right" role="cell">74.7 MiB</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">PostgreSQL (Dispatcher)</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-dbd"></span></span><span class="pin-num tabular">42,800</span></span>
+          <span class="tabular col-right" role="cell">2.56 ms</span>
+          <span class="tabular col-right" role="cell">86.4 MiB</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">PostgreSQL (Worker)</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-muted fill-b-dbw"></span></span><span class="pin-num tabular">41,790</span></span>
+          <span class="tabular col-right" role="cell">2.57 ms</span>
+          <span class="tabular col-right" role="cell">87.5 MiB</span>
         </div>
       </div>
     </div>
-    <p class="vis-caption tabular">Linux x86_64 and arm64 releases use PGO. Alpine, macOS, and Windows builds do not use PGO.</p>
+    <p class="vis-caption tabular">Rate stage targets: 34k req/s (web), 32k req/s (PostgreSQL). Fiber capacity saturates the PostgreSQL host at 96% CPU.</p>
   </div>
 </figure>

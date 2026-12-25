@@ -625,18 +625,238 @@
     };
   }
 
-  /* Simulation 2: Worker lane request-beam concurrency visualizer (Classic / Worker / Dispatcher) */
+  /* Distance from point (px, py) to line segment (ax, ay)-(bx, by). */
+  function distToSegment(px, py, ax, ay, bx, by) {
+    var abx = bx - ax;
+    var aby = by - ay;
+    var denom = abx * abx + aby * aby;
+    var t = denom > 0 ? Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / denom)) : 0;
+    return Math.hypot(px - (ax + t * abx), py - (ay + t * aby));
+  }
+
+  /* Bake a staggered halftone duelist warrior holding or throwing a rapier. */
+  function bakeWarriorPlate(w, h, palette, pose) {
+    var scale = 2;
+    var c = makeOffscreen(w * scale, h * scale);
+    if (!c || typeof c.getContext !== 'function') return null;
+    var g = c.getContext('2d');
+    if (!g) return null;
+    g.scale(scale, scale);
+
+    var pitch = 1.6;
+    var rows = Math.ceil(h / pitch);
+    var cols = Math.ceil(w / pitch);
+    var isThrow = pose === 'throw';
+
+    for (var r = 0; r < rows; r += 1) {
+      var py = r * pitch + pitch * 0.5;
+      var offset = (r % 2 === 1) ? pitch * 0.5 : 0;
+      for (var col = 0; col < cols; col += 1) {
+        var px = col * pitch + offset + pitch * 0.5;
+        var lum = 0;
+        var isAccent = false;
+
+        /* Flowing helmet plume sweeping left */
+        var plumeDist = isThrow
+          ? distToSegment(px, py, 24, 5, 8, 8)
+          : distToSegment(px, py, 21, 5, 11, 9);
+        if (plumeDist < 2.2) {
+          lum = 0.96;
+          isAccent = true;
+        }
+
+        /* Helmet dome with dark visor slit */
+        var hx = isThrow ? 26 : 23;
+        var hy = 9;
+        var hDist = Math.hypot(px - hx, py - hy);
+        if (hDist <= 4.7) {
+          var visor = px >= hx + 1.4 && px <= hx + 4.8 && py >= hy - 0.8 && py <= hy + 1.2;
+          if (!visor) {
+            lum = Math.max(lum, (px > hx && py < hy) ? 0.98 : 0.72);
+          }
+        }
+
+        /* Flowing cape behind shoulders */
+        var capeD1 = isThrow
+          ? distToSegment(px, py, 22, 14, 5, 22)
+          : distToSegment(px, py, 20, 14, 8, 24);
+        var capeD2 = isThrow
+          ? distToSegment(px, py, 22, 17, 7, 26)
+          : distToSegment(px, py, 20, 17, 10, 26);
+        if (capeD1 < 2.5 || capeD2 < 2.0) {
+          lum = Math.max(lum, 0.54);
+          if (capeD1 < 1.3 && px < 16) isAccent = true;
+        }
+
+        /* Armored breastplate / torso */
+        var torsoD = isThrow
+          ? distToSegment(px, py, 26, 15, 20, 24)
+          : distToSegment(px, py, 23, 14.5, 21, 24.5);
+        if (torsoD < 3.5) {
+          lum = Math.max(lum, px >= (isThrow ? 25 : 22) ? 0.94 : 0.68);
+        }
+
+        /* Fencing stance legs */
+        var backLeg = isThrow
+          ? distToSegment(px, py, 19, 24, 9, 34)
+          : distToSegment(px, py, 19, 24, 14, 34);
+        var frontLeg = isThrow
+          ? Math.min(distToSegment(px, py, 23, 24, 31, 29), distToSegment(px, py, 31, 29, 34, 34))
+          : distToSegment(px, py, 23, 24, 29, 34);
+        if (backLeg < 2.0 || frontLeg < 2.1) {
+          lum = Math.max(lum, 0.82);
+        }
+
+        /* Arms: cocked back preparing vs extended straight right throwing */
+        var armMain = isThrow
+          ? distToSegment(px, py, 27, 15, 42, 15.5)
+          : Math.min(distToSegment(px, py, 21, 15.5, 13, 18), distToSegment(px, py, 13, 18, 16, 13));
+        var armOff = isThrow
+          ? distToSegment(px, py, 21, 15.5, 12, 12.5)
+          : distToSegment(px, py, 25, 16, 33, 17);
+        if (armMain < 1.9 || armOff < 1.7) {
+          lum = Math.max(lum, 0.92);
+        }
+
+        /* Diagonal copper sash belt */
+        if (distToSegment(px, py, 18, 22, 26, 23) < 1.3 && torsoD < 3.5) {
+          isAccent = true;
+          lum = 0.95;
+        }
+
+        if (lum <= 0.04) continue;
+        var j = 1 + hash2(col, r, isThrow ? 53 : 29) * 0.14;
+        var v = Math.max(0, Math.min(1, lum * j));
+        var side = pitch * Math.min(1.08, Math.sqrt(v));
+        g.fillStyle = isAccent ? palette.accent : palette.inkStrong;
+        g.globalAlpha = Math.min(1, v * (palette.isLight ? 1.45 : 1.75));
+        g.fillRect(px - side * 0.5, py - side * 0.5, side, side);
+      }
+    }
+    g.globalAlpha = 1;
+    return c;
+  }
+
+  /* Bake a halftone training shield / target post mounted on the right edge. */
+  function bakeTargetPlate(w, h, palette) {
+    var scale = 2;
+    var c = makeOffscreen(w * scale, h * scale);
+    if (!c || typeof c.getContext !== 'function') return null;
+    var g = c.getContext('2d');
+    if (!g) return null;
+    g.scale(scale, scale);
+
+    var pitch = 1.9;
+    var rows = Math.ceil(h / pitch);
+    var cols = Math.ceil(w / pitch);
+    for (var r = 0; r < rows; r += 1) {
+      var py = r * pitch + pitch * 0.5;
+      var offset = (r % 2 === 1) ? pitch * 0.5 : 0;
+      for (var col = 0; col < cols; col += 1) {
+        var px = col * pitch + offset + pitch * 0.5;
+        if (px < 2 || px > w - 2 || py < 2 || py > h - 2) continue;
+        var edge = px < 4.2 || px > w - 4.2 || py < 4.2 || py > h - 4.2;
+        var bull = Math.abs(py - h * 0.5) < 3.6 && px < w - 5;
+        var lum = edge ? 0.92 : (bull ? 0.95 : 0.34);
+        var j = 1 + hash2(col, r, 71) * 0.14;
+        var v = Math.max(0, Math.min(1, lum * j));
+        var side = pitch * Math.min(1.06, Math.sqrt(v));
+        g.fillStyle = bull ? palette.accent : palette.inkStrong;
+        g.globalAlpha = bull ? 0.95 : Math.min(1, v * 1.45);
+        g.fillRect(px - side * 0.5, py - side * 0.5, side, side);
+      }
+    }
+    g.globalAlpha = 1;
+    return c;
+  }
+
+  /* Draw a slender thrown rapier pointing toward (tipX, tipY). */
+  function drawRapier(ctx, tipX, tipY, len, angle, bladeColor, guardColor, trailLen, alpha) {
+    var dx = Math.cos(angle);
+    var dy = Math.sin(angle);
+    var nx = -dy;
+    var ny = dx;
+
+    var guardX = tipX - dx * len;
+    var guardY = tipY - dy * len;
+    var pommelX = tipX - dx * (len + 11);
+    var pommelY = tipY - dy * (len + 11);
+    var tailX = pommelX - dx * trailLen;
+    var tailY = pommelY - dy * trailLen;
+
+    ctx.save();
+    /* Velocity streak tail behind pommel */
+    if (trailLen > 2) {
+      ctx.strokeStyle = bladeColor;
+      ctx.globalAlpha = alpha * 0.35;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(tailX, tailY);
+      ctx.lineTo(pommelX, pommelY);
+      ctx.stroke();
+    }
+
+    /* Slender tapered needle blade */
+    ctx.strokeStyle = bladeColor;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(guardX, guardY);
+    ctx.lineTo(tipX - dx * len * 0.35, tipY - dy * len * 0.35);
+    ctx.stroke();
+
+    ctx.lineWidth = 1.05;
+    ctx.beginPath();
+    ctx.moveTo(tipX - dx * len * 0.38, tipY - dy * len * 0.38);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+
+    /* Grip & pommel */
+    ctx.strokeStyle = guardColor;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(pommelX, pommelY);
+    ctx.lineTo(guardX, guardY);
+    ctx.stroke();
+    ctx.fillStyle = guardColor;
+    ctx.fillRect(pommelX - 1.4, pommelY - 1.4, 2.8, 2.8);
+
+    /* Cupped bell crossguard */
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(guardX + nx * 5.2, guardY + ny * 5.2);
+    ctx.lineTo(guardX - nx * 5.2, guardY - ny * 5.2);
+    ctx.stroke();
+    ctx.fillRect(guardX + dx * 1.4 - 1.8, guardY + dy * 1.4 - 1.8, 3.6, 3.6);
+
+    /* Sharp tip glint */
+    ctx.fillStyle = bladeColor;
+    ctx.fillRect(tipX - 1, tipY - 1, 2, 2);
+    ctx.restore();
+  }
+
+  /* Simulation 2: Halftone warriors throwing rapiers down 4 worker lanes */
   function createModeLanesSim(fig, canvas) {
     var ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
     if (!ctx) return null;
 
     var W = 960;
-    var H = 184;
+    var H = 228;
     var dpr = 1;
     var palette = readPalette();
     var mode = fig.dataset.mode || 'dispatcher';
     var time = 0;
     var visible = true;
+    var wReady = null;
+    var wThrow = null;
+    var targetPlate = null;
+
+    function rebake() {
+      palette = readPalette();
+      wReady = bakeWarriorPlate(48, 38, palette, 'ready');
+      wThrow = bakeWarriorPlate(48, 38, palette, 'throw');
+      targetPlate = bakeTargetPlate(18, 36, palette);
+    }
 
     function resize() {
       dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -650,118 +870,155 @@
       ctx.fillStyle = palette.bg;
       ctx.fillRect(0, 0, W, H);
 
-      var railL = 104;
-      var railR = W - 26;
-      var span = railR - railL;
+      var railL = 94;
+      var railR = W - 22;
+      var targetX = railR - 14;
+      var handX = railL + 48;
+      var flightSpan = targetX - handX;
       var laneCount = 4;
 
       ctx.font = '500 11px ' + palette.mono;
       for (var i = 0; i < laneCount; i += 1) {
-        var cy = 28 + i * 36;
+        var cy = 34 + i * 50;
         ctx.fillStyle = palette.inkMuted;
-        ctx.fillText('WORKER-' + i, 18, cy + 4);
+        ctx.fillText('WORKER-' + i, 16, cy + 4);
 
-        /* Subtle staggered guide dots */
+        /* Subtle staggered lane guide dots */
         ctx.fillStyle = palette.outline;
-        for (var gx = railL; gx < railR; gx += 10) {
+        for (var gx = railL + 50; gx < targetX - 4; gx += 12) {
           ctx.fillRect(gx, cy, 2, 1);
         }
 
+        /* Halftone target shield mounted on the right edge */
+        if (targetPlate) {
+          ctx.drawImage(targetPlate, targetX - 2, cy - 18, 18, 36);
+        }
+
         if (mode === 'classic') {
-          /* Queued waiting dots on left rail */
+          /* Queued waiting request pips behind warrior */
           for (var q = 0; q < 3; q += 1) {
             ctx.fillStyle = palette.warn;
-            ctx.globalAlpha = 0.45 + 0.25 * Math.sin(time * 5 + q + i);
-            ctx.fillRect(railL - 10 - q * 6, cy - 2, 3, 4);
+            ctx.globalAlpha = 0.42 + 0.25 * Math.sin(time * 5 + q + i);
+            ctx.fillRect(railL - 6 - q * 6, cy - 2, 3, 4);
           }
           ctx.globalAlpha = 1;
 
           var period = 2.6;
-          var ph = ((time + i * 0.65) % period) / period;
-          var bootW = 86;
-          var reqW = 140;
-          var bx = railL + ph * (span - 40);
+          var ph = ((time + i * 0.62) % period) / period;
+          var isForging = ph < 0.38;
+          var wSprite = isForging ? wReady : wThrow;
+          if (wSprite) {
+            ctx.drawImage(wSprite, railL + 2, cy - 19, 48, 38);
+          }
 
-          if (ph < 0.72) {
+          if (isForging) {
+            var forgeRatio = ph / 0.38;
+            /* Thin amber forge progress bar under warrior feet */
+            ctx.fillStyle = palette.outline;
+            ctx.fillRect(railL + 8, cy + 17, 36, 2.5);
             ctx.fillStyle = palette.warn;
-            ctx.globalAlpha = 0.78;
-            ctx.fillRect(bx, cy - 5, bootW, 10);
-            ctx.fillStyle = palette.inkStrong;
-            ctx.globalAlpha = 0.92;
-            ctx.fillRect(bx + bootW + 6, cy - 3, Math.min(reqW, railR - (bx + bootW + 6)), 6);
+            ctx.fillRect(railL + 8, cy + 17, 36 * forgeRatio, 2.5);
+
+            /* Rising amber forge sparks around cocked hand */
+            for (var fs = 0; fs < 3; fs += 1) {
+              var spPhase = ((time * 4 + fs * 0.33 + i) % 1);
+              ctx.fillStyle = palette.warn;
+              ctx.globalAlpha = 1 - spPhase;
+              ctx.fillRect(railL + 14 + fs * 4, cy - 6 - spPhase * 12, 2.5, 2.5);
+            }
             ctx.globalAlpha = 1;
+          } else if (ph < 0.86) {
+            var ft = (ph - 0.38) / 0.48;
+            var rx = handX + 18 + ft * (flightSpan - 18);
+            var ry = cy - 3 - Math.sin(ft * Math.PI) * 5;
+            var ang = -Math.cos(ft * Math.PI) * 0.04;
+            drawRapier(ctx, rx, ry, 38, ang, palette.inkStrong, palette.warn, 24, 0.96);
           } else {
-            drawStarPulse(ctx, Math.min(railR - 4, bx + bootW), cy, 5, palette.inkMuted, 0.45);
+            var fade = 1 - (ph - 0.86) / 0.14;
+            drawRapier(ctx, targetX, cy - 2, 34, 0.03, palette.inkMuted, palette.warn, 0, fade * 0.72);
+            drawBurstCross(ctx, targetX, cy - 2, 5.5, palette.warn, fade * 0.9);
           }
         } else if (mode === 'worker') {
-          /* Single persistent boot tick at left */
+          /* Persistent green armed bar at left of warrior */
           ctx.fillStyle = palette.good;
-          ctx.fillRect(railL, cy - 6, 4, 12);
+          ctx.fillRect(railL - 2, cy - 12, 3.5, 24);
 
-          var wSpeed = 0.42;
-          for (var k = 0; k < 2; k += 1) {
-            var wp = (time * wSpeed + i * 0.23 + k * 0.5) % 1;
-            var wx = railL + 14 + wp * (span - 24);
-            var beam = Math.min(180, wx - (railL + 14));
-            if (beam > 6) {
-              ctx.fillStyle = palette.inkStrong;
-              ctx.globalAlpha = 0.85;
-              ctx.fillRect(wx - beam, cy - 3, beam, 6);
-              ctx.globalAlpha = 1;
-            }
-            if (wp > 0.92) {
-              drawStarPulse(ctx, railR - 6, cy, 6, palette.accent, 0.95);
+          var wPeriod = 1.45;
+          var wph = ((time + i * 0.36) % wPeriod) / wPeriod;
+          var wPose = wph < 0.16 ? wReady : wThrow;
+          if (wPose) {
+            ctx.drawImage(wPose, railL + 2, cy - 19, 48, 38);
+          }
+
+          if (wph >= 0.16) {
+            var wt = (wph - 0.16) / 0.84;
+            var wx = handX + 18 + Math.min(1, wt / 0.82) * (flightSpan - 18);
+            var wy = cy - 2 - Math.sin(Math.min(1, wt / 0.82) * Math.PI) * 4;
+            var wAng = wt < 0.82 ? -Math.cos((wt / 0.82) * Math.PI) * 0.03 : 0.015;
+            if (wt < 0.82) {
+              drawRapier(ctx, wx, wy, 40, wAng, palette.inkStrong, palette.accent, 34, 0.96);
+            } else {
+              var imp = 1 - (wt - 0.82) / 0.18;
+              drawRapier(ctx, targetX, cy - 2, 36, 0.02, palette.inkStrong, palette.accent, 0, imp * 0.85);
+              drawStarPulse(ctx, targetX, cy - 2, 6.5, palette.accent, imp);
             }
           }
         } else {
-          /* Dispatcher: 1 boot tick + 3 concurrent Fiber sub-tracks per worker lane */
+          /* Dispatcher: persistent armed bar + rapid multi-rapier volleys per lane */
           ctx.fillStyle = palette.good;
-          ctx.fillRect(railL, cy - 10, 4, 20);
+          ctx.fillRect(railL - 2, cy - 15, 3.5, 30);
+
+          var recoil = Math.sin(time * 16 + i * 1.4) * 1.2;
+          if (wThrow) {
+            ctx.drawImage(wThrow, railL + 2 + recoil, cy - 19, 48, 38);
+          }
 
           for (var sub = -1; sub <= 1; sub += 1) {
-            var sy = cy + sub * 7.5;
-            var fSpeed = 0.56 + sub * 0.07;
+            var sy = cy + sub * 10;
+            var fSpeed = 0.72 + sub * 0.08;
+            var bColor = sub === 0 ? palette.accent : palette.inkStrong;
+            var gColor = sub === 0 ? palette.good : palette.accent;
             for (var f = 0; f < 2; f += 1) {
-              var fp = (time * fSpeed + i * 0.19 + (sub + 1) * 0.31 + f * 0.5) % 1;
-              var fx = railL + 14 + fp * (span - 24);
-              var fBeam = Math.min(150, fx - (railL + 14));
-              if (fBeam > 6) {
-                ctx.fillStyle = sub === 0 ? palette.accent : palette.inkStrong;
-                ctx.globalAlpha = sub === 0 ? 0.92 : 0.72;
-                ctx.fillRect(fx - fBeam, sy - 2, fBeam, 4);
-                ctx.globalAlpha = 1;
-              }
-              if (fp > 0.93) {
-                drawStarPulse(ctx, railR - 6, sy, 5, palette.good, 0.95);
+              var fp = (time * fSpeed + i * 0.21 + (sub + 1) * 0.31 + f * 0.5) % 1;
+              var launchX = handX + 48;
+              var fx = launchX + fp * (targetX - launchX);
+              var fy = sy - Math.sin(fp * Math.PI) * 3.5;
+              var fAng = sub * 0.022 - Math.cos(fp * Math.PI) * 0.02;
+              var fLen = sub === 0 ? 40 : 35;
+              var fTrail = Math.max(0, Math.min(36, fx - fLen - 11 - (handX - 2)));
+              drawRapier(ctx, fx, fy, fLen, fAng, bColor, gColor, fTrail, sub === 0 ? 0.98 : 0.82);
+              if (fp > 0.91) {
+                drawStarPulse(ctx, targetX, sy, 5.5, sub === 0 ? palette.good : palette.accent, 0.95);
               }
             }
           }
         }
       }
 
-      /* Tiny legend row along bottom edge */
+      /* Legend row along bottom edge */
       ctx.font = '500 10px ' + palette.mono;
       if (mode === 'classic') {
         ctx.fillStyle = palette.warn;
-        ctx.fillRect(railL, H - 18, 10, 6);
+        ctx.fillRect(railL, H - 15, 10, 6);
         ctx.fillStyle = palette.inkMuted;
-        ctx.fillText('BOOT / RESET EVERY REQUEST', railL + 16, H - 12);
+        ctx.fillText('FORGE/BOOT EVERY REQUEST · 1 RAPIER IN FLIGHT PER WARRIOR', railL + 16, H - 9);
       } else if (mode === 'worker') {
         ctx.fillStyle = palette.good;
-        ctx.fillRect(railL, H - 18, 4, 8);
+        ctx.fillRect(railL, H - 15, 4, 8);
         ctx.fillStyle = palette.inkMuted;
-        ctx.fillText('BOOT ONCE · 1 ACTIVE REQUEST PER WORKER', railL + 12, H - 12);
+        ctx.fillText('ARMED ONCE · STEADY SINGLE-RAPIER THROWS PER WORKER', railL + 12, H - 9);
       } else {
         ctx.fillStyle = palette.good;
-        ctx.fillRect(railL, H - 18, 4, 8);
+        ctx.fillRect(railL, H - 15, 4, 8);
         ctx.fillStyle = palette.inkMuted;
-        ctx.fillText('BOOT ONCE · CONCURRENT FIBERS PER WORKER (UP TO 128)', railL + 12, H - 12);
+        ctx.fillText('ARMED ONCE · OVERLAPPING MULTI-RAPIER VOLLEYS (UP TO 128 FIBERS / WORKER)', railL + 12, H - 9);
       }
 
       ctx.restore();
     }
 
     resize();
+    rebake();
     if (reducedMotion) time = 1.6;
     render();
 
@@ -776,7 +1033,7 @@
         render();
       },
       onTheme: function () {
-        palette = readPalette();
+        rebake();
         render();
       },
       onResize: function () {
@@ -869,6 +1126,9 @@
       }
       rafId = 0;
     } else {
+      for (var i = 0; i < sims.length; i += 1) {
+        sims[i].onResize();
+      }
       startLoop();
     }
   });
@@ -895,6 +1155,14 @@
     for (var i = 0; i < sims.length; i += 1) {
       sims[i].onResize();
     }
+  });
+
+  window.addEventListener('pageshow', function () {
+    for (var i = 0; i < sims.length; i += 1) {
+      sims[i].onTheme();
+      sims[i].onResize();
+    }
+    startLoop();
   });
 
   /* Delegated clicks for simulation mode tabs and replay buttons */
@@ -940,14 +1208,3 @@
     }
   });
 })();
-      for (var i = 0; i < sims.length; i += 1) {
-        sims[i].onResize();
-      }
-  window.addEventListener('pageshow', function () {
-    for (var i = 0; i < sims.length; i += 1) {
-      sims[i].onTheme();
-      sims[i].onResize();
-    }
-    startLoop();
-  });
-

@@ -141,5 +141,5 @@
 
 {{ define "scripts" }}
   {{- $simJS := resources.Get "js/home-sim.js" | minify | fingerprint -}}
-  <script src="{{ $simJS.RelPermalink }}" integrity="{{ $simJS.Data.Integrity }}" defer></script>
+  <script src="{{ $simJS.RelPermalink }}" integrity="{{ $simJS.Data.Integrity }}"></script>
 {{ end }}

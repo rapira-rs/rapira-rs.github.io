@@ -355,12 +355,6 @@ body {
   will-change: clip-path;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  @view-transition {
-    navigation: auto;
-  }
-}
-
 h1, h2, h3, h4, p, ul, ol, dl, dd, pre, blockquote, figure {
   margin: 0;
 }
@@ -505,7 +499,6 @@ a:hover {
 
 .nav-link[aria-current="page"] {
   color: var(--ink-strong);
-  font-weight: 500;
   border-block-end-color: var(--accent);
 }
 
@@ -1703,7 +1696,6 @@ h4:hover .heading-anchor,
 
 .sidebar-link[aria-current="page"] {
   color: var(--ink-strong);
-  font-weight: 500;
   border-inline-start-color: var(--accent);
 }
 
@@ -2000,7 +1992,6 @@ h4:hover .heading-anchor,
   background-color: var(--accent-soft);
   border-color: var(--accent);
   color: var(--ink-strong);
-  font-weight: 700;
 }
 
 .db-actions {

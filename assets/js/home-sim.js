@@ -505,15 +505,6 @@
         var bx = rk.cx - bladeW * 0.5 + sx;
         var by = rk.cy - bladeH * 0.5 + sy;
 
-        /* Warm overload aura under SAPI */
-        if (sapiWeight > 0.08) {
-          ctx.save();
-          ctx.fillStyle = palette.bad;
-          ctx.globalAlpha = sapiWeight * (0.08 + 0.05 * Math.sin(time * 11 + rk.phase));
-          ctx.fillRect(bx - 4, by - 4, bladeW + 2, bladeH + 4);
-          ctx.restore();
-        }
-
         var plate = isActive ? plateActive : plateStandby;
         if (plate) {
           ctx.save();
@@ -831,7 +822,12 @@
       for (var i = 0; i < entries.length; i += 1) {
         for (var j = 0; j < sims.length; j += 1) {
           if (sims[j].fig === entries[i].target) {
-            sims[j].setVisible(Boolean(entries[i].isIntersecting));
+            var isVis = Boolean(entries[i].isIntersecting);
+            sims[j].setVisible(isVis);
+            if (isVis) {
+              sims[j].onResize();
+              startLoop();
+            }
           }
         }
       }
@@ -944,3 +940,14 @@
     }
   });
 })();
+      for (var i = 0; i < sims.length; i += 1) {
+        sims[i].onResize();
+      }
+  window.addEventListener('pageshow', function () {
+    for (var i = 0; i < sims.length; i += 1) {
+      sims[i].onTheme();
+      sims[i].onResize();
+    }
+    startLoop();
+  });
+

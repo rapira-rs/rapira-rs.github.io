@@ -268,7 +268,10 @@ function createHarness({
   const searchDialog = createFakeElement('dialog', { id: 'search-modal', closedby: 'any' });
   searchDialog._rect = { left: 200, top: 100, right: 600, bottom: 400, width: 400, height: 300 };
   const searchForm = createFakeElement('form', { class: 'search-form', role: 'search' });
-  const searchInput = createFakeElement('input', { id: 'search-input', type: 'search', 'aria-controls': 'search-results' });
+  const searchInput = createFakeElement('input', {
+    id: 'search-input', type: 'text', enterkeyhint: 'search',
+    role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': 'search-results',
+  });
   const searchStatus = createFakeElement('p', { id: 'search-status' });
   const searchResults = createFakeElement('ul', { id: 'search-results' });
   searchForm.appendChild(searchInput);
@@ -1567,6 +1570,26 @@ test('search handles loading races, retries, stale clearing, form submit, and sc
   assert.equal(h.searchInput.getAttribute('aria-activedescendant'), 'search-opt-1');
   assert.deepEqual(scrolled && scrolled.block, 'nearest');
 
+  // Closing dialog collapses combobox state; reopening restores active option
+  h.searchDialog.close();
+  h.searchDialog.dispatchEvent({ type: 'close' });
+  assert.equal(h.searchInput.getAttribute('aria-expanded'), 'false');
+  assert.equal(h.searchInput.getAttribute('aria-activedescendant'), null);
+  h.openSearchBtn.dispatchEvent({ type: 'click', bubbles: true });
+  assert.equal(h.searchInput.getAttribute('aria-expanded'), 'true');
+  assert.equal(h.searchInput.getAttribute('aria-activedescendant'), 'search-opt-1');
+
+  // Async search resolving after dialog close keeps combobox collapsed
+  h.searchInput.value = 'late';
+  h.searchInput.dispatchEvent({ type: 'input' });
+  for (let i = 0; i < 4; i += 1) await Promise.resolve();
+  h.searchDialog.close();
+  h.searchDialog.dispatchEvent({ type: 'close' });
+  searchResolvers.late({ results: [{ async data() { return { url: '/late/', meta: { title: 'Late' }, excerpt: 'l' }; } }] });
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  assert.equal(h.searchInput.getAttribute('aria-expanded'), 'false');
+  assert.equal(h.searchInput.getAttribute('aria-activedescendant'), null);
+
   // Reopening search with pre-filled input runs the query instead of sticking on loading
   const hPrefill = createHarness();
   let prefillSearched = '';
@@ -1769,7 +1792,7 @@ test('roadmap-sim derives milestones from tabs, caches unchanged rebakes, and re
     ['v0-13-0', 'v0.13.0', 'shipped'],
     ['v0-14-0', 'v0.14.0', 'in_progress'],
     ['v0-15-0', 'v0.15.0', 'planned'],
-    ['future', 'FUTURE', 'future'],
+    ['horizon', 'FUTURE', 'future'],
   ];
   for (const [id, lbl, st] of specs) {
     const b = h.doc.createElement('button');
@@ -1812,8 +1835,14 @@ test('roadmap-sim derives milestones from tabs, caches unchanged rebakes, and re
   ws.querySelectorAll('[data-rm-tab]').find((b) => b.getAttribute('data-rm-tab') === 'v0-15-0').dispatchEvent({ type: 'click', bubbles: true });
   assert.equal(scaffoldStroke, '#e87344', 'dynamic planned v0-15-0 highlights scaffold');
   assert.notEqual(jibStroke, '#e87344', 'tower crane jib stays unaccented when planned is selected');
-  ws.querySelectorAll('[data-rm-tab]').find((b) => b.getAttribute('data-rm-tab') === 'future').dispatchEvent({ type: 'click', bubbles: true });
-  assert.equal(futureScan, true, 'future tab draws scan line');
+  assert.equal(futureScan, false, 'future scan line stays hidden when planned is selected');
+  jibStroke = '';
+  scaffoldStroke = '';
+  futureScan = false;
+  ws.querySelectorAll('[data-rm-tab]').find((b) => b.getAttribute('data-rm-tab') === 'horizon').dispatchEvent({ type: 'click', bubbles: true });
+  assert.equal(futureScan, true, 'renamed future tab draws scan line');
+  assert.notEqual(jibStroke, '#e87344', 'tower crane jib stays unaccented when future is selected');
+  assert.notEqual(scaffoldStroke, '#e87344', 'planned scaffold stays unaccented when future is selected');
   ws.querySelectorAll('[data-rm-tab]').find((b) => b.getAttribute('data-rm-tab') === 'v0-14-0').dispatchEvent({ type: 'click', bubbles: true });
   const afterInit = canvasCreated;
   assert.ok(afterInit > 0, 'initial rebake creates offscreen canvases');

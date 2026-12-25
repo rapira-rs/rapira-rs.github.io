@@ -259,10 +259,13 @@ class HomeParser(HTMLParser):
         self.dispatcher_chunks = []
         self.docker_chunks = []
         self.scripts = []
+        self.search_input = None
     def handle_starttag(self, tag, attrs):
         m = {k.lower(): (v or '') for k, v in attrs}
         classes = set(m.get('class', '').split())
-        if tag == 'div':
+        if tag == 'input' and m.get('id') == 'search-input':
+            self.search_input = m
+        elif tag == 'div':
             parent_disp = self.div_stack[-1][0] if self.div_stack else False
             parent_dock = self.div_stack[-1][1] if self.div_stack else False
             self.div_stack.append((parent_disp or ('m-dispatcher' in classes), parent_dock or (m.get('data-tab-label') == 'Docker')))
@@ -288,9 +291,17 @@ print(json.dumps({
     'dispatcher': ''.join(p.dispatcher_chunks),
     'docker': ''.join(p.docker_chunks).strip(),
     'scripts': p.scripts,
+    'searchInput': p.search_input,
 }))
 `;
   const parsedHome = JSON.parse(runPython(['-c', pyHome, join(PUBLIC, 'index.html')]));
+  assert.ok(parsedHome.searchInput, 'expected #search-input in index.html');
+  assert.equal(parsedHome.searchInput.type, 'text', '#search-input must use type="text" for combobox role');
+  assert.equal(parsedHome.searchInput.enterkeyhint, 'search');
+  assert.equal(parsedHome.searchInput.role, 'combobox');
+  assert.equal(parsedHome.searchInput['aria-autocomplete'], 'list');
+  assert.equal(parsedHome.searchInput['aria-expanded'], 'false');
+  assert.equal(parsedHome.searchInput['aria-controls'], 'search-results');
   assert.ok(parsedHome.dispatcher.includes('writeHead') && parsedHome.dispatcher.includes('writeBody') && parsedHome.dispatcher.includes('ClosedException'), `invalid Dispatcher snippet: ${parsedHome.dispatcher}`);
   assert.ok(!parsedHome.dispatcher.includes('->respond('), `Dispatcher snippet still calls ->respond(): ${parsedHome.dispatcher}`);
   assert.ok(parsedHome.docker.includes('-v "$PWD:/app"'), `Docker command must mount /app: ${parsedHome.docker}`);

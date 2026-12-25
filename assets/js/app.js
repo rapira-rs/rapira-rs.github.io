@@ -559,6 +559,12 @@
     });
   }
 
+  if (searchDialog) {
+    searchDialog.addEventListener('close', function () {
+      clearActiveDescendant();
+    });
+  }
+
   if (searchDialog && typeof window.HTMLDialogElement === 'function' && !('closedBy' in window.HTMLDialogElement.prototype)) {
     searchDialog.addEventListener('pointerdown', function (e) {
       pointerStartedOutside = isPointOutsideRect(e.clientX, e.clientY, searchDialog.getBoundingClientRect());
@@ -671,7 +677,7 @@
           searchResults.replaceChildren(frag);
           searchStatus.textContent = docs.length + ' result' + (docs.length === 1 ? '' : 's') + '.';
           activeResultIdx = 0;
-          if (searchInput) {
+          if (searchInput && (!searchDialog || searchDialog.open)) {
             searchInput.setAttribute('aria-expanded', 'true');
             searchInput.setAttribute('aria-activedescendant', 'search-opt-0');
           }
@@ -693,6 +699,13 @@
       runSearch(searchInput.value);
     } else {
       loadPagefind();
+      if (searchInput && searchResults && activeResultIdx >= 0) {
+        var existingLinks = searchResults.querySelectorAll('.search-result-link');
+        if (existingLinks[activeResultIdx] && existingLinks[activeResultIdx].id) {
+          searchInput.setAttribute('aria-expanded', 'true');
+          searchInput.setAttribute('aria-activedescendant', existingLinks[activeResultIdx].id);
+        }
+      }
     }
     if (searchInput && typeof searchInput.focus === 'function') {
       searchInput.focus();

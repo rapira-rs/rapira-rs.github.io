@@ -43,6 +43,23 @@
         <span class="mode-stat-v tabular">42% · 0 errors</span>
       </div>
     </div>
+    <table class="visually-hidden">
+      <caption>HTTP Hello benchmark details (200k req/s sustained)</caption>
+      <thead><tr><th scope="col">Metric</th><th scope="col">Value</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">p50 latency</th><td>2.00 ms</td></tr>
+        <tr><th scope="row">p90 latency</th><td>2.98 ms</td></tr>
+        <tr><th scope="row">p99 latency</th><td>3.82 ms</td></tr>
+        <tr><th scope="row">p99.9 latency</th><td>5.69 ms</td></tr>
+        <tr><th scope="row">Max latency</th><td>8.88 ms</td></tr>
+        <tr><th scope="row">Dispatcher capacity</th><td>469,824 req/s (3.82 ms)</td></tr>
+        <tr><th scope="row">Worker capacity</th><td>433,460 req/s (3.84 ms)</td></tr>
+        <tr><th scope="row">Dispatcher + OTel capacity</th><td>407,843 req/s (4.14 ms)</td></tr>
+        <tr><th scope="row">Classic capacity</th><td>84,976 req/s (2.91 ms)</td></tr>
+        <tr><th scope="row">Server CPU</th><td>42%</td></tr>
+        <tr><th scope="row">Loader CPU</th><td>43%</td></tr>
+      </tbody>
+    </table>
     <p class="vis-caption tabular">Sustained stage runs 8 workers at 200k req/s; capacity runs 2 processes with Dispatcher at 95% server CPU (loader CPU 91%).</p>
   </div>
 
@@ -65,6 +82,21 @@
         <span class="mode-stat-v tabular">45% · 0 errors</span>
       </div>
     </div>
+    <table class="visually-hidden">
+      <caption>HTTP Static benchmark details (150k req/s sustained)</caption>
+      <thead><tr><th scope="col">Metric</th><th scope="col">Value</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">p50 latency</th><td>1.26 ms</td></tr>
+        <tr><th scope="row">p90 latency</th><td>2.18 ms</td></tr>
+        <tr><th scope="row">p99 latency</th><td>3.03 ms</td></tr>
+        <tr><th scope="row">p99.9 latency</th><td>5.20 ms</td></tr>
+        <tr><th scope="row">Max latency</th><td>7.02 ms</td></tr>
+        <tr><th scope="row">Peak capacity</th><td>473,185 req/s (95% cpu)</td></tr>
+        <tr><th scope="row">Sustained rate</th><td>148,219 req/s (3.03 ms)</td></tr>
+        <tr><th scope="row">Server CPU</th><td>45%</td></tr>
+        <tr><th scope="row">Loader peak CPU</th><td>93%</td></tr>
+      </tbody>
+    </table>
     <p class="vis-caption tabular">Static middleware serves the hello app root with 8 workers at 150k req/s sustained; capacity hits 95% server CPU and 93% loader CPU.</p>
   </div>
 
@@ -87,6 +119,21 @@
         <span class="mode-stat-v tabular">48% · 0 errors</span>
       </div>
     </div>
+    <table class="visually-hidden">
+      <caption>gRPC benchmark details (153k req/s sustained)</caption>
+      <thead><tr><th scope="col">Metric</th><th scope="col">Value</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">p50 latency</th><td>3.32 ms</td></tr>
+        <tr><th scope="row">p90 latency</th><td>4.77 ms</td></tr>
+        <tr><th scope="row">p99 latency</th><td>5.37 ms</td></tr>
+        <tr><th scope="row">p99.9 latency</th><td>6.47 ms</td></tr>
+        <tr><th scope="row">Max latency</th><td>8.63 ms</td></tr>
+        <tr><th scope="row">Dispatcher (h2c) capacity</th><td>164,071 req/s (5.37 ms)</td></tr>
+        <tr><th scope="row">Dispatcher + OTel capacity</th><td>158,911 req/s (5.83 ms)</td></tr>
+        <tr><th scope="row">Server CPU</th><td>48%</td></tr>
+        <tr><th scope="row">Loader CPU</th><td>24%</td></tr>
+      </tbody>
+    </table>
     <p class="vis-caption tabular">Calls EchoService/Echo over h2c with 8 workers at 153k req/s sustained; capacity runs 2 processes at 70% server CPU.</p>
   </div>
 
@@ -109,6 +156,22 @@
         <span class="mode-stat-v tabular">28% · 0 errors</span>
       </div>
     </div>
+    <table class="visually-hidden">
+      <caption>Web App benchmark details (34k req/s sustained)</caption>
+      <thead><tr><th scope="col">Metric</th><th scope="col">Value</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">p50 latency</th><td>0.96 ms</td></tr>
+        <tr><th scope="row">p90 latency</th><td>1.57 ms</td></tr>
+        <tr><th scope="row">p99 latency</th><td>1.98 ms</td></tr>
+        <tr><th scope="row">p99.9 latency</th><td>2.27 ms</td></tr>
+        <tr><th scope="row">Max latency</th><td>5.30 ms</td></tr>
+        <tr><th scope="row">Dispatcher capacity</th><td>97,590 req/s (1.98 ms)</td></tr>
+        <tr><th scope="row">Dispatcher + OTel capacity</th><td>94,617 req/s (2.01 ms)</td></tr>
+        <tr><th scope="row">Worker capacity</th><td>69,540 req/s (1.99 ms)</td></tr>
+        <tr><th scope="row">Server CPU</th><td>28%</td></tr>
+        <tr><th scope="row">Loader CPU</th><td>15%</td></tr>
+      </tbody>
+    </table>
     <p class="vis-caption tabular">Mixed 6-route HTTP workload with compression and static middleware at 34k req/s sustained; capacity runs 2 processes at 74% server CPU.</p>
   </div>
 
@@ -131,6 +194,22 @@
         <span class="mode-stat-v tabular">37% / 66% · 0 err</span>
       </div>
     </div>
+    <table class="visually-hidden">
+      <caption>PostgreSQL benchmark details (32k req/s sustained)</caption>
+      <thead><tr><th scope="col">Metric</th><th scope="col">Value</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">p50 latency</th><td>1.13 ms</td></tr>
+        <tr><th scope="row">p90 latency</th><td>1.93 ms</td></tr>
+        <tr><th scope="row">p99 latency</th><td>2.54 ms</td></tr>
+        <tr><th scope="row">p99.9 latency</th><td>3.08 ms</td></tr>
+        <tr><th scope="row">Max latency</th><td>10.11 ms</td></tr>
+        <tr><th scope="row">Dispatcher + Fibers capacity</th><td>51,390 req/s (2.54 ms)</td></tr>
+        <tr><th scope="row">Dispatcher capacity</th><td>42,800 req/s (2.56 ms)</td></tr>
+        <tr><th scope="row">Worker capacity</th><td>41,790 req/s (2.57 ms)</td></tr>
+        <tr><th scope="row">Server CPU</th><td>37%</td></tr>
+        <tr><th scope="row">PostgreSQL CPU</th><td>66%</td></tr>
+      </tbody>
+    </table>
     <p class="vis-caption tabular">32 pooled Fibers over ext-pgsql at 32k req/s sustained; capacity saturates the PostgreSQL 18.6 host at 96% CPU.</p>
   </div>
 </figure>

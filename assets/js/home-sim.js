@@ -68,7 +68,6 @@
       good: tok('--good', '#1f7339', '#5fd38d'),
       sage: tok('--tag-release-fg', '#455c1c', '#a5cc66'),
       slate: tok('--tag-grpc-fg', '#0d5c75', '#66c9e8'),
-      ochre: tok('--flame-1', '#d4b886', '#6b5230'),
       mono: tok('--font-cond', 'ui-monospace, monospace', 'ui-monospace, monospace'),
     };
   }
@@ -277,11 +276,43 @@
 
   /* Simulation 1: Identical incoming traffic -> 6 overloaded SAPI nodes vs 2 calm Rapira nodes */
   function createServerLoadSim(fig, canvas) {
+    var mode = fig.dataset.mode === 'rapira' ? 'rapira' : 'sapi';
+    function applyMode(nextMode, manual) {
+      var normalized = nextMode === 'rapira' ? 'rapira' : 'sapi';
+      if (mode === normalized && manual) return false;
+      mode = normalized;
+      setModeUi(
+        fig,
+        'data-sim-mode',
+        mode,
+        manual ? (mode === 'rapira' ? 'Rapira: calm servers under the same load.' : 'Any other SAPI: overloaded servers.') : ''
+      );
+      if (manual) {
+        playSfx(mode === 'rapira' ? 'rise' : 'drop');
+      }
+      return true;
+    }
+
     var ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
-    if (!ctx) return null;
+    if (!ctx) {
+      var noop = function () {};
+      return {
+        fig: fig,
+        setVisible: noop,
+        isVisible: function () { return false; },
+        tick: noop,
+        onTheme: noop,
+        onResize: noop,
+        onMode: applyMode,
+        onReplay: noop,
+      };
+    }
 
     var W = 960;
     var H = 296;
+    var ARRIVAL_RATE = 28;
+    var MAX_PARTICLES = 160;
+    var INCOMING_VX = 185;
     var dpr = 1;
     var palette = readPalette();
     var bladeW = 114;
@@ -290,9 +321,10 @@
     var plateStandby = null;
     var wallHot = null;
     var wallCalm = null;
-    var mode = fig.dataset.mode === 'rapira' ? 'rapira' : 'sapi';
     var blend = mode === 'rapira' ? 1 : 0;
     var time = 0;
+    var arrivalAcc = 0;
+    var spawnIdx = 0;
     var visible = true;
     var particles = [];
     var sparks = [];
@@ -322,32 +354,37 @@
       canvas.height = Math.round(H * dpr);
     }
 
-    function spawnParticle(seedX) {
-      var y = 62 + Math.random() * (H - 124);
+    function spawnParticle() {
+      var idx = spawnIdx++;
+      var y = 62 + (((idx * 0.6180339887) % 1) * (H - 124));
       return {
-        x: seedX !== undefined ? seedX : -12 - Math.random() * 40,
+        x: -12,
         y: y,
         baseY: y,
-        vx: 155 + Math.random() * 55,
+        vx: INCOMING_VX,
         vy: 0,
-        target: Math.floor(Math.random() * racks.length),
-        hot: Math.random() < 0.36,
+        target: idx % racks.length,
+        hot: (idx % 11) < 4,
         queued: 0,
         passed: false,
-        exited: false,
       };
     }
 
     function reset() {
       time = 0;
+      arrivalAcc = 0;
+      spawnIdx = 0;
       particles = [];
       sparks = [];
       drops = [];
-      for (var i = 0; i < 108; i += 1) {
-        particles.push(spawnParticle(Math.random() * W * 0.95));
+      var prevReduced = reducedMotion;
+      reducedMotion = false;
+      for (var wi = 0; wi < 110; wi += 1) {
+        step(0.04);
       }
+      reducedMotion = prevReduced;
       if (reducedMotion) {
-        step(3.2);
+        blend = mode === 'rapira' ? 1 : 0;
         render();
       }
     }
@@ -361,25 +398,35 @@
         blend += (targetBlend - blend) * Math.min(1, dt * 6.5);
       }
 
+      /* Fixed arrival schedule independent of mode, throughput, or drops. */
+      arrivalAcc += dt * ARRIVAL_RATE;
+      while (arrivalAcc >= 1) {
+        arrivalAcc -= 1;
+        if (particles.length < MAX_PARTICLES) {
+          particles.push(spawnParticle());
+        }
+      }
+
       var wallX = 278;
       var sapiWeight = 1 - blend;
 
       for (var i = 0; i < particles.length; i += 1) {
         var p = particles[i];
-        var activeRack = mode === 'rapira'
-          ? (p.baseY < H * 0.5 ? racks[2] : racks[3])
-          : racks[p.target];
-
-        if (sapiWeight > 0.45 && !p.passed) {
+        if (p.x < wallX - 18) {
+          /* Identical pre-proxy approach in both modes. */
+          p.vx = INCOMING_VX;
+          p.vy = 0;
+        } else if (sapiWeight > 0.45 && !p.passed) {
           /* SAPI choke wall congestion and timeout drops */
-          if (p.x >= wallX - 18 && p.x <= wallX + 6) {
+          if (p.x <= wallX + 6) {
             p.queued += dt;
             p.vx = Math.max(18, p.vx * 0.86);
             p.vy += (Math.sin(time * 24 + i * 1.7) * 90) * dt;
             if (p.queued > 0.16 && Math.random() < dt * 2.2) {
               if (p.hot && Math.random() < 0.55) {
                 drops.push({ x: wallX - 4, y: p.y, life: 0.42, max: 0.42 });
-                particles[i] = spawnParticle();
+                particles.splice(i, 1);
+                i -= 1;
                 continue;
               }
               p.passed = true;
@@ -389,7 +436,10 @@
             p.vx += (175 - p.vx) * Math.min(1, dt * 2.5);
           }
         } else {
-          /* Smooth laminar glide into active racks and bright exit */
+          /* Smooth laminar glide into active racks and exit */
+          var activeRack = mode === 'rapira'
+            ? (p.baseY < H * 0.5 ? racks[2] : racks[3])
+            : racks[p.target];
           var aimY = p.x < activeRack.cx + 12
             ? activeRack.cy + ((i % 5) - 2) * 8
             : (p.baseY < H * 0.5 ? 92 : 204) + ((i % 7) - 3) * 11;
@@ -406,7 +456,8 @@
         if (p.y > H - 36) { p.y = H - 36; p.vy = -Math.abs(p.vy) * 0.5; }
 
         if (p.x > W + 24) {
-          particles[i] = spawnParticle();
+          particles.splice(i, 1);
+          i -= 1;
         }
       }
 
@@ -596,18 +647,7 @@
     }
 
     function setMode(nextMode, manual) {
-      var normalized = nextMode === 'rapira' ? 'rapira' : 'sapi';
-      if (mode === normalized && manual) return;
-      mode = normalized;
-      setModeUi(
-        fig,
-        'data-sim-mode',
-        mode,
-        manual ? (mode === 'rapira' ? 'Rapira: calm servers under the same load.' : 'Any other SAPI: overloaded servers.') : ''
-      );
-      if (manual) {
-        playSfx(mode === 'rapira' ? 'rise' : 'drop');
-      }
+      if (!applyMode(nextMode, manual)) return;
       if (reducedMotion) {
         step(1.2);
         render();
@@ -1213,59 +1253,54 @@
       sustainedRate: '200k req/s',
       steps: [['p50', 2.00], ['p90', 2.98], ['p99', 3.82], ['p99.9', 5.69], ['max', 8.88]],
       modes: [
-        ['Dispatcher', 469824, '3.82 ms', '68.2 MiB', 'good'],
-        ['Worker', 433460, '3.84 ms', '75.5 MiB', 'accent'],
-        ['Dispatcher + OTel', 407843, '4.14 ms', '84.0 MiB', 'amber'],
-        ['Classic', 84976, '2.91 ms', '67.1 MiB', 'muted'],
+        ['Dispatcher', 469824, '3.82 ms', 'good'],
+        ['Worker', 433460, '3.84 ms', 'accent'],
+        ['Dispatcher + OTel', 407843, '4.14 ms', 'amber'],
+        ['Classic', 84976, '2.91 ms', 'muted'],
       ],
       cpu: 42,
-      rss: '68.2 MiB',
       subCpu: ['LOADER CPU', 43],
     },
     static: {
       sustainedRate: '150k req/s',
       steps: [['p50', 1.26], ['p90', 2.18], ['p99', 3.03], ['p99.9', 5.20], ['max', 7.02]],
       modes: [
-        ['Peak capacity', 473185, '95% cpu', '66.0 MiB', 'good'],
-        ['Sustained rate', 148219, '3.03 ms', '66.4 MiB', 'accent'],
+        ['Peak capacity', 473185, '95% cpu', 'good'],
+        ['Sustained rate', 148219, '3.03 ms', 'accent'],
       ],
       cpu: 45,
-      rss: '66.4 MiB',
       subCpu: ['LOADER PEAK', 93],
     },
     grpc: {
       sustainedRate: '153k req/s',
       steps: [['p50', 3.32], ['p90', 4.77], ['p99', 5.37], ['p99.9', 6.47], ['max', 8.63]],
       modes: [
-        ['Dispatcher (h2c)', 164071, '5.37 ms', '81.6 MiB', 'good'],
-        ['Dispatcher + OTel', 158911, '5.83 ms', '99.8 MiB', 'accent'],
+        ['Dispatcher (h2c)', 164071, '5.37 ms', 'good'],
+        ['Dispatcher + OTel', 158911, '5.83 ms', 'accent'],
       ],
       cpu: 48,
-      rss: '81.6 MiB',
       subCpu: ['LOADER CPU', 24],
     },
     web: {
       sustainedRate: '34k req/s',
       steps: [['p50', 0.96], ['p90', 1.57], ['p99', 1.98], ['p99.9', 2.27], ['max', 5.30]],
       modes: [
-        ['Dispatcher', 97590, '1.98 ms', '173.5 MiB', 'good'],
-        ['Dispatcher + OTel', 94617, '2.01 ms', '187.1 MiB', 'accent'],
-        ['Worker', 69540, '1.99 ms', '137.8 MiB', 'muted'],
+        ['Dispatcher', 97590, '1.98 ms', 'good'],
+        ['Dispatcher + OTel', 94617, '2.01 ms', 'accent'],
+        ['Worker', 69540, '1.99 ms', 'muted'],
       ],
       cpu: 28,
-      rss: '173.5 MiB',
       subCpu: ['LOADER CPU', 15],
     },
     db: {
       sustainedRate: '32k req/s',
       steps: [['p50', 1.13], ['p90', 1.93], ['p99', 2.54], ['p99.9', 3.08], ['max', 10.11]],
       modes: [
-        ['Dispatcher + Fibers', 51390, '2.54 ms', '74.7 MiB', 'good'],
-        ['Dispatcher', 42800, '2.56 ms', '86.4 MiB', 'accent'],
-        ['Worker', 41790, '2.57 ms', '87.5 MiB', 'muted'],
+        ['Dispatcher + Fibers', 51390, '2.54 ms', 'good'],
+        ['Dispatcher', 42800, '2.56 ms', 'accent'],
+        ['Worker', 41790, '2.57 ms', 'muted'],
       ],
       cpu: 37,
-      rss: '74.7 MiB',
       subCpu: ['POSTGRES CPU', 66],
     },
   };
@@ -1407,7 +1442,7 @@
         var mName = row[0];
         var mCap = row[1];
         var mLat = row[2];
-        var mTone = row[4];
+        var mTone = row[3];
         var ry = 44 + mi * 32;
         var barCol = mTone === 'good'
           ? palette.good
@@ -1545,25 +1580,32 @@
     }
   }
 
-  /* Single shared rAF loop (not started under reduced motion) */
+  function hasVisibleSim() {
+    for (var i = 0; i < sims.length; i += 1) {
+      if (typeof sims[i].isVisible === 'function' && sims[i].isVisible()) return true;
+    }
+    return false;
+  }
+
+  /* Single shared rAF loop (not started under reduced motion or when off screen) */
   var rafId = 0;
   var lastTs = 0;
 
   function frame(ts) {
     rafId = 0;
-    if (doc.hidden || reducedMotion) return;
+    if (doc.hidden || reducedMotion || !hasVisibleSim()) return;
     var dt = lastTs ? Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000)) : 0.016;
     lastTs = ts;
     for (var i = 0; i < sims.length; i += 1) {
       sims[i].tick(dt);
     }
-    if (typeof window.requestAnimationFrame === 'function') {
+    if (hasVisibleSim() && typeof window.requestAnimationFrame === 'function') {
       rafId = window.requestAnimationFrame(frame);
     }
   }
 
   function startLoop() {
-    if (reducedMotion || doc.hidden || rafId || typeof window.requestAnimationFrame !== 'function') return;
+    if (reducedMotion || doc.hidden || rafId || !hasVisibleSim() || typeof window.requestAnimationFrame !== 'function') return;
     lastTs = 0;
     rafId = window.requestAnimationFrame(frame);
   }

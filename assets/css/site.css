@@ -46,7 +46,6 @@
   --diagram-active: rgba(20, 19, 17, 0.06);
   --diagram-void: rgba(20, 19, 17, 0.08);
   --dot-off: rgba(20, 19, 17, 0.16);
-  --hatch-ink: rgba(20, 19, 17, 0.22);
   --backdrop: rgba(17, 16, 14, 0.56);
 
   --tag-rust-fg: #a8421a;
@@ -119,7 +118,6 @@
     --diagram-active: rgba(245, 243, 239, 0.07);
     --diagram-void: rgba(245, 243, 239, 0.08);
     --dot-off: rgba(245, 243, 239, 0.16);
-    --hatch-ink: rgba(0, 0, 0, 0.28);
     --backdrop: rgba(10, 9, 8, 0.72);
     --tag-rust-fg: #e87344;
     --tag-rust-bg: rgba(232, 115, 68, 0.14);
@@ -190,7 +188,6 @@
   --diagram-active: rgba(245, 243, 239, 0.07);
   --diagram-void: rgba(245, 243, 239, 0.08);
   --dot-off: rgba(245, 243, 239, 0.16);
-  --hatch-ink: rgba(0, 0, 0, 0.28);
   --backdrop: rgba(10, 9, 8, 0.72);
   --tag-rust-fg: #e87344;
   --tag-rust-bg: rgba(232, 115, 68, 0.14);
@@ -264,7 +261,6 @@
     --diagram-active: light-dark(rgba(20, 19, 17, 0.06), rgba(245, 243, 239, 0.07));
     --diagram-void: light-dark(rgba(20, 19, 17, 0.08), rgba(245, 243, 239, 0.08));
     --dot-off: light-dark(rgba(20, 19, 17, 0.16), rgba(245, 243, 239, 0.16));
-    --hatch-ink: light-dark(rgba(20, 19, 17, 0.22), rgba(0, 0, 0, 0.28));
     --backdrop: light-dark(rgba(17, 16, 14, 0.56), rgba(10, 9, 8, 0.72));
     --tag-rust-fg: light-dark(#a8421a, #e87344);
     --tag-rust-bg: light-dark(rgba(168, 66, 26, 0.10), rgba(232, 115, 68, 0.14));
@@ -2856,14 +2852,6 @@ h4:hover .heading-anchor,
   gap: 0.75rem;
 }
 
-.sim-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-}
-
 .sim-replay {
   appearance: none;
   background: transparent;
@@ -2966,12 +2954,6 @@ h4:hover .heading-anchor,
   color: var(--good);
   border-color: var(--good);
   background-color: var(--good-soft);
-}
-
-.sim-stamp.is-accent {
-  color: var(--accent);
-  border-color: var(--accent-line);
-  background-color: var(--accent-soft);
 }
 
 /* Dot meter step fills */
@@ -3436,7 +3418,6 @@ h4:hover .heading-anchor,
     --diagram-active: #eeeeee;
     --diagram-void: #e6e6e6;
     --dot-off: #cccccc;
-    --hatch-ink: rgba(0, 0, 0, 0.16);
     --tag-rust-fg: #7a2e10; --tag-rust-bg: #f5ebe6; --tag-rust-bd: #7a2e10;
     --tag-php-fg: #44307a; --tag-php-bg: #efeaf8; --tag-php-bd: #44307a;
     --tag-perf-fg: #6e3d06; --tag-perf-bg: #f7efe3; --tag-perf-bd: #6e3d06;

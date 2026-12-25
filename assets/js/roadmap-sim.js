@@ -9,20 +9,34 @@
     : null;
   var reducedMotion = Boolean(reducedMql && reducedMql.matches);
 
-  var LEGACY_HASH = {
-    active: 'v0-13-0',
-    planned: 'v0-14-0',
-    shipped: 'v0-12-0',
-  };
+  var LOT_GEOMETRY = [
+    { x: 22, w: 112, h: 102, phase: 'peaceful town · cottage bakery & strolling locals' },
+    { x: 162, w: 110, h: 138, phase: 'shipped district · brick bookshop & street traffic' },
+    { x: 298, w: 116, h: 196, phase: 'shipped avenue · art-deco tower, cafe & pit ahead' },
+    { x: 492, w: 132, h: 204, phase: 'active skyscraper · stairs, welders & tower crane' },
+    { x: 676, w: 130, h: 134, phase: 'earthworks & scaffold · bulldozer grading next site' },
+    { x: 830, w: 108, h: 192, phase: 'horizon skyline · blueprint spires & architects' },
+  ];
 
-  var PHASE_TEXT = {
-    'v0-10-0': 'peaceful town · cottage bakery & strolling locals',
-    'v0-11-0': 'shipped district · brick bookshop & street traffic',
-    'v0-12-0': 'shipped avenue · art-deco tower, cafe & pit ahead',
-    'v0-13-0': 'active skyscraper · stairs, welders & tower crane',
-    'v0-14-0': 'earthworks & scaffold · bulldozer grading next site',
+  var DEFAULT_LOT_IDS = [
+    { id: 'v0-10-0', label: 'v0.10.0', status: 'shipped' },
+    { id: 'v0-11-0', label: 'v0.11.0', status: 'shipped' },
+    { id: 'v0-12-0', label: 'v0.12.0', status: 'shipped' },
+    { id: 'v0-13-0', label: 'v0.13.0', status: 'in_progress' },
+    { id: 'v0-14-0', label: 'v0.14.0', status: 'planned' },
+    { id: 'future', label: 'FUTURE', status: 'future' },
+  ];
+
+  var STATUS_PHASE = {
+    shipped: 'shipped district · peaceful town & street traffic',
+    in_progress: 'active skyscraper · stairs, welders & tower crane',
+    planned: 'earthworks & scaffold · bulldozer grading next site',
     future: 'horizon skyline · blueprint spires & architects',
   };
+
+  function paletteKey(p) {
+    return [p.isLight ? 'L' : 'D', p.bg, p.bgPage, p.ink, p.inkStrong, p.inkMuted, p.outline, p.accent, p.amber, p.ochre, p.sage, p.slate].join('|');
+  }
 
   function announce(msg) {
     if (!liveStatus || !msg) return;
@@ -801,14 +815,33 @@
       skyMotes.push({ x: Math.round(rx), y: Math.round(ry), size: (mi % 5 === 0) ? 2 : 1, phase: (mi * 1.7) % 6.28 });
     }
 
-    var lots = [
-      { id: 'v0-10-0', label: 'v0.10.0', status: 'shipped', x: 22, w: 112, h: 102 },
-      { id: 'v0-11-0', label: 'v0.11.0', status: 'shipped', x: 162, w: 110, h: 138 },
-      { id: 'v0-12-0', label: 'v0.12.0', status: 'shipped', x: 298, w: 116, h: 196 },
-      { id: 'v0-13-0', label: 'v0.13.0', status: 'in_progress', x: 492, w: 132, h: 204 },
-      { id: 'v0-14-0', label: 'v0.14.0', status: 'planned', x: 676, w: 130, h: 134 },
-      { id: 'future', label: 'FUTURE', status: 'future', x: 830, w: 108, h: 192 },
-    ];
+    var lots = [];
+    var legacyHash = {};
+    var phaseById = {};
+    var shippedSlot = 0;
+    var count = tabs.length ? Math.min(tabs.length, LOT_GEOMETRY.length) : LOT_GEOMETRY.length;
+    for (var li = 0; li < count; li += 1) {
+      var geo = LOT_GEOMETRY[li];
+      var tabEl = tabs.length ? tabs[li] : null;
+      var def = DEFAULT_LOT_IDS[li];
+      var lotId = tabEl ? (tabEl.getAttribute('data-rm-tab') || def.id) : def.id;
+      var lotLabel = tabEl ? (tabEl.getAttribute('data-rm-label') || lotId) : def.label;
+      var lotStatus = tabEl ? (tabEl.getAttribute('data-rm-status') || def.status) : def.status;
+      lots.push({ id: lotId, label: lotLabel, x: geo.x, w: geo.w, h: geo.h });
+      if (lotStatus === 'in_progress') {
+        legacyHash.active = lotId;
+        phaseById[lotId] = STATUS_PHASE.in_progress;
+      } else if (lotStatus === 'planned') {
+        legacyHash.planned = lotId;
+        phaseById[lotId] = STATUS_PHASE.planned;
+      } else if (lotStatus === 'shipped') {
+        legacyHash.shipped = lotId;
+        phaseById[lotId] = shippedSlot < 3 ? LOT_GEOMETRY[shippedSlot].phase : STATUS_PHASE.shipped;
+        shippedSlot += 1;
+      } else {
+        phaseById[lotId] = STATUS_PHASE.future;
+      }
+    }
 
     var towerStairs = [
       [502, 156],
@@ -822,38 +855,58 @@
       [724, 152],
     ];
 
-    var cars = [
-      { x: 18, startX: -52, speed: 34, kind: 'coupe', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 0 },
-      { x: 222, startX: -56, speed: 34, kind: 'sedan', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 1.4 },
-      { x: 342, startX: -64, speed: 34, kind: 'van', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 2.8 },
-    ];
+    var cars = [];
+    var cyclist = null;
+    var birds = [];
+    var civilians = [];
+    var pitWalkers = [];
+    var climbers = [];
+    var beamTeam = null;
+    var dozer = null;
+    var architect = null;
+    var bakedKey = '';
+    var hasBaked = false;
 
-    var cyclist = { x: 152, startX: -30, speed: 34, state: 'ride', vy: 0, angle: 0, yOff: 0, wait: 0, phase: 0 };
-    var birds = [
-      { x: 82, y: 48, speed: 12, phase: 0.3 },
-      { x: 210, y: 34, speed: 9.5, phase: 1.9 },
-      { x: 356, y: 56, speed: 14, phase: 4.1 },
-    ];
-    var civilians = [
-      { x: 60, minX: 28, maxX: 112, dir: 1, speed: 15, bank: 'walkBag', phase: 0.2 },
-      { x: 140, minX: 116, maxX: 242, dir: 1, speed: 18, bank: 'dogWalk', phase: 1.4 },
-      { x: 192, minX: 174, maxX: 228, dir: 1, speed: 13, bank: 'walkCiv', pauseTimer: 0, moving: true, phase: 2.5 },
-      { x: 274, minX: 242, maxX: 322, dir: -1, speed: 15, bank: 'walkCopper', phase: 3.3 },
-      { x: 342, minX: 342, maxX: 342, dir: 1, speed: 0, bank: 'cafe', phase: 0.8 },
-    ];
-    var pitInit1 = samplePolyline(pitStairs, 0.35);
-    var pitWalkers = [
-      { x: 347, y: sidewalkY, dir: 1, speed: 22, state: 'walk', vy: 0, wait: 0, u: 0, phase: 0, walkBank: 'walkPit', climbBank: 'climbPit', flailBank: 'flail' },
-      { x: pitInit1.x, y: pitInit1.y, dir: -1, speed: 22, state: 'pitClimb', vy: 0, wait: 0, u: 0.35, phase: pitInit1.dist * 0.42, walkBank: 'walkPit2', climbBank: 'climbPit2', flailBank: 'flail2' },
-    ];
-    var climbers = [
-      { path: towerStairs, u: 0.16, dir: 1, speed: 0.14 },
-      { path: towerStairs, u: 0.72, dir: -1, speed: 0.12 },
-      { path: scaffoldStairs, u: 0.35, dir: 1, speed: 0.17 },
-    ];
-    var beamTeam = { x: 548, minX: 512, maxX: 602, dir: 1, speed: 17, phase: 0 };
-    var dozer = { x: 678, minX: 662, maxX: 716, dir: 1, speed: 17, dirtPush: 0, smokeT: 0 };
-    var architect = { x: 874, minX: 852, maxX: 918, dir: 1, speed: 14, pauseTimer: 1.4, moving: false, phase: 0 };
+    function resetScene() {
+      time = reducedMotion ? 2.4 : 0;
+      sparks = [];
+      smoke = [];
+      dust = [];
+      drips = [];
+      cars = [
+        { x: 18, startX: -52, speed: 34, kind: 'coupe', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 0 },
+        { x: 222, startX: -56, speed: 34, kind: 'sedan', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 1.4 },
+        { x: 342, startX: -64, speed: 34, kind: 'van', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 2.8 },
+      ];
+      cyclist = { x: 152, startX: -30, speed: 34, state: 'ride', vy: 0, angle: 0, yOff: 0, wait: 0, phase: 0 };
+      birds = [
+        { x: 82, y: 48, speed: 12, phase: 0.3 },
+        { x: 210, y: 34, speed: 9.5, phase: 1.9 },
+        { x: 356, y: 56, speed: 14, phase: 4.1 },
+      ];
+      civilians = [
+        { x: 60, minX: 28, maxX: 112, dir: 1, speed: 15, bank: 'walkBag', phase: 0.2 },
+        { x: 140, minX: 116, maxX: 242, dir: 1, speed: 18, bank: 'dogWalk', phase: 1.4 },
+        { x: 192, minX: 174, maxX: 228, dir: 1, speed: 13, bank: 'walkCiv', pauseTimer: 0, moving: true, phase: 2.5 },
+        { x: 274, minX: 242, maxX: 322, dir: -1, speed: 15, bank: 'walkCopper', phase: 3.3 },
+        { x: 342, minX: 342, maxX: 342, dir: 1, speed: 0, bank: 'cafe', phase: 0.8 },
+      ];
+      var pitInit1 = samplePolyline(pitStairs, 0.35);
+      pitWalkers = [
+        { x: 347, y: sidewalkY, dir: 1, speed: 22, state: 'walk', vy: 0, wait: 0, u: 0, phase: 0, walkBank: 'walkPit', climbBank: 'climbPit', flailBank: 'flail' },
+        { x: pitInit1.x, y: pitInit1.y, dir: -1, speed: 22, state: 'pitClimb', vy: 0, wait: 0, u: 0.35, phase: pitInit1.dist * 0.42, walkBank: 'walkPit2', climbBank: 'climbPit2', flailBank: 'flail2' },
+      ];
+      climbers = [
+        { path: towerStairs, u: 0.16, dir: 1, speed: 0.14 },
+        { path: towerStairs, u: 0.72, dir: -1, speed: 0.12 },
+        { path: scaffoldStairs, u: 0.35, dir: 1, speed: 0.17 },
+      ];
+      beamTeam = { x: 548, minX: 512, maxX: 602, dir: 1, speed: 17, phase: 0 };
+      dozer = { x: 678, minX: 662, maxX: 716, dir: 1, speed: 17, dirtPush: 0, smokeT: 0 };
+      architect = { x: 874, minX: 852, maxX: 918, dir: 1, speed: 14, pauseTimer: 1.4, moving: false, phase: 0 };
+    }
+
+    resetScene();
 
     function bakeBank(count, optsFn, seedBase) {
       var arr = [];
@@ -1181,7 +1234,12 @@
     }
 
     function rebake() {
-      palette = readPalette();
+      var nextPalette = readPalette();
+      var nextKey = paletteKey(nextPalette);
+      if (hasBaked && nextKey === bakedKey) return;
+      palette = nextPalette;
+      bakedKey = nextKey;
+      hasBaked = true;
       plates.skyline = bakeSkylinePlate();
       plates.pit = bakePitPlate();
       plates.coupe = bakeVehiclePlate('coupe', palette, 301);
@@ -1254,7 +1312,7 @@
     }
 
     function selectMilestone(rawId, manual, syncHash) {
-      var id = LEGACY_HASH[rawId] || rawId;
+      var id = legacyHash[rawId] || rawId;
       var matchedTab = null;
       for (var i = 0; i < tabs.length; i += 1) {
         if (tabs[i].getAttribute('data-rm-tab') === id) {
@@ -1284,7 +1342,7 @@
         fig.dataset.status = status;
       }
       if (hudVersion) hudVersion.textContent = label;
-      if (hudPhase) hudPhase.textContent = PHASE_TEXT[id] || 'construction site active';
+      if (hudPhase) hudPhase.textContent = phaseById[id] || STATUS_PHASE[status] || 'construction site active';
 
       if (syncHash && window.history && typeof window.history.replaceState === 'function') {
         try {
@@ -1376,64 +1434,33 @@
       for (var re2 = 0; re2 < roadEntries.length; re2 += 1) {
         var ent = roadEntries[re2];
         var obj = ent.item;
-        if (ent.isCar) {
-          if (obj.state === 'falling') {
-            obj.x += 12 * dt;
-            obj.vy += 280 * dt;
-            obj.yOff += obj.vy * dt;
-            obj.angle = Math.min(1.18, obj.angle + dt * 3.4);
-            obj.wheelPh += dt * 14;
-            if (obj.yOff > 74) {
-              obj.state = 'wait';
-              obj.wait = 0.65;
-            }
-          } else if (obj.state === 'wait') {
-            obj.wait -= dt;
-            if (obj.wait <= 0) {
-              var cBodyW = obj.kind === 'van' ? 50 : (obj.kind === 'sedan' ? 44 : 38);
-              var cSpawnRight = obj.startX + cBodyW;
-              var cClear = true;
-              for (var ck = 0; ck < roadEntries.length; ck += 1) {
-                if (roadEntries[ck] === ent) continue;
-                var ob = roadEntityBounds(roadEntries[ck]);
-                if (ob.active && ob.left < cSpawnRight + MIN_SPAWN_GAP) { cClear = false; break; }
-              }
-              if (cClear) {
-                obj.x = obj.startX;
-                obj.yOff = 0;
-                obj.vy = 0;
-                obj.angle = 0;
-                obj.state = 'drive';
-              }
-            }
+        if (obj.state === 'falling') {
+          obj.x += (ent.isCar ? 12 : 16) * dt;
+          obj.vy += (ent.isCar ? 280 : 260) * dt;
+          obj.yOff += obj.vy * dt;
+          obj.angle = Math.min(ent.isCar ? 1.18 : 1.1, obj.angle + dt * (ent.isCar ? 3.4 : 3.8));
+          if (ent.isCar) obj.wheelPh += dt * 14;
+          if (obj.yOff > (ent.isCar ? 74 : 76)) {
+            obj.state = 'wait';
+            obj.wait = ent.isCar ? 0.65 : 1.6;
           }
-        } else {
-          if (obj.state === 'falling') {
-            obj.x += 16 * dt;
-            obj.vy += 260 * dt;
-            obj.yOff += obj.vy * dt;
-            obj.angle = Math.min(1.1, obj.angle + dt * 3.8);
-            if (obj.yOff > 76) {
-              obj.state = 'wait';
-              obj.wait = 1.6;
+        } else if (obj.state === 'wait') {
+          obj.wait -= dt;
+          if (obj.wait <= 0) {
+            var entBounds = roadEntityBounds(ent);
+            var spawnRight = obj.startX + entBounds.width * (ent.isCar ? 1 : 0.5);
+            var clear = true;
+            for (var ck = 0; ck < roadEntries.length; ck += 1) {
+              if (roadEntries[ck] === ent) continue;
+              var ob = roadEntityBounds(roadEntries[ck]);
+              if (ob.active && ob.left < spawnRight + MIN_SPAWN_GAP) { clear = false; break; }
             }
-          } else if (obj.state === 'wait') {
-            obj.wait -= dt;
-            if (obj.wait <= 0) {
-              var bSpawnRight = obj.startX + 12;
-              var bClear = true;
-              for (var bk = 0; bk < roadEntries.length; bk += 1) {
-                if (roadEntries[bk] === ent) continue;
-                var ob2 = roadEntityBounds(roadEntries[bk]);
-                if (ob2.active && ob2.left < bSpawnRight + MIN_SPAWN_GAP) { bClear = false; break; }
-              }
-              if (bClear) {
-                obj.x = obj.startX;
-                obj.yOff = 0;
-                obj.vy = 0;
-                obj.angle = 0;
-                obj.state = 'ride';
-              }
+            if (clear) {
+              obj.x = obj.startX;
+              obj.yOff = 0;
+              obj.vy = 0;
+              obj.angle = 0;
+              obj.state = ent.isCar ? 'drive' : 'ride';
             }
           }
         }
@@ -2261,11 +2288,8 @@
       }
       var replay = target.closest('[data-sim-replay]');
       if (replay) {
-        time = reducedMotion ? 2.4 : 0;
-        sparks = [];
-        smoke = [];
-        dust = [];
-        drips = [];
+        resetScene();
+        if (reducedMotion) step(0.4);
         playSfx('toggle');
         render();
       }

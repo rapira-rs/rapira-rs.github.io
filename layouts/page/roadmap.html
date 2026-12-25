@@ -1,27 +1,43 @@
 {{ define "main" }}
 {{- $meta := hugo.Data.roadmap.meta -}}
 {{- $rm := hugo.Data.roadmap.en -}}
+{{- $tabs := slice -}}
+{{- $railVersions := slice -}}
 {{- $defaultTab := "future" -}}
 {{- $defaultLabel := $rm.rail_future -}}
 {{- $defaultStatus := "future" -}}
-{{- range $meta.rail -}}
-  {{- if eq .status "in_progress" -}}
-    {{- $defaultTab = replace (lower .version) "." "-" -}}
-    {{- $defaultLabel = .version -}}
-    {{- $defaultStatus = .status -}}
-  {{- end -}}
-{{- end -}}
-{{- $railVersions := slice -}}
-{{- range $meta.rail -}}
-  {{- if .version -}}
-    {{- $railVersions = $railVersions | append .version -}}
-  {{- end -}}
-{{- end -}}
 {{- $earliestShipped := "" -}}
 {{- range $meta.rail -}}
-  {{- if and (eq $earliestShipped "") (eq .status "shipped") .version -}}
-    {{- $earliestShipped = replace (lower .version) "." "-" -}}
+  {{- $id := "future" -}}
+  {{- $label := "" -}}
+  {{- if .key -}}
+    {{- $id = "future" -}}
+    {{- $label = index $rm .key -}}
+  {{- else -}}
+    {{- $id = replace (lower .version) "." "-" -}}
+    {{- $label = .version -}}
+    {{- $railVersions = $railVersions | append .version -}}
   {{- end -}}
+  {{- $tabs = $tabs | append (dict "id" $id "label" $label "status" .status "version" (.version | default "")) -}}
+  {{- if eq .status "in_progress" -}}
+    {{- $defaultTab = $id -}}
+    {{- $defaultLabel = $label -}}
+    {{- $defaultStatus = .status -}}
+  {{- end -}}
+  {{- if and (eq $earliestShipped "") (eq .status "shipped") .version -}}
+    {{- $earliestShipped = $id -}}
+  {{- end -}}
+{{- end -}}
+{{- $shippedLinks := dict -}}
+{{- range $meta.shipped -}}
+  {{- $link := .release_url | default "" -}}
+  {{- $anchor := .release_anchor | default "" -}}
+  {{- if and .release_doc $anchor -}}
+    {{- with site.GetPage .release_doc -}}
+      {{- $link = printf "%s#%s" .RelPermalink $anchor -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $shippedLinks = merge $shippedLinks (dict .version $link) -}}
 {{- end -}}
 <div class="shell shell-wide" data-pagefind-body>
   <section class="band band-first rm-head-band">
@@ -37,20 +53,11 @@
 
   <section class="rm-workspace" data-roadmap>
     <div class="rm-rail" role="tablist" aria-label="{{ $rm.rail_aria }}">
-      {{- range $meta.rail }}
-      {{- $tabId := "future" -}}
-      {{- $label := "" -}}
-      {{- if .key -}}
-        {{- $tabId = "future" -}}
-        {{- $label = index $rm .key -}}
-      {{- else -}}
-        {{- $tabId = replace (lower .version) "." "-" -}}
-        {{- $label = .version -}}
-      {{- end -}}
-      {{- $selected := eq $tabId $defaultTab -}}
-      <button type="button" class="rm-step is-{{ .status }}" role="tab" id="rm-tab-{{ $tabId }}" data-rm-tab="{{ $tabId }}" data-rm-status="{{ .status }}" data-rm-label="{{ $label }}" aria-selected="{{ if $selected }}true{{ else }}false{{ end }}" aria-controls="rm-panel-{{ $tabId }}" data-sfx="none">
+      {{- range $tabs }}
+      {{- $selected := eq .id $defaultTab -}}
+      <button type="button" class="rm-step is-{{ .status }}" role="tab" id="rm-tab-{{ .id }}" data-rm-tab="{{ .id }}" data-rm-status="{{ .status }}" data-rm-label="{{ .label }}" aria-selected="{{ if $selected }}true{{ else }}false{{ end }}" aria-controls="rm-panel-{{ .id }}" data-sfx="none">
         {{- if eq .status "in_progress" }}<span class="live-dot" aria-hidden="true"></span>{{ end -}}
-        <span class="tabular">{{ $label }}</span>
+        <span class="tabular">{{ .label }}</span>
       </button>
       {{- end }}
     </div>
@@ -66,86 +73,53 @@
     </figure>
 
     <div class="rm-panels">
-      {{- range $meta.rail }}
-      {{- $tabId := "future" -}}
-      {{- $label := "" -}}
-      {{- if .key -}}
-        {{- $tabId = "future" -}}
-        {{- $label = index $rm .key -}}
-      {{- else -}}
-        {{- $tabId = replace (lower .version) "." "-" -}}
-        {{- $label = .version -}}
-      {{- end -}}
+      {{- range $tabs }}
+      {{- $tabId := .id -}}
       {{- $isDefault := eq $tabId $defaultTab -}}
 
       <section class="rm-panel" role="tabpanel" id="rm-panel-{{ $tabId }}" aria-labelledby="rm-tab-{{ $tabId }}" data-rm-panel="{{ $tabId }}"{{ if not $isDefault }} hidden{{ end }}>
-        {{- if eq .status "in_progress" }}
+        {{- if or (eq .status "in_progress") (eq .status "planned") (eq .status "future") }}
+        {{- $heading := "" -}}
+        {{- $badgeText := "" -}}
+        {{- $badgeClass := "" -}}
+        {{- $milestoneURL := "" -}}
+        {{- $cards := slice -}}
+        {{- $useItemStatus := false -}}
+        {{- if eq .status "in_progress" -}}
+          {{- $heading = printf "%s · <span class=\"tabular\">%s</span>" $rm.active_heading $meta.active.version -}}
+          {{- $badgeText = $rm.status_in_progress -}}
+          {{- $badgeClass = " is-in_progress" -}}
+          {{- $milestoneURL = $meta.active.milestone_url | default "" -}}
+          {{- $cards = $meta.active.items -}}
+          {{- $useItemStatus = true -}}
+        {{- else if eq .status "planned" -}}
+          {{- $heading = printf "%s · <span class=\"tabular\">%s</span>" $rm.planned_heading $meta.planned.range -}}
+          {{- $badgeText = $rm.status_planned -}}
+          {{- $cards = $meta.planned.items -}}
+          {{- $useItemStatus = true -}}
+        {{- else -}}
+          {{- $heading = printf "%s · %s" $rm.future_heading $rm.future_sub -}}
+          {{- $badgeText = $rm.status_future -}}
+          {{- $cards = $meta.future -}}
+        {{- end -}}
         <div class="rm-panel-head">
-          <h2 class="band-label">{{ $rm.active_heading }} · <span class="tabular">{{ $meta.active.version }}</span></h2>
+          <h2 class="band-label">{{ $heading | safeHTML }}</h2>
+          {{- if $milestoneURL }}
           <div class="inline-links">
-            <span class="rm-status is-in_progress">{{ $rm.status_in_progress }}</span>
-            {{- with $meta.active.milestone_url }}
-            <a href="{{ . }}" target="_blank" rel="noopener">Milestone ↗</a>
-            {{- end }}
+            <span class="rm-status{{ $badgeClass }}">{{ $badgeText }}</span>
+            <a href="{{ $milestoneURL }}" target="_blank" rel="noopener">Milestone ↗</a>
           </div>
-        </div>
-        <ul class="rm-cards">
-          {{- range $meta.active.items }}
-          {{- $copy := index $rm.items .id -}}
-          <li class="rm-card">
-            <div class="rm-item-head">
-              <span class="rm-item-title">{{ $copy.title }}</span>
-              <span class="rm-status is-{{ .status }}">{{ $rm.status_in_progress }}</span>
-            </div>
-            <p class="rm-item-desc">{{ $copy.description | $.RenderString }}</p>
-            {{- with .issues }}
-            <div class="rm-issues tabular">
-              {{- range . }}
-              <a href="https://github.com/rapira-rs/rapira/issues/{{ . }}" target="_blank" rel="noopener">#{{ . }} ↗</a>
-              {{- end }}
-            </div>
-            {{- end }}
-          </li>
+          {{- else }}
+          <span class="rm-status{{ $badgeClass }}">{{ $badgeText }}</span>
           {{- end }}
-        </ul>
-
-        {{- else if eq .status "planned" }}
-        <div class="rm-panel-head">
-          <h2 class="band-label">{{ $rm.planned_heading }} · <span class="tabular">{{ $meta.planned.range }}</span></h2>
-          <span class="rm-status">{{ $rm.status_planned }}</span>
         </div>
         <ul class="rm-cards">
-          {{- range $meta.planned.items }}
+          {{- range $cards }}
           {{- $copy := index $rm.items .id -}}
           <li class="rm-card">
             <div class="rm-item-head">
               <span class="rm-item-title">{{ $copy.title }}</span>
-              <span class="rm-status is-{{ .status }}">{{ $rm.status_planned }}</span>
-            </div>
-            <p class="rm-item-desc">{{ $copy.description | $.RenderString }}</p>
-            {{- with .issues }}
-            <div class="rm-issues tabular">
-              {{- range . }}
-              <a href="https://github.com/rapira-rs/rapira/issues/{{ . }}" target="_blank" rel="noopener">#{{ . }} ↗</a>
-              {{- end }}
-            </div>
-            {{- end }}
-          </li>
-          {{- end }}
-        </ul>
-
-        {{- else if eq .status "future" }}
-        <div class="rm-panel-head">
-          <h2 class="band-label">{{ $rm.future_heading }} · {{ $rm.future_sub }}</h2>
-          <span class="rm-status">{{ $rm.status_future }}</span>
-        </div>
-        <ul class="rm-cards">
-          {{- range $meta.future }}
-          {{- $copy := index $rm.items .id -}}
-          <li class="rm-card">
-            <div class="rm-item-head">
-              <span class="rm-item-title">{{ $copy.title }}</span>
-              <span class="rm-status">{{ $rm.status_future }}</span>
+              <span class="rm-status{{ if $useItemStatus }} is-{{ .status }}{{ end }}">{{ $badgeText }}</span>
             </div>
             <p class="rm-item-desc">{{ $copy.description | $.RenderString }}</p>
             {{- with .issues }}
@@ -164,13 +138,7 @@
         {{- range $meta.shipped }}
           {{- if eq .version $ver }}
             {{- $copy := index $rm.shipped .id -}}
-            {{- $link := .release_url | default "" -}}
-            {{- $anchor := .release_anchor | default "" -}}
-            {{- if and .release_doc $anchor -}}
-              {{- with site.GetPage .release_doc -}}
-                {{- $link = printf "%s#%s" .RelPermalink $anchor -}}
-              {{- end -}}
-            {{- end -}}
+            {{- $link := index $shippedLinks .version | default "" -}}
             <div class="rm-panel-head">
               <h2 class="band-label">{{ $rm.shipped_heading }} · <span class="tabular">{{ .version }}</span></h2>
               <div class="inline-links">
@@ -198,16 +166,10 @@
             {{- range $meta.shipped }}
               {{- if not (in $railVersions .version) }}
               {{- $copy := index $rm.shipped .id -}}
-              {{- $link := .release_url | default "" -}}
-              {{- $anchor := .release_anchor | default "" -}}
-              {{- if and .release_doc $anchor -}}
-                {{- with site.GetPage .release_doc -}}
-                  {{- $link = printf "%s#%s" .RelPermalink $anchor -}}
-                {{- end -}}
-              {{- end -}}
+              {{- $link := index $shippedLinks .version | default "" -}}
               <li class="rm-earlier-row">
                 <span class="rm-item-title tabular">{{ .version }}</span>
-                <span class="rm-earlier-title">{{ $copy.title }}</span>
+                <span class="rm-earlier-title">{{ $copy.title | $.RenderString }}</span>
                 <span class="post-meta tabular">{{ .date }}</span>
                 {{- with $link }}
                 <a href="{{ . }}"{{ if strings.HasPrefix . "http" }} target="_blank" rel="noopener"{{ end }}>Notes ↗</a>

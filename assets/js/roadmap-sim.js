@@ -58,6 +58,7 @@
     return val;
   }
 
+  /* Strict canonical palette: monochrome ink + single burnt-copper accent only. */
   function readPalette() {
     var cs = typeof window.getComputedStyle === 'function'
       ? window.getComputedStyle(root)
@@ -71,30 +72,13 @@
     return {
       isLight: isLight,
       bg: tok('--bg-subtle', '#dedcd6', '#181714'),
+      bgPage: tok('--bg', '#e8e7e3', '#11100e'),
       ink: tok('--ink', '#26251f', '#d4cec4'),
       inkStrong: tok('--ink-strong', '#141311', '#f5f3ef'),
       inkMuted: tok('--ink-muted', '#5c5850', '#989288'),
       outline: tok('--outline', 'rgba(20,19,17,0.16)', 'rgba(245,243,239,0.16)'),
       accent: tok('--accent', '#a8421a', '#e87344'),
-      warn: tok('--warn', '#8c500c', '#e5a349'),
-      good: tok('--good', '#1f7339', '#5fd38d'),
       mono: tok('--font-cond', 'ui-monospace, monospace', 'ui-monospace, monospace'),
-      /* Palette shades for authentic pixel-art architecture */
-      wallLight: isLight ? '#c8c3b8' : '#4a4640',
-      wallMid: isLight ? '#b0aa9e' : '#35322e',
-      wallDark: isLight ? '#8a8377' : '#262420',
-      brickA: isLight ? '#9b593c' : '#6c4230',
-      brickB: isLight ? '#874a31' : '#573425',
-      mortar: isLight ? '#c8c1b3' : '#2a2622',
-      glassDark: isLight ? '#4f5d66' : '#1b2429',
-      glassHi: isLight ? '#7a8a94' : '#31414a',
-      glassWarm: isLight ? '#c98838' : '#d89b49',
-      glassGlow: isLight ? '#e8b663' : '#f2cf7e',
-      leafDark: isLight ? '#18592c' : '#2c7548',
-      leafMid: isLight ? '#1f7339' : '#43a066',
-      leafLight: isLight ? '#388e50' : '#6be097',
-      wood: isLight ? '#6b472b' : '#785236',
-      pitBg: isLight ? '#2a2620' : '#0b0a08',
     };
   }
 
@@ -106,16 +90,30 @@
     return c;
   }
 
-  /* Integer 2px pixel-art rectangle helper. */
-  function pxRect(g, x, y, w, h, color, alpha) {
-    if (alpha !== undefined) g.globalAlpha = alpha;
-    g.fillStyle = color;
-    var ix = Math.round(x / 2) * 2;
-    var iy = Math.round(y / 2) * 2;
-    var iw = Math.max(2, Math.round(w / 2) * 2);
-    var ih = Math.max(2, Math.round(h / 2) * 2);
-    g.fillRect(ix, iy, iw, ih);
-    if (alpha !== undefined) g.globalAlpha = 1;
+  /* Grayscale luminance helper for the offscreen halftone source buffer. */
+  function gray(l) {
+    var v = Math.max(0, Math.min(255, Math.round(l)));
+    return 'rgb(' + v + ',' + v + ',' + v + ')';
+  }
+
+  function fillGrayRect(g, x, y, w, h, l) {
+    g.fillStyle = gray(l);
+    g.fillRect(x, y, w, h);
+  }
+
+  function fillShadedDisc(g, cx, cy, r, peakX, peakY, hi, lo) {
+    if (typeof g.createRadialGradient === 'function' && typeof g.arc === 'function') {
+      var grad = g.createRadialGradient(peakX, peakY, r * 0.08, cx, cy, r);
+      grad.addColorStop(0, gray(hi));
+      grad.addColorStop(0.65, gray(Math.round((hi + lo) * 0.5)));
+      grad.addColorStop(1, gray(lo));
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.fill();
+    } else {
+      fillGrayRect(g, cx - r, cy - r, r * 2, r * 2, Math.round((hi + lo) * 0.5));
+    }
   }
 
   /* Two-bone inverse kinematics for realistic knees and elbows. */
@@ -184,7 +182,7 @@
     return { x: pts[0][0], y: pts[0][1], dx: 1, dy: 0, dist: 0 };
   }
 
-  /* Render an articulated person with natural upright proportions and smooth IK joints. */
+  /* Render an articulated person in strict monochrome with optional copper hard-hat accent. */
   function drawArticulatedPerson(ctx, opts, palette) {
     var x = opts.x;
     var footY = opts.y;
@@ -242,7 +240,6 @@
       fHand = [x + 4.1 * dir * scale, footY - (16.6 + cs * 2.8) * scale];
       bHand = [x + 3.4 * dir * scale, footY - (16.6 - cs * 2.8) * scale];
     } else if (pose === 'flail') {
-      /* Comical waving arms while falling into the road pit. */
       var wv = Math.sin(ph * 2.6);
       lean = 0.08 * wv;
       fFoot = [x + (2.6 + wv * 1.4) * scale, footY - 1.2 * scale];
@@ -250,7 +247,6 @@
       fHand = [x + (4.2 + wv * 1.8) * scale, footY - (22.0 + Math.abs(wv) * 1.5) * scale];
       bHand = [x - (4.2 - wv * 1.8) * scale, footY - (21.5 - Math.abs(wv) * 1.0) * scale];
     } else if (pose === 'hammer') {
-      /* Smooth circular shoulder arc hitting the copper rivet on top of the workbench. */
       var cyc = (((ph % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2);
       var ang;
       if (cyc < 0.62) {
@@ -281,7 +277,6 @@
       lean = 0.22 * dir;
       fFoot = [x + 3.2 * dir * scale, footY];
       bFoot = [x - 3.2 * dir * scale, footY];
-      /* Aim directly at the bolted gusset plate on column x=585 (target passed via opts). */
       var tx = opts.targetX !== undefined ? opts.targetX : x + 9 * dir * scale;
       var ty = opts.targetY !== undefined ? opts.targetY : footY - 11 * scale;
       fHand = [tx - 1.2 * dir + Math.sin(ph) * 0.6, ty + Math.cos(ph * 1.3) * 0.7];
@@ -348,19 +343,19 @@
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    /* Back limbs (muted ink for clear limb separation) */
+    /* Back limbs (muted ink for clear limb depth) */
     strokeLimb(ctx, shX, shY, bElb.x, bElb.y, bHand[0], bHand[1], 1.6 * scale, palette.inkMuted);
     strokeLimb(ctx, hipX, hipY, bKnee.x, bKnee.y, bFoot[0], bFoot[1], 1.9 * scale, palette.inkMuted);
 
-    /* Torso jacket / vest */
-    ctx.strokeStyle = opts.vest ? palette.accent : palette.inkStrong;
+    /* Torso */
+    ctx.strokeStyle = palette.inkStrong;
     ctx.lineWidth = 3.1 * scale;
     ctx.beginPath();
     ctx.moveTo(hipX, hipY);
     ctx.lineTo(shX, shY);
     ctx.stroke();
 
-    /* Front leg & flat shoe */
+    /* Front leg & shoe */
     strokeLimb(ctx, hipX, hipY, fKnee.x, fKnee.y, fFoot[0], fFoot[1], 2.0 * scale, palette.inkStrong);
     ctx.fillStyle = palette.inkStrong;
     ctx.fillRect(fFoot[0] - 0.8 * scale + dir * 0.5 * scale, fFoot[1] - 1.2 * scale, 2.7 * scale, 1.3 * scale);
@@ -373,7 +368,7 @@
       ctx.fillRect(headX - 2.8 * scale, headY - 2.9 * scale, 5.6 * scale, 1.7 * scale);
       ctx.fillRect(headX - 2.0 * scale, headY - 3.9 * scale, 4.0 * scale, 1.3 * scale);
     } else if (opts.hat === 'scarf') {
-      ctx.strokeStyle = palette.accent;
+      ctx.strokeStyle = palette.inkMuted;
       ctx.lineWidth = 1.5 * scale;
       ctx.beginPath();
       ctx.moveTo(shX - 1.6 * dir * scale, shY - 0.4 * scale);
@@ -381,16 +376,16 @@
       ctx.lineTo(shX - 2.6 * dir * scale, shY + 2.2 * scale);
       ctx.stroke();
     } else if (opts.hat === 'cap') {
-      ctx.fillStyle = palette.accent;
+      ctx.fillStyle = palette.inkMuted;
       ctx.fillRect(headX - 2.2 * scale, headY - 3.1 * scale, 4.6 * scale, 1.4 * scale);
     }
 
     /* Front arm */
     strokeLimb(ctx, shX, shY, fElb.x, fElb.y, fHand[0], fHand[1], 1.7 * scale, palette.inkStrong);
 
-    /* Props & hand tools */
+    /* Minimal monochrome/accent props & tools */
     if (opts.bag) {
-      ctx.fillStyle = palette.accent;
+      ctx.fillStyle = opts.accentBag ? palette.accent : palette.inkMuted;
       ctx.fillRect(fHand[0] - 1.9 * scale, fHand[1], 3.8 * scale, 4.2 * scale);
     } else if (pose === 'hammer' && hammerTip) {
       ctx.strokeStyle = palette.inkStrong;
@@ -402,7 +397,7 @@
       ctx.fillStyle = palette.accent;
       ctx.fillRect(hammerTip[0] - 2.1 * scale, hammerTip[1] - 1.4 * scale, 4.2 * scale, 2.6 * scale);
     } else if (pose === 'weld') {
-      ctx.fillStyle = palette.warn;
+      ctx.fillStyle = palette.accent;
       ctx.fillRect(fHand[0] + 0.4 * dir * scale, fHand[1] - 1.0 * scale, 2.4 * scale, 1.8 * scale);
     } else if (pose === 'shovel') {
       var tipX = fHand[0] + 5.6 * dir * scale;
@@ -413,13 +408,15 @@
       ctx.moveTo(bHand[0], bHand[1]);
       ctx.lineTo(tipX, tipY);
       ctx.stroke();
-      ctx.fillStyle = palette.accent;
+      ctx.fillStyle = palette.inkStrong;
       ctx.fillRect(tipX - 2.0 * scale, tipY - 1.5 * scale, 4.0 * scale, 3.0 * scale);
     } else if (pose === 'survey' && opts.blueprint) {
-      ctx.fillStyle = palette.accent;
+      ctx.fillStyle = palette.inkMuted;
       ctx.fillRect(bHand[0] - 2.2 * scale, bHand[1] - 1.2 * scale, 5.2 * scale, 2.6 * scale);
-    } else if (pose === 'cafe') {
       ctx.fillStyle = palette.accent;
+      ctx.fillRect(bHand[0] - 2.2 * scale, bHand[1] - 1.2 * scale, 1.4 * scale, 2.6 * scale);
+    } else if (pose === 'cafe') {
+      ctx.fillStyle = palette.inkStrong;
       ctx.fillRect(fHand[0] - 1.2 * scale, fHand[1] - 1.8 * scale, 2.4 * scale, 2.6 * scale);
     }
 
@@ -455,6 +452,19 @@
     var dust = [];
     var plates = {};
 
+    /* Subtle stationary sky motes matching blood-lang.org atmosphere. */
+    var skyMotes = [];
+    for (var mi = 0; mi < 26; mi += 1) {
+      var rx = (hash2(mi, 1, 97) * 0.5 + 0.5) * (W - 36) + 18;
+      var ry = (hash2(mi, 2, 131) * 0.5 + 0.5) * 108 + 16;
+      skyMotes.push({
+        x: Math.round(rx),
+        y: Math.round(ry),
+        size: (mi % 5 === 0) ? 2 : 1,
+        phase: (mi * 1.7) % 6.28,
+      });
+    }
+
     /* Six architectural lots mapped left-to-right to the milestone rail. */
     var lots = [
       { id: 'v0-10-0', label: 'v0.10.0', status: 'shipped', x: 24, w: 112, h: 100 },
@@ -465,7 +475,6 @@
       { id: 'future', label: 'FUTURE', status: 'future', x: 830, w: 108, h: 190 },
     ];
 
-    /* Zig-zag steel stairs on v0.13.0 and scaffold stairs on v0.14.0. */
     var towerStairs = [
       [496, 148],
       [546, 122],
@@ -478,7 +487,6 @@
       [724, 152],
     ];
 
-    /* All cars drive cleanly left-to-right into the open road pit hole, then re-enter from off-screen left. */
     var cars = [
       { x: 48, startX: -48, speed: 38, kind: 'coupe', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 0 },
       { x: 204, startX: -54, speed: 33, kind: 'sedan', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 1.4 },
@@ -493,28 +501,24 @@
       { x: 356, y: 58, speed: 14, phase: 4.1 },
     ];
 
-    /* Peaceful townspeople; zero disappearing or sliding. */
     var civilians = [
-      { x: 60, minX: 30, maxX: 112, dir: 1, speed: 15, pose: 'walk', phase: 0.2, bag: true, hat: 'scarf' },
+      { x: 60, minX: 30, maxX: 112, dir: 1, speed: 15, pose: 'walk', phase: 0.2, bag: true, accentBag: true, hat: 'scarf' },
       { x: 142, minX: 116, maxX: 244, dir: 1, speed: 18, pose: 'dogwalk', phase: 1.4, hat: 'cap' },
       { x: 194, minX: 174, maxX: 230, dir: 1, speed: 13, pose: 'browse', phase: 2.5, pauseTimer: 0, moving: true, hat: 'scarf' },
       { x: 274, minX: 242, maxX: 326, dir: -1, speed: 15, pose: 'walk', phase: 3.3 },
       { x: 342, minX: 342, maxX: 342, dir: 1, speed: 0, pose: 'cafe', phase: 0.8, moving: false },
     ];
 
-    /* Funny commuter who walks into the pit, drops down, then climbs back up the escape ladder. */
     var pitWalker = { x: 374, y: sidewalkY, dir: 1, speed: 22, state: 'walk', vy: 0, wait: 0, phase: 0 };
 
     var climbers = [
-      { path: towerStairs, u: 0.16, dir: 1, speed: 0.14, hardHat: true, vest: true },
-      { path: towerStairs, u: 0.72, dir: -1, speed: 0.12, hardHat: true, vest: false },
-      { path: scaffoldStairs, u: 0.35, dir: 1, speed: 0.17, hardHat: true, vest: true },
+      { path: towerStairs, u: 0.16, dir: 1, speed: 0.14, hardHat: true },
+      { path: towerStairs, u: 0.72, dir: -1, speed: 0.12, hardHat: true },
+      { path: scaffoldStairs, u: 0.35, dir: 1, speed: 0.17, hardHat: true },
     ];
 
     var beamTeam = { x: 544, minX: 506, maxX: 598, dir: 1, speed: 17, phase: 0 };
     var dozer = { x: 678, minX: 662, maxX: 724, dir: 1, speed: 17, dirtPush: 0, smokeT: 0 };
-
-    /* Second future architect alternates smoothly between walking and pausing to inspect his blueprint. */
     var architect = { x: 874, minX: 852, maxX: 918, dir: 1, speed: 14, pauseTimer: 1.4, moving: false, phase: 0 };
 
     function rebake() {
@@ -535,256 +539,284 @@
       }
     }
 
-    /* Bake authentic pixel-art architecture on an integer 2px pixel grid. */
+    /* Paint grayscale directional-lit architecture, then screen onto a 2x staggered halftone plate. */
     function bakeSkylinePlate() {
-      var c = makeOffscreen(W, H);
-      if (!c || typeof c.getContext !== 'function') return null;
-      var g = c.getContext('2d');
-      if (!g) return null;
-      if ('imageSmoothingEnabled' in g) g.imageSmoothingEnabled = false;
+      var src = makeOffscreen(W, H);
+      if (!src || typeof src.getContext !== 'function') return null;
+      var s = src.getContext('2d');
+      if (!s || typeof s.getImageData !== 'function') return null;
 
-      var P = palette;
+      /* Clear to transparent/black luminance 0 */
+      s.clearRect(0, 0, W, H);
 
-      /* --- 1. v0.10.0 European Cottage & Corner Bakery (x=24..136) --- */
-      /* Stone/plaster wall base */
-      pxRect(g, 28, 188, 104, sidewalkY - 188, P.wallLight);
-      /* Horizontal timber beams */
-      pxRect(g, 28, 188, 104, 4, P.wood);
-      pxRect(g, 28, 210, 104, 4, P.wood);
-      pxRect(g, 28, 188, 4, 26, P.wood);
-      pxRect(g, 78, 188, 4, 26, P.wood);
-      pxRect(g, 128, 188, 4, 26, P.wood);
+      /* --- 1. v0.10.0 European Cottage & Bakery (x=24..136) --- */
+      fillGrayRect(s, 28, 188, 104, sidewalkY - 188, 138);
+      /* Sunlit left wall highlight / shaded right face */
+      fillGrayRect(s, 28, 188, 4, sidewalkY - 188, 226);
+      fillGrayRect(s, 118, 188, 14, sidewalkY - 188, 86);
+      /* Timber framing beams */
+      fillGrayRect(s, 28, 188, 104, 3, 215);
+      fillGrayRect(s, 28, 210, 104, 3, 200);
+      fillGrayRect(s, 78, 188, 3, 24, 180);
       /* Corner stone quoins */
       for (var qy = 216; qy < sidewalkY; qy += 8) {
-        pxRect(g, 28, qy, 6, 4, P.wallDark);
-        pxRect(g, 126, qy, 6, 4, P.wallDark);
+        fillGrayRect(s, 28, qy, 6, 4, 212);
+        fillGrayRect(s, 126, qy, 6, 4, 118);
       }
-      /* Brick chimney with cap */
-      pxRect(g, 104, 146, 16, 28, P.brickA);
-      pxRect(g, 102, 144, 20, 4, P.wallDark);
-      for (var cy = 150; cy < 172; cy += 6) {
-        pxRect(g, 104, cy, 16, 2, P.brickB);
-      }
-      /* Stepped copper-tiled gable roof */
+      /* Chimney with sunlit left bevel */
+      fillGrayRect(s, 104, 146, 16, 28, 110);
+      fillGrayRect(s, 104, 146, 5, 28, 198);
+      fillGrayRect(s, 102, 144, 20, 3, 232);
+      /* Pitched tiled roof with horizontal shingle shading */
       for (var ry = 0; ry < 15; ry += 1) {
         var rx = 20 + ry * 2;
         var rw = 120 - ry * 4;
-        pxRect(g, rx, 186 - ry * 2, rw, 2, ry % 3 === 0 ? P.brickA : P.accent);
-        pxRect(g, rx, 186 - ry * 2, 4, 2, P.wallDark);
-        pxRect(g, rx + rw - 4, 186 - ry * 2, 4, 2, P.wallDark);
+        var roofL = 112 + (ry / 14) * 116;
+        fillGrayRect(s, rx, 186 - ry * 2, rw, 2, ry % 2 === 0 ? roofL : roofL - 28);
+        fillGrayRect(s, rx, 186 - ry * 2, 4, 2, 238);
       }
-      /* Attic dormer window */
-      pxRect(g, 66, 166, 24, 16, P.wallLight);
-      pxRect(g, 64, 164, 28, 4, P.wood);
-      pxRect(g, 72, 170, 12, 10, P.glassWarm);
-      pxRect(g, 77, 170, 2, 10, P.wood);
+      /* Attic dormer */
+      fillGrayRect(s, 66, 166, 24, 16, 148);
+      fillGrayRect(s, 64, 164, 28, 3, 232);
+      fillGrayRect(s, 72, 170, 12, 10, 224);
+      fillGrayRect(s, 77, 170, 2, 10, 52);
       /* Upper shuttered windows + flower boxes */
       var cWins = [40, 88];
       for (var cwi = 0; cwi < cWins.length; cwi += 1) {
         var wx = cWins[cwi];
-        pxRect(g, wx - 4, 194, 4, 14, P.leafDark);
-        pxRect(g, wx + 20, 194, 4, 14, P.leafDark);
-        pxRect(g, wx, 194, 20, 14, cwi === 0 ? P.glassGlow : P.glassDark);
-        pxRect(g, wx + 9, 194, 2, 14, P.wallDark);
-        pxRect(g, wx, 200, 20, 2, P.wallDark);
-        pxRect(g, wx - 2, 208, 24, 4, P.wood);
-        pxRect(g, wx, 206, 6, 2, P.leafLight);
-        pxRect(g, wx + 10, 206, 8, 2, P.leafMid);
-        pxRect(g, wx + 4, 206, 2, 2, P.accent);
+        fillGrayRect(s, wx - 4, 194, 4, 14, 78);
+        fillGrayRect(s, wx + 20, 194, 4, 14, 78);
+        fillGrayRect(s, wx, 194, 20, 14, cwi === 0 ? 225 : 34);
+        fillGrayRect(s, wx + 9, 194, 2, 14, 192);
+        fillGrayRect(s, wx, 200, 20, 2, 192);
+        fillGrayRect(s, wx - 2, 208, 24, 3, 212);
       }
-      /* Ground-floor Bakery storefront */
-      pxRect(g, 34, 214, 92, sidewalkY - 214, P.wallMid);
-      pxRect(g, 38, 222, 54, 18, P.glassWarm);
-      pxRect(g, 42, 232, 46, 2, P.wood);
-      /* Tiny pixel pastry loaves */
-      pxRect(g, 44, 228, 8, 4, P.brickA);
-      pxRect(g, 56, 228, 6, 4, P.glassGlow);
-      pxRect(g, 66, 228, 10, 4, P.brickA);
-      /* Recessed bakery door with transom */
-      pxRect(g, 100, 218, 20, sidewalkY - 218, P.wood);
-      pxRect(g, 104, 220, 12, 6, P.glassGlow);
-      pxRect(g, 104, 230, 12, 14, P.wallDark);
-      pxRect(g, 114, 236, 2, 2, P.accent);
-      /* Scalloped striped bakery awning */
+      /* Ground-floor Bakery display + loaves + recessed door */
+      fillGrayRect(s, 34, 214, 92, sidewalkY - 214, 104);
+      fillGrayRect(s, 38, 222, 54, 18, 228);
+      fillGrayRect(s, 42, 232, 46, 2, 60);
+      fillGrayRect(s, 44, 228, 8, 4, 72);
+      fillGrayRect(s, 56, 228, 6, 4, 88);
+      fillGrayRect(s, 66, 228, 10, 4, 64);
+      fillGrayRect(s, 100, 218, 20, sidewalkY - 218, 46);
+      fillGrayRect(s, 104, 220, 12, 6, 218);
+      fillGrayRect(s, 104, 230, 12, 14, 88);
+      /* Pleated bakery awning */
       for (var ax = 34; ax < 96; ax += 6) {
-        var isA = ((ax - 34) / 6) % 2 === 0;
-        pxRect(g, ax, 212, 6, 8, isA ? P.accent : P.inkStrong);
-        pxRect(g, ax, 220, 4, 2, isA ? P.accent : P.inkStrong);
+        fillGrayRect(s, ax, 212, 6, 8, ((ax - 34) / 6) % 2 === 0 ? 232 : 76);
       }
 
-      /* --- 2. v0.11.0 Brick Townhouse & Corner Bookshop (x=164..274) --- */
-      /* Masonry brick wall courses */
-      pxRect(g, 168, 122, 102, sidewalkY - 122, P.brickA);
-      for (var by = 122; by < 214; by += 6) {
-        pxRect(g, 168, by, 102, 2, P.mortar, 0.45);
+      /* --- 2. v0.11.0 Brick Townhouse & Bookshop (x=164..274) --- */
+      fillGrayRect(s, 168, 122, 102, sidewalkY - 122, 126);
+      fillGrayRect(s, 168, 122, 5, sidewalkY - 122, 226);
+      fillGrayRect(s, 256, 122, 14, sidewalkY - 122, 82);
+      /* Brick courses */
+      for (var by = 122; by < 212; by += 6) {
+        fillGrayRect(s, 172, by, 86, 1, 56);
         var shift = ((by / 6) % 2) * 6;
-        for (var bx = 168 + shift; bx < 268; bx += 12) {
-          pxRect(g, bx, by + 2, 2, 4, P.brickB);
+        for (var bx = 172 + shift; bx < 258; bx += 12) {
+          fillGrayRect(s, bx, by + 2, 2, 3, 74);
         }
       }
-      /* Stepped Dutch/brick parapet gable */
-      pxRect(g, 164, 118, 110, 6, P.wallDark);
-      pxRect(g, 178, 112, 82, 6, P.brickA);
-      pxRect(g, 176, 110, 86, 4, P.wallLight);
-      pxRect(g, 198, 104, 42, 6, P.brickA);
-      pxRect(g, 196, 102, 46, 4, P.wallLight);
-      /* Twin chimney pots + skylight */
-      pxRect(g, 176, 98, 8, 14, P.wallDark);
-      pxRect(g, 254, 98, 8, 14, P.wallDark);
-      pxRect(g, 208, 108, 22, 4, P.glassHi);
-      /* Side vertical rain drainpipe */
-      pxRect(g, 266, 124, 4, sidewalkY - 124, P.wallDark);
-      /* 3 floors x 3 sash windows with stone lintels & sills */
+      /* Stepped Dutch parapet gable + chimneys + skylight */
+      fillGrayRect(s, 164, 118, 110, 5, 228);
+      fillGrayRect(s, 178, 112, 82, 6, 148);
+      fillGrayRect(s, 176, 110, 86, 3, 232);
+      fillGrayRect(s, 198, 104, 42, 6, 142);
+      fillGrayRect(s, 196, 102, 46, 3, 236);
+      fillGrayRect(s, 176, 98, 8, 14, 145);
+      fillGrayRect(s, 254, 98, 8, 14, 105);
+      fillGrayRect(s, 208, 108, 22, 3, 185);
+      /* 3x3 sash windows with lintels and sills */
       for (var fr = 0; fr < 3; fr += 1) {
         var wy = 132 + fr * 26;
         for (var fc = 0; fc < 3; fc += 1) {
           var fx = 178 + fc * 30;
           var lit = (fr + fc) % 3 !== 1;
-          pxRect(g, fx - 2, wy - 4, 24, 4, P.wallLight);
-          pxRect(g, fx, wy, 20, 18, lit ? P.glassWarm : P.glassDark);
-          if (!lit) pxRect(g, fx + 2, wy + 2, 6, 4, P.glassHi);
-          pxRect(g, fx + 9, wy, 2, 18, P.wallLight);
-          pxRect(g, fx, wy + 8, 20, 2, P.wallLight);
-          pxRect(g, fx - 2, wy + 18, 24, 4, P.wallLight);
+          fillGrayRect(s, fx - 2, wy - 3, 24, 3, 232);
+          fillGrayRect(s, fx, wy, 20, 18, lit ? 228 : 34);
+          if (!lit) {
+            fillGrayRect(s, fx + 3, wy + 3, 4, 4, 168);
+            fillGrayRect(s, fx + 7, wy + 7, 3, 3, 140);
+          }
+          fillGrayRect(s, fx + 9, wy, 2, 18, 182);
+          fillGrayRect(s, fx, wy + 8, 20, 2, 182);
+          fillGrayRect(s, fx - 2, wy + 18, 24, 3, 218);
         }
       }
-      /* Ground-floor Corner Bookshop */
-      pxRect(g, 170, 212, 98, sidewalkY - 212, P.wallDark);
-      pxRect(g, 176, 218, 56, 22, P.glassGlow);
-      /* Pixel bookshelf rows inside glowing window */
-      var spineColors = [P.accent, P.wood, P.leafDark, P.glassDark, P.brickB];
+      /* Bookshop glowing window with dark book spine silhouettes */
+      fillGrayRect(s, 170, 212, 98, sidewalkY - 212, 74);
+      fillGrayRect(s, 176, 218, 56, 22, 232);
       for (var shelf = 0; shelf < 2; shelf += 1) {
-        pxRect(g, 178, 226 + shelf * 8, 52, 2, P.wood);
+        fillGrayRect(s, 178, 226 + shelf * 8, 52, 2, 54);
         for (var sp = 0; sp < 10; sp += 1) {
-          pxRect(g, 180 + sp * 5, 220 + shelf * 8, 4, 6, spineColors[(sp + shelf * 2) % spineColors.length]);
+          fillGrayRect(s, 180 + sp * 5, 220 + shelf * 8, 3, 6, 48 + ((sp * 19 + shelf * 23) % 70));
         }
       }
-      /* Bookshop door */
-      pxRect(g, 242, 218, 20, sidewalkY - 218, P.wood);
-      pxRect(g, 246, 222, 12, 10, P.glassWarm);
-      /* Striped awning & hanging iron signboard */
+      fillGrayRect(s, 242, 218, 20, sidewalkY - 218, 52);
+      fillGrayRect(s, 246, 222, 12, 10, 212);
       for (var bax = 172; bax < 236; bax += 6) {
-        pxRect(g, bax, 208, 6, 8, ((bax - 172) / 6) % 2 === 0 ? P.accent : P.wallLight);
+        fillGrayRect(s, bax, 208, 6, 8, ((bax - 172) / 6) % 2 === 0 ? 226 : 82);
       }
-      pxRect(g, 270, 194, 16, 2, P.inkStrong);
-      pxRect(g, 272, 196, 14, 10, P.accent);
-      pxRect(g, 275, 199, 8, 4, P.wallLight);
-      /* Sidewalk A-frame chalkboard */
-      pxRect(g, 232, 236, 8, 10, P.wood);
-      pxRect(g, 234, 238, 4, 6, P.inkStrong);
+      fillGrayRect(s, 270, 194, 16, 2, 215);
+      fillGrayRect(s, 272, 196, 14, 10, 196);
+      fillGrayRect(s, 232, 236, 8, 10, 165);
 
-      /* --- 3. v0.12.0 Art-Deco Mixed-Use Tower (x=300..418) --- */
-      /* Main body + vertical stone pilasters */
-      pxRect(g, 304, 108, 110, sidewalkY - 108, P.wallMid);
+      /* --- 3. v0.12.0 Art-Deco Mid-Rise Tower (x=300..418) --- */
+      fillGrayRect(s, 304, 108, 110, sidewalkY - 108, 112);
       for (var pil = 304; pil <= 406; pil += 26) {
-        pxRect(g, pil, 108, 8, sidewalkY - 108, P.wallLight);
+        fillGrayRect(s, pil, 108, 8, sidewalkY - 108, 194 - (pil - 304) * 0.45);
+        fillGrayRect(s, pil, 108, 2, sidewalkY - 108, 235);
       }
-      /* Art-Deco stepped crown & mechanical penthouse */
-      pxRect(g, 314, 94, 90, 14, P.wallLight);
-      pxRect(g, 314, 98, 90, 4, P.wallDark);
-      pxRect(g, 328, 80, 62, 14, P.wallMid);
-      pxRect(g, 326, 78, 66, 4, P.wallLight);
-      pxRect(g, 344, 66, 30, 12, P.wallLight);
-      /* Copper radio mast */
-      pxRect(g, 357, 46, 4, 20, P.accent);
-      /* Tall recessed window bays with diagonal glass highlights */
+      /* Stepped setbacks + penthouse + spire */
+      fillGrayRect(s, 314, 94, 90, 14, 178);
+      fillGrayRect(s, 314, 92, 90, 2, 238);
+      fillGrayRect(s, 328, 80, 62, 14, 164);
+      fillGrayRect(s, 326, 78, 66, 2, 238);
+      fillGrayRect(s, 344, 66, 30, 12, 186);
+      fillGrayRect(s, 344, 64, 30, 2, 240);
+      fillGrayRect(s, 357, 46, 4, 20, 224);
+      /* Recessed tall office windows */
       for (var row = 0; row < 4; row += 1) {
         var ty = 114 + row * 22;
         for (var col = 0; col < 4; col += 1) {
           var tx = 314 + col * 26;
           var tLit = (row * 3 + col) % 3 === 0;
-          pxRect(g, tx, ty, 16, 16, tLit ? P.glassWarm : P.glassDark);
+          fillGrayRect(s, tx, ty, 16, 16, tLit ? 228 : 34);
           if (!tLit) {
-            pxRect(g, tx + 2, ty + 2, 4, 4, P.glassHi);
-            pxRect(g, tx + 6, ty + 6, 4, 4, P.glassHi);
+            fillGrayRect(s, tx + 2, ty + 2, 4, 4, 164);
+            fillGrayRect(s, tx + 6, ty + 6, 3, 3, 134);
           }
-          pxRect(g, tx, ty + 16, 16, 6, P.wallDark);
+          fillGrayRect(s, tx, ty + 16, 16, 5, 62);
         }
       }
-      /* Ground-floor modern cafe & shop arcade */
-      pxRect(g, 306, 208, 106, sidewalkY - 208, P.wallDark);
-      pxRect(g, 304, 206, 110, 6, P.accent);
-      pxRect(g, 314, 216, 36, 26, P.glassWarm);
-      pxRect(g, 364, 216, 40, 26, P.glassGlow);
-      pxRect(g, 352, 216, 10, 30, P.glassDark);
+      /* Cafe arcade base */
+      fillGrayRect(s, 306, 208, 106, sidewalkY - 208, 68);
+      fillGrayRect(s, 304, 206, 110, 4, 236);
+      fillGrayRect(s, 314, 216, 36, 26, 226);
+      fillGrayRect(s, 364, 216, 40, 26, 226);
+      fillGrayRect(s, 352, 216, 10, 30, 42);
 
-      /* Layered pixel-art trees (natural clusters, branching trunks) */
-      var trees = [{ x: 150, y: 206, r: 1 }, { x: 428, y: 214, r: 0.85 }];
-      for (var ti = 0; ti < trees.length; ti += 1) {
-        var tr = trees[ti];
-        pxRect(g, tr.x - 2, tr.y + 8, 4, sidewalkY - (tr.y + 8), P.wood);
-        pxRect(g, tr.x - 4, tr.y + 6, 4, 4, P.wood);
-        var s = Math.round(12 * tr.r);
-        pxRect(g, tr.x - s, tr.y - 2, s * 2, 12, P.leafDark);
-        pxRect(g, tr.x - s + 2, tr.y - 10, s * 2 - 4, 14, P.leafMid);
-        pxRect(g, tr.x - s + 6, tr.y - 14, s * 2 - 12, 8, P.leafLight);
-        pxRect(g, tr.x - s + 4, tr.y - 4, 6, 4, P.leafLight);
-        pxRect(g, tr.x + 2, tr.y + 2, 6, 4, P.leafDark);
-      }
+      /* 3D sphere-shaded halftone trees (moon-style radial falloff) */
+      fillGrayRect(s, 148, 216, 4, sidewalkY - 216, 128);
+      fillShadedDisc(s, 150, 205, 13, 145, 200, 232, 48);
+      fillShadedDisc(s, 143, 210, 7, 140, 207, 198, 42);
+      fillGrayRect(s, 426, 222, 4, sidewalkY - 222, 128);
+      fillShadedDisc(s, 428, 213, 11, 424, 209, 228, 46);
 
-      /* --- 4. v0.13.0 Skyscraper Lower Clad Curtain Wall (x=486..618) --- */
-      pxRect(g, 486, 148, 132, sidewalkY - 148, P.wallDark);
+      /* --- 4. v0.13.0 Skyscraper Lower Curtain Wall (x=486..618) --- */
+      fillGrayRect(s, 486, 148, 132, sidewalkY - 148, 96);
+      fillGrayRect(s, 486, 148, 4, sidewalkY - 148, 226);
       for (var sr = 0; sr < 3; sr += 1) {
         var sy = 152 + sr * 22;
-        pxRect(g, 486, sy - 4, 132, 4, P.wallLight);
+        fillGrayRect(s, 486, sy - 4, 132, 3, 226);
         for (var sc = 0; sc < 4; sc += 1) {
           var sx = 492 + sc * 32;
           var litRoom = (sr + sc) % 2 === 0;
-          pxRect(g, sx, sy, 24, 16, litRoom ? P.glassWarm : P.glassDark);
-          if (!litRoom) {
-            pxRect(g, sx + 2, sy + 2, 4, 4, P.glassHi);
-            pxRect(g, sx + 6, sy + 6, 4, 4, P.glassHi);
-          }
-          pxRect(g, sx + 12, sy, 2, 16, P.wallDark);
+          fillGrayRect(s, sx, sy, 24, 16, litRoom ? 222 : 34);
+          if (!litRoom) fillGrayRect(s, sx + 3, sy + 3, 4, 4, 156);
+          fillGrayRect(s, sx + 12, sy, 2, 16, 86);
         }
       }
-      /* Ground-floor plywood site hoarding */
-      pxRect(g, 486, 222, 132, sidewalkY - 222, P.wallMid);
-      pxRect(g, 486, 220, 132, 2, P.accent);
+      /* Ribbed plywood site hoarding */
+      fillGrayRect(s, 486, 222, 132, sidewalkY - 222, 118);
+      fillGrayRect(s, 486, 220, 132, 2, 232);
       for (var hx = 492; hx < 614; hx += 16) {
-        pxRect(g, hx, 222, 2, 24, P.wallDark);
+        fillGrayRect(s, hx, 222, 2, 24, 62);
       }
-      /* Tower crane pixel lattice mast (x=632..644) */
-      pxRect(g, 632, 42, 2, sidewalkY - 42, P.inkStrong);
-      pxRect(g, 642, 42, 2, sidewalkY - 42, P.inkStrong);
+      /* Shaded tower crane lattice mast */
+      fillGrayRect(s, 632, 42, 3, sidewalkY - 42, 236);
+      fillGrayRect(s, 642, 42, 3, sidewalkY - 42, 185);
       for (var my = 48; my < sidewalkY; my += 10) {
-        pxRect(g, 634, my, 8, 2, P.inkStrong);
-        pxRect(g, 634, my + 2, 2, 2, P.inkMuted);
-        pxRect(g, 638, my + 6, 2, 2, P.inkMuted);
+        fillGrayRect(s, 634, my, 9, 2, 200);
       }
 
-      /* --- 5. v0.14.0 Concrete Core, Rebar & Timber Stack (x=674..804) --- */
-      pxRect(g, 676, 236, 128, sidewalkY - 236, P.wallMid);
-      pxRect(g, 676, 234, 128, 4, P.wallLight);
-      /* Vertical steel rebar rods */
+      /* --- 5. v0.14.0 Concrete Core, Rebar & Shaded Dirt Mound (x=674..804) --- */
+      fillGrayRect(s, 676, 236, 128, sidewalkY - 236, 118);
+      fillGrayRect(s, 676, 234, 128, 3, 224);
       for (var rb = 682; rb <= 714; rb += 8) {
-        pxRect(g, rb, 222, 2, 12, P.accent);
+        fillGrayRect(s, rb, 222, 2, 12, 198);
       }
-      /* Stacked timber lumber beside pad */
-      pxRect(g, 682, 228, 22, 4, P.wood);
-      pxRect(g, 684, 224, 18, 4, P.accent);
+      fillGrayRect(s, 682, 228, 22, 4, 164);
+      fillGrayRect(s, 684, 224, 18, 4, 208);
 
-      /* --- 6. future Blueprint Twin Futuristic Spires (x=830..938) --- */
-      pxRect(g, 836, 94, 40, sidewalkY - 94, P.wallDark, 0.35);
-      pxRect(g, 888, 60, 44, sidewalkY - 60, P.wallDark, 0.35);
-      /* Tapered crowns */
-      pxRect(g, 844, 80, 24, 14, P.wallDark, 0.35);
-      pxRect(g, 898, 46, 24, 14, P.wallDark, 0.35);
-      pxRect(g, 908, 30, 4, 16, P.inkMuted, 0.55);
-      /* Pixel blueprint grid lines */
-      for (var fy = 70; fy < sidewalkY; fy += 12) {
-        if (fy >= 94) pxRect(g, 836, fy, 40, 2, P.inkMuted, 0.35);
-        pxRect(g, 888, fy, 44, 2, P.inkMuted, 0.35);
+      /* --- 6. future Atmospheric Low-Density Blueprint Twin Spires (x=830..938) --- */
+      for (var syf = 94; syf < sidewalkY; syf += 1) {
+        var fade1 = 44 + ((sidewalkY - syf) / 152) * 56;
+        fillGrayRect(s, 836, syf, 40, 1, fade1);
       }
-      /* Skybridge truss */
-      pxRect(g, 876, 138, 12, 10, P.inkMuted, 0.45);
-      /* Blueprint outlines */
-      pxRect(g, 834, 94, 2, sidewalkY - 94, P.inkMuted, 0.65);
-      pxRect(g, 876, 94, 2, sidewalkY - 94, P.inkMuted, 0.65);
-      pxRect(g, 886, 60, 2, sidewalkY - 60, P.inkMuted, 0.65);
-      pxRect(g, 932, 60, 2, sidewalkY - 60, P.inkMuted, 0.65);
+      for (var syf2 = 60; syf2 < sidewalkY; syf2 += 1) {
+        var fade2 = 42 + ((sidewalkY - syf2) / 186) * 58;
+        fillGrayRect(s, 888, syf2, 44, 1, fade2);
+      }
+      fillGrayRect(s, 844, 80, 24, 14, 72);
+      fillGrayRect(s, 898, 46, 24, 14, 72);
+      fillGrayRect(s, 908, 30, 3, 16, 145);
+      /* Bright architectural edge outlines */
+      fillGrayRect(s, 835, 94, 2, sidewalkY - 94, 178);
+      fillGrayRect(s, 875, 94, 2, sidewalkY - 94, 130);
+      fillGrayRect(s, 887, 60, 2, sidewalkY - 60, 178);
+      fillGrayRect(s, 931, 60, 2, sidewalkY - 60, 130);
+      fillGrayRect(s, 876, 138, 12, 8, 128);
+      for (var gl = 72; gl < sidewalkY; gl += 14) {
+        if (gl >= 94) fillGrayRect(s, 836, gl, 40, 1, 136);
+        fillGrayRect(s, 888, gl, 44, 1, 136);
+      }
 
-      return c;
+      /* Screen grayscale luminance buffer onto a 2x supersampled staggered brick halftone plate. */
+      var scale = 2;
+      var out = makeOffscreen(W * scale, H * scale);
+      if (!out || typeof out.getContext !== 'function') return null;
+      var g = out.getContext('2d');
+      if (!g) return null;
+      g.scale(scale, scale);
+
+      var img = s.getImageData(0, 0, W, H).data;
+      var pitch = 2.0;
+      var rows = Math.ceil(H / pitch);
+      var cols = Math.ceil(W / pitch);
+      g.fillStyle = palette.inkStrong;
+
+      function sampleL(px, py) {
+        var ix = Math.max(0, Math.min(W - 1, Math.round(px)));
+        var iy = Math.max(0, Math.min(H - 1, Math.round(py)));
+        var off = (iy * W + ix) * 4;
+        if (img[off + 3] < 20) return 0;
+        return img[off] / 255;
+      }
+
+      for (var r = 0; r < rows; r += 1) {
+        var py = r * pitch + pitch * 0.5;
+        var rowShift = (r % 2 === 1) ? pitch * 0.5 : 0;
+        for (var col = 0; col < cols; col += 1) {
+          var px = col * pitch + rowShift + pitch * 0.5;
+          var lum = sampleL(px, py);
+          if (lum <= 0.03) continue;
+
+          var v;
+          if (palette.isLight) {
+            var edgeDiff = Math.max(
+              Math.abs(lum - sampleL(px - 2, py)),
+              Math.abs(lum - sampleL(px + 2, py)),
+              Math.abs(lum - sampleL(px, py - 2)),
+              Math.abs(lum - sampleL(px, py + 2))
+            );
+            var isEdge = edgeDiff > 0.34;
+            v = isEdge ? 0.94 : Math.max(0.08, 0.9 - lum * 0.78);
+          } else {
+            v = lum;
+          }
+
+          var j = 1 + hash2(col, r, 43) * 0.1;
+          var vf = Math.max(0, Math.min(1, v * j));
+          if (vf < 0.05) continue;
+          var side = pitch * Math.min(1.1, Math.sqrt(vf));
+          g.globalAlpha = Math.min(1, vf * (palette.isLight ? 1.25 : 1.45));
+          g.fillRect(px - side * 0.5, py - side * 0.5, side, side);
+        }
+      }
+      g.globalAlpha = 1;
+      return out;
     }
 
     function resize() {
@@ -851,7 +883,6 @@
         if (bd.x > 460) bd.x = 12;
       }
 
-      /* Cars drive toward the pit hole, tip nose-first in, then re-enter smoothly from off-screen left. */
       for (var ci = 0; ci < cars.length; ci += 1) {
         var car = cars[ci];
         var bodyW = car.kind === 'van' ? 40 : (car.kind === 'sedan' ? 34 : 28);
@@ -885,7 +916,6 @@
         }
       }
 
-      /* Cyclist rides into the pit hole and later re-enters smoothly from off-screen left. */
       if (cyclist.state === 'ride') {
         cyclist.x += cyclist.speed * dt;
         cyclist.phase += cyclist.speed * dt * 0.24;
@@ -914,7 +944,6 @@
         }
       }
 
-      /* Peaceful townspeople walking and pausing at the bookshop */
       for (var wi = 0; wi < civilians.length; wi += 1) {
         var cv = civilians[wi];
         if (cv.speed <= 0) {
@@ -937,7 +966,6 @@
         if (cv.x <= cv.minX) { cv.x = cv.minX; cv.dir = 1; }
       }
 
-      /* Funny distracted commuter: falls into pit hole, climbs back up the escape ladder. */
       if (pitWalker.state === 'walk') {
         pitWalker.x += pitWalker.dir * pitWalker.speed * dt;
         pitWalker.phase += pitWalker.speed * dt * 0.38;
@@ -974,7 +1002,6 @@
         }
       }
 
-      /* Stair climbers on skyscraper & scaffold stairs */
       for (var cl = 0; cl < climbers.length; cl += 1) {
         var cm = climbers[cl];
         cm.u += cm.dir * cm.speed * dt;
@@ -982,13 +1009,11 @@
         if (cm.u <= 0) { cm.u = 0; cm.dir = 1; }
       }
 
-      /* Steel beam carriers on v0.13.0 sidewalk */
       beamTeam.x += beamTeam.dir * beamTeam.speed * dt;
       beamTeam.phase += beamTeam.speed * dt * 0.36;
       if (beamTeam.x >= beamTeam.maxX) { beamTeam.x = beamTeam.maxX; beamTeam.dir = -1; }
       if (beamTeam.x <= beamTeam.minX) { beamTeam.x = beamTeam.minX; beamTeam.dir = 1; }
 
-      /* Bulldozer grading dirt mound */
       dozer.x += dozer.dir * dozer.speed * dt;
       if (dozer.x >= dozer.maxX) { dozer.x = dozer.maxX; dozer.dir = -1; }
       else if (dozer.x <= dozer.minX) { dozer.x = dozer.minX; dozer.dir = 1; }
@@ -1018,7 +1043,6 @@
         });
       }
 
-      /* Future architect: walk smoothly with coupled stride, pause naturally to inspect blueprint */
       if (architect.pauseTimer > 0) {
         architect.pauseTimer -= dt;
         architect.moving = false;
@@ -1038,7 +1062,6 @@
         }
       }
 
-      /* Hammer strike sparks on copper rivet (581, 86) right at strike frame */
       var hPh = time * 4.8;
       var hCyc = (((hPh % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2);
       if (hCyc >= 0.75 && hCyc <= 0.84 && Math.random() < dt * 36) {
@@ -1049,10 +1072,8 @@
           vy: -18 - Math.random() * 24,
           life: 0.34,
           max: 0.34,
-          hot: true,
         });
       }
-      /* Welder sparks at bolted steel column gusset (581, 111) */
       if (Math.random() < dt * 18) {
         sparks.push({
           x: 581,
@@ -1061,7 +1082,6 @@
           vy: -14 - Math.random() * 24,
           life: 0.44 + Math.random() * 0.28,
           max: 0.72,
-          hot: Math.random() < 0.7,
         });
       }
       for (var si = sparks.length - 1; si >= 0; si -= 1) {
@@ -1073,7 +1093,6 @@
         if (sp.life <= 0) sparks.splice(si, 1);
       }
 
-      /* Shoveler gravel toss out of dirt mound */
       if (Math.sin(time * 3.1) > 0.72 && Math.random() < dt * 10) {
         dust.push({
           x: 786,
@@ -1093,7 +1112,6 @@
         if (p.life <= 0) dust.splice(di, 1);
       }
 
-      /* Cottage chimney smoke puffs */
       if (Math.random() < dt * 3.0) {
         smoke.push({
           x: 112 + (Math.random() - 0.5) * 4,
@@ -1115,21 +1133,20 @@
     }
 
     function drawDynamicTownDetails() {
-      /* Vintage streetlamp at x=288 with soft warm glow */
+      /* Vintage monochrome streetlamp with faint halo */
       ctx.strokeStyle = palette.inkStrong;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(288, sidewalkY);
       ctx.lineTo(288, 200);
       ctx.lineTo(294, 198);
       ctx.stroke();
-      ctx.fillStyle = palette.warn;
-      ctx.globalAlpha = 0.24 + 0.1 * Math.sin(time * 2.1);
-      strokeDisc(ctx, 294, 201, 6, palette.warn);
+      ctx.globalAlpha = 0.16 + 0.08 * Math.sin(time * 2.1);
+      strokeDisc(ctx, 294, 201, 6, palette.inkStrong);
       ctx.globalAlpha = 1;
-      strokeDisc(ctx, 294, 201, 2.2, palette.accent);
+      strokeDisc(ctx, 294, 201, 2.0, palette.inkStrong);
 
-      /* Outdoor cafe umbrella table at v0.12.0 */
+      /* Outdoor cafe umbrella table */
       ctx.strokeStyle = palette.inkStrong;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -1138,20 +1155,19 @@
       ctx.moveTo(344, 237);
       ctx.lineTo(364, 237);
       ctx.stroke();
-      ctx.fillStyle = palette.accent;
-      ctx.fillRect(341, 221, 26, 4);
+      ctx.fillStyle = palette.inkStrong;
+      ctx.fillRect(341, 221, 26, 3.5);
 
-      /* Blinking aviation beacon on Art-Deco tower mast */
-      ctx.fillStyle = palette.accent;
-      ctx.globalAlpha = 0.4 + 0.55 * Math.abs(Math.sin(time * 2.2));
+      /* Pulsing copper radio mast beacon */
+      ctx.globalAlpha = 0.35 + 0.6 * Math.abs(Math.sin(time * 2.2));
       strokeDisc(ctx, 359, 44, 3.2, palette.accent);
       ctx.globalAlpha = 1;
 
-      /* Site entrance gate frame on v0.13.0 ground hoarding */
+      /* Site entrance gate frame on v0.13.0 hoarding */
       ctx.fillStyle = palette.bg;
       ctx.fillRect(536, 222, 34, sidewalkY - 222);
-      ctx.strokeStyle = palette.accent;
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = palette.inkStrong;
+      ctx.lineWidth = 1.3;
       ctx.strokeRect(536, 222, 34, sidewalkY - 222);
     }
 
@@ -1162,13 +1178,13 @@
         var bx = pts[i + 1][0];
         var by = pts[i + 1][1];
         ctx.strokeStyle = palette.inkStrong;
-        ctx.lineWidth = 2.0;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.moveTo(ax, ay);
         ctx.lineTo(bx, by);
         ctx.stroke();
 
-        ctx.strokeStyle = palette.accent;
+        ctx.strokeStyle = palette.inkMuted;
         ctx.lineWidth = 1.0;
         ctx.beginPath();
         ctx.moveTo(ax, ay - 9);
@@ -1182,7 +1198,7 @@
         ctx.fillStyle = palette.inkStrong;
         for (var t = 1; t < 6; t += 1) {
           var u = t / 6;
-          ctx.fillRect(ax + (bx - ax) * u - 2.5, ay + (by - ay) * u - 1, 5, 1.5);
+          ctx.fillRect(ax + (bx - ax) * u - 2.5, ay + (by - ay) * u - 1, 5, 1.4);
         }
       }
     }
@@ -1195,7 +1211,7 @@
       var fh = (bot - top) / 3;
 
       ctx.strokeStyle = palette.inkStrong;
-      ctx.lineWidth = 2.0;
+      ctx.lineWidth = 1.8;
       for (var c = 0; c <= 4; c += 1) {
         var cx = sx + (sw * c) / 4;
         ctx.beginPath();
@@ -1211,13 +1227,11 @@
         ctx.stroke();
       }
 
-      /* Safety mesh on left upper bay */
-      ctx.fillStyle = palette.accent;
-      ctx.globalAlpha = 0.14;
+      /* Subtle monochrome safety mesh */
+      ctx.fillStyle = palette.outline;
       ctx.fillRect(sx + 2, 122, 30, 24);
-      ctx.globalAlpha = 1;
 
-      /* Exterior vertical ladder on right column */
+      /* Exterior vertical ladder */
       ctx.strokeStyle = palette.inkMuted;
       ctx.lineWidth = 1.1;
       ctx.beginPath();
@@ -1233,27 +1247,27 @@
 
       drawStairway(towerStairs);
 
-      /* Physical workbench & copper rivet on deck y=96 for the hammering builder */
-      ctx.fillStyle = palette.wood;
+      /* Monochrome workbench & single copper rivet target (581, 86) */
+      ctx.fillStyle = palette.inkMuted;
       ctx.fillRect(576, 87, 20, 4);
       ctx.fillRect(578, 91, 3, 5);
       ctx.fillRect(591, 91, 3, 5);
       ctx.fillStyle = palette.accent;
       ctx.fillRect(579, 85, 4, 2.5);
 
-      /* Bolted steel gusset plate on column x=585 for the welder */
-      ctx.fillStyle = palette.wallLight;
+      /* Bolted steel gusset plate on column x=585 */
+      ctx.fillStyle = palette.inkMuted;
       ctx.fillRect(580, 107, 6, 9);
       ctx.fillStyle = palette.accent;
       ctx.fillRect(580.5, 110, 2.2, 2.2);
 
-      /* Tower crane jib (apex y=22, clear headroom) */
+      /* Tower crane jib */
       var mastX = 638;
       var jibY = 42;
       var jibL = 482;
       var jibR = 668;
       ctx.strokeStyle = selected ? palette.accent : palette.inkStrong;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.9;
       ctx.beginPath();
       ctx.moveTo(jibL, jibY);
       ctx.lineTo(jibR, jibY);
@@ -1266,7 +1280,6 @@
       ctx.lineTo(jibR, jibY);
       ctx.stroke();
 
-      /* Crane operator cab & seated operator */
       ctx.fillStyle = palette.bg;
       ctx.fillRect(622, 46, 18, 12);
       ctx.strokeStyle = palette.inkStrong;
@@ -1279,7 +1292,6 @@
       ctx.fillStyle = palette.inkStrong;
       ctx.fillRect(jibR - 18, jibY + 1, 16, 10);
 
-      /* Sliding trolley & hoisted steel I-beam */
       var trolleyX = 556 + Math.sin(time * 0.62) * 34;
       var beamY = jibY + 14 + Math.sin(time * 0.9) * 5;
       ctx.fillStyle = palette.accent;
@@ -1290,8 +1302,9 @@
       ctx.moveTo(trolleyX, jibY + 4);
       ctx.lineTo(trolleyX, beamY);
       ctx.stroke();
-      ctx.fillStyle = palette.accent;
+      ctx.fillStyle = palette.inkStrong;
       ctx.fillRect(trolleyX - 18, beamY, 36, 4);
+      ctx.fillStyle = palette.accent;
       ctx.fillRect(trolleyX - 20, beamY - 1, 3.5, 6);
       ctx.fillRect(trolleyX + 16.5, beamY - 1, 3.5, 6);
     }
@@ -1299,14 +1312,14 @@
     function drawScaffoldAndDirtMound(selected) {
       ctx.save();
       ctx.strokeStyle = selected ? palette.accent : palette.inkMuted;
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.1;
       ctx.setLineDash([4, 4]);
       ctx.strokeRect(682, 114, 116, 120);
       ctx.restore();
 
       ctx.strokeStyle = palette.inkStrong;
       ctx.lineWidth = 1.2;
-      ctx.globalAlpha = selected ? 0.92 : 0.6;
+      ctx.globalAlpha = selected ? 0.9 : 0.58;
       for (var c = 0; c <= 3; c += 1) {
         var cx = 718 + c * 26;
         ctx.beginPath();
@@ -1324,11 +1337,12 @@
 
       drawStairway(scaffoldStairs);
 
-      /* Layered pixel dirt / gravel mound */
+      /* Stippled monochrome dirt / gravel mound */
       var shift = dozer.dirtPush * 5;
       var peakX = 786 + shift * 0.4;
       var peakY = 224 - dozer.dirtPush * 3;
-      ctx.fillStyle = palette.wallDark;
+      ctx.fillStyle = palette.inkMuted;
+      ctx.globalAlpha = 0.52;
       ctx.beginPath();
       ctx.moveTo(758 + shift * 0.5, sidewalkY);
       ctx.lineTo(peakX - 10, peakY + 8);
@@ -1337,11 +1351,11 @@
       ctx.lineTo(816, sidewalkY);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = palette.inkMuted;
-      ctx.fillRect(peakX - 8, peakY + 4, 12, 4);
-      ctx.fillStyle = palette.accent;
-      ctx.fillRect(peakX - 4, peakY + 7, 3, 2);
-      ctx.fillRect(peakX + 6, peakY + 10, 2.5, 2.5);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = palette.inkStrong;
+      ctx.fillRect(peakX - 6, peakY + 6, 2.2, 2.2);
+      ctx.fillRect(peakX + 4, peakY + 9, 2.2, 2.2);
+      ctx.fillRect(peakX - 12, peakY + 13, 2, 2);
     }
 
     function drawBulldozer() {
@@ -1359,13 +1373,14 @@
         strokeDisc(ctx, bx + 8 + w * 8, by - 4.5, 2.2, palette.inkMuted);
       }
       var cleatPhase = ((bx * 0.7) % 6 + 6) % 6;
-      ctx.fillStyle = palette.accent;
+      ctx.fillStyle = palette.inkMuted;
       for (var cl = cleatPhase; cl < 34; cl += 6) {
         ctx.fillRect(bx + 3 + cl, by - 10, 2.2, 1.5);
         ctx.fillRect(bx + 3 + cl, by - 1, 2.2, 1.5);
       }
 
-      ctx.fillStyle = palette.accent;
+      /* Monochrome body + single copper blade edge */
+      ctx.fillStyle = palette.inkMuted;
       ctx.fillRect(bx + 18, by - 20, 20, 11);
       ctx.fillStyle = palette.inkStrong;
       ctx.fillRect(bx + 22, by - 18, 12, 3);
@@ -1426,14 +1441,14 @@
 
       var x = car.x;
       var bodyY = cy - bodyH * 0.5;
-      ctx.fillStyle = car.kind === 'van' ? palette.accent : palette.inkStrong;
+      ctx.fillStyle = palette.inkStrong;
       ctx.fillRect(x, bodyY, bodyW, bodyH);
 
       if (car.kind === 'van') {
         ctx.fillStyle = palette.bg;
         ctx.fillRect(x + bodyW - 10, bodyY + 2, 8, 4.5);
-        ctx.fillStyle = palette.inkStrong;
-        ctx.fillRect(x + 4, bodyY + 3, 18, 2);
+        ctx.fillStyle = palette.accent;
+        ctx.fillRect(x + 4, bodyY + 4, 18, 2);
       } else {
         ctx.fillStyle = palette.inkStrong;
         ctx.fillRect(x + 6, bodyY - 5, bodyW - 12, 5);
@@ -1441,8 +1456,9 @@
         ctx.fillRect(x + 8, bodyY - 4, bodyW - 16, 3.2);
       }
 
-      ctx.fillStyle = palette.warn;
-      ctx.fillRect(x + bodyW - 2, bodyY + 2, 2.2, 2.2);
+      /* Bright headlight + tiny copper taillight */
+      ctx.fillStyle = palette.bgPage;
+      ctx.fillRect(x + bodyW - 2.2, bodyY + 2, 2.2, 2.2);
       ctx.fillStyle = palette.accent;
       ctx.fillRect(x, bodyY + 2, 2.2, 2.2);
 
@@ -1484,7 +1500,7 @@
         else ctx.strokeRect(wx - 4, by - 8, 8, 8);
         ctx.stroke();
       }
-      ctx.strokeStyle = palette.accent;
+      ctx.strokeStyle = palette.inkMuted;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(w1, by - 4);
@@ -1523,8 +1539,6 @@
       ctx.lineTo(x + 5.5, by - 12.5);
       ctx.stroke();
       strokeDisc(ctx, shX + 1, shY - 3, 2.1, palette.inkStrong);
-      ctx.fillStyle = palette.accent;
-      ctx.fillRect(shX - 1.2, shY - 5.5, 4.6, 1.5);
       ctx.restore();
     }
 
@@ -1533,7 +1547,7 @@
       var dy = sidewalkY;
       var leg = Math.sin(phase * 2.2) * 2.4;
       ctx.save();
-      ctx.strokeStyle = palette.accent;
+      ctx.strokeStyle = palette.inkMuted;
       ctx.lineWidth = 0.8;
       ctx.beginPath();
       ctx.moveTo(ownerHandX, ownerHandY);
@@ -1556,11 +1570,20 @@
     }
 
     function drawPitBack() {
-      /* Open dark shaft between v0.12.0 and v0.13.0 */
-      ctx.fillStyle = palette.pitBg;
+      ctx.fillStyle = palette.bgPage;
       ctx.fillRect(pitLeft, sidewalkY - 1, pitRight - pitLeft, pitBottom - (sidewalkY - 1));
-      /* Wooden escape ladder against left wall inside pit */
-      ctx.strokeStyle = palette.wood;
+      /* Subtle diagonal engraving hatch inside pit cutaway so both light and dark modes stay crisp */
+      ctx.strokeStyle = palette.isLight ? palette.outline : palette.outline;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (var hx = pitLeft - 24; hx < pitRight + 10; hx += 6) {
+        ctx.moveTo(Math.max(pitLeft, hx), sidewalkY);
+        ctx.lineTo(Math.min(pitRight, hx + 24), Math.min(pitBottom, sidewalkY + 24));
+      }
+      ctx.stroke();
+
+      /* Monochrome escape ladder inside left wall */
+      ctx.strokeStyle = palette.inkMuted;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(pitLeft + 5, sidewalkY - 2);
@@ -1575,27 +1598,29 @@
     }
 
     function drawPitRimAndSign() {
-      /* Timber shoring planks lining both shaft walls */
-      ctx.fillStyle = palette.wood;
-      ctx.fillRect(pitLeft - 2, sidewalkY - 2, 4, pitBottom - sidewalkY + 2);
-      ctx.fillRect(pitRight - 2, sidewalkY - 2, 4, pitBottom - sidewalkY + 2);
-      /* Striped caution curb rim on left/right edges */
-      for (var c = 0; c < 3; c += 1) {
-        ctx.fillStyle = c % 2 === 0 ? palette.accent : palette.inkStrong;
-        ctx.fillRect(pitLeft - 12 + c * 4, sidewalkY - 3, 4, 3);
-        ctx.fillRect(pitRight + c * 4, sidewalkY - 3, 4, 3);
-      }
-      /* Warning sign & cones beside pit */
+      /* Monochrome shoring walls */
+      ctx.fillStyle = palette.inkMuted;
+      ctx.fillRect(pitLeft - 2, sidewalkY - 2, 3, pitBottom - sidewalkY + 2);
+      ctx.fillRect(pitRight - 1, sidewalkY - 2, 3, pitBottom - sidewalkY + 2);
+      /* Editorial burnt-copper danger rim echoing blood-lang.org failure callout */
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(pitLeft - 2, sidewalkY - 2, pitRight - pitLeft + 4, pitBottom - sidewalkY + 2);
+
+      /* Traffic cones & crisp copper ! sign */
       ctx.fillStyle = palette.accent;
-      ctx.fillRect(pitLeft - 6, sidewalkY - 6, 4, 6);
-      ctx.fillRect(pitRight + 2, sidewalkY - 6, 4, 6);
+      ctx.fillRect(pitLeft - 6, sidewalkY - 5, 4, 5);
+      ctx.fillRect(pitRight + 2, sidewalkY - 5, 4, 5);
       ctx.fillStyle = palette.inkStrong;
-      ctx.fillRect(pitLeft - 11, sidewalkY - 16, 2, 16);
-      ctx.fillStyle = palette.warn;
-      ctx.fillRect(pitLeft - 15, sidewalkY - 22, 10, 8);
-      ctx.fillStyle = palette.pitBg;
-      ctx.fillRect(pitLeft - 11, sidewalkY - 20, 2, 3);
-      ctx.fillRect(pitLeft - 11, sidewalkY - 16, 2, 1);
+      ctx.fillRect(pitLeft - 11, sidewalkY - 16, 1.5, 16);
+      ctx.fillStyle = palette.bg;
+      ctx.fillRect(pitLeft - 15, sidewalkY - 23, 10, 9);
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(pitLeft - 15, sidewalkY - 23, 10, 9);
+      ctx.fillStyle = palette.accent;
+      ctx.fillRect(pitLeft - 11, sidewalkY - 21, 2, 3.2);
+      ctx.fillRect(pitLeft - 11, sidewalkY - 16.5, 2, 1.4);
     }
 
     function drawTripod(tx) {
@@ -1609,8 +1634,10 @@
       ctx.moveTo(tx, sidewalkY - 16);
       ctx.lineTo(tx, sidewalkY);
       ctx.stroke();
-      ctx.fillStyle = palette.accent;
+      ctx.fillStyle = palette.inkStrong;
       ctx.fillRect(tx - 3.5, sidewalkY - 19, 7, 3.5);
+      ctx.fillStyle = palette.accent;
+      ctx.fillRect(tx + 2, sidewalkY - 18.5, 1.8, 2.5);
     }
 
     function render() {
@@ -1620,15 +1647,22 @@
       ctx.fillStyle = palette.bg;
       ctx.fillRect(0, 0, W, H);
 
-      /* Subtle horizon blueprint ruler dots */
+      /* Subtle horizon dots + quiet sky motes */
       ctx.fillStyle = palette.outline;
       for (var gx = 16; gx < W - 16; gx += 16) {
         ctx.fillRect(gx, 14, 2, 1);
       }
+      ctx.fillStyle = palette.inkStrong;
+      for (var mi = 0; mi < skyMotes.length; mi += 1) {
+        var mt = skyMotes[mi];
+        ctx.globalAlpha = 0.14 + 0.18 * Math.abs(Math.sin(time * 0.9 + mt.phase));
+        ctx.fillRect(mt.x, mt.y, mt.size, mt.size);
+      }
+      ctx.globalAlpha = 1;
 
-      /* Tiny gliding sky birds */
+      /* Subtle gliding sky birds */
       ctx.strokeStyle = palette.inkMuted;
-      ctx.lineWidth = 1.1;
+      ctx.lineWidth = 1.0;
       for (var bi = 0; bi < birds.length; bi += 1) {
         var bd = birds[bi];
         var flap = Math.sin(time * 4.2 + bd.phase) * 2.5;
@@ -1639,9 +1673,8 @@
         ctx.stroke();
       }
 
-      /* Crisp pixel-art skyline plate */
+      /* Staggered halftone architecture plate */
       if (plates.skyline) {
-        if ('imageSmoothingEnabled' in ctx) ctx.imageSmoothingEnabled = false;
         ctx.drawImage(plates.skyline, 0, 0, W, H);
       }
 
@@ -1649,7 +1682,6 @@
       drawSteelFrameAndCrane(activeId === 'v0-13-0');
       drawScaffoldAndDirtMound(activeId === 'v0-14-0');
 
-      /* Subtle blueprint scanline on future megastructure */
       if (activeId === 'future') {
         var scanY = sidewalkY - 10 - ((time * 32) % 180);
         ctx.fillStyle = palette.accent;
@@ -1658,17 +1690,16 @@
         ctx.globalAlpha = 1;
       }
 
-      /* Chimney and bulldozer smoke puffs */
       for (var sm = 0; sm < smoke.length; sm += 1) {
         var pf = smoke[sm];
         ctx.fillStyle = palette.inkMuted;
-        ctx.globalAlpha = Math.max(0, pf.life / pf.max) * 0.48;
+        ctx.globalAlpha = Math.max(0, pf.life / pf.max) * 0.45;
         var sz = pf.size || 4;
         ctx.fillRect(pf.x, pf.y, sz, sz * 0.75);
       }
       ctx.globalAlpha = 1;
 
-      /* Sidewalk & peaceful road (cut open across pit hole x=438..476) */
+      /* Sidewalk & road cut open at pit hole x=438..476 */
       ctx.fillStyle = palette.outline;
       ctx.fillRect(16, sidewalkY, pitLeft - 16, 1.5);
       ctx.fillRect(pitRight, sidewalkY, W - 16 - pitRight, 1.5);
@@ -1682,7 +1713,6 @@
 
       drawPitBack();
 
-      /* Peaceful townspeople on sidewalk */
       for (var ci = 0; ci < civilians.length; ci += 1) {
         var cv = civilians[ci];
         var res = drawArticulatedPerson(ctx, {
@@ -1693,6 +1723,7 @@
           phase: cv.phase,
           moving: cv.moving !== false,
           bag: cv.bag,
+          accentBag: cv.accentBag,
           hat: cv.hat,
           scale: 0.94,
         }, palette);
@@ -1701,45 +1732,41 @@
         }
       }
 
-      /* Stair climbers on skyscraper & scaffold stairs */
       for (var cl = 0; cl < climbers.length; cl += 1) {
         var cm = climbers[cl];
         var pt = samplePolyline(cm.path, cm.u);
         var cDir = (pt.dx * cm.dir) >= 0 ? 1 : -1;
         drawArticulatedPerson(ctx, {
-          x: pt.x, y: pt.y, dir: cDir, pose: 'climb', phase: pt.dist * 0.45, hardHat: cm.hardHat, vest: cm.vest, scale: 0.92,
+          x: pt.x, y: pt.y, dir: cDir, pose: 'climb', phase: pt.dist * 0.45, hardHat: cm.hardHat, scale: 0.92,
         }, palette);
       }
 
-      /* Hammering builder hitting copper rivet (581, 86) & welder touching gusset (581, 111) */
       drawArticulatedPerson(ctx, {
-        x: 568, y: 96, dir: 1, pose: 'hammer', phase: time * 4.8, hardHat: true, vest: true, scale: 0.94,
+        x: 568, y: 96, dir: 1, pose: 'hammer', phase: time * 4.8, hardHat: true, scale: 0.94,
       }, palette);
       drawArticulatedPerson(ctx, {
         x: 571, y: 122, dir: 1, pose: 'weld', phase: time * 4.2, targetX: 581, targetY: 111, hardHat: true, scale: 0.94,
       }, palette);
-      /* Flickering weld arc dot right on gusset */
       if (Math.sin(time * 38) > -0.25) {
-        strokeDisc(ctx, 581, 111, 1.8, palette.warn);
+        strokeDisc(ctx, 581, 111, 2.0, palette.accent);
       }
 
-      /* Two builders carrying a shared copper steel beam along v0.13.0 ground */
       var p1 = drawArticulatedPerson(ctx, {
-        x: beamTeam.x - 16, y: sidewalkY, dir: beamTeam.dir, pose: 'carryBeam', phase: beamTeam.phase, hardHat: true, vest: true, scale: 0.94,
+        x: beamTeam.x - 16, y: sidewalkY, dir: beamTeam.dir, pose: 'carryBeam', phase: beamTeam.phase, hardHat: true, scale: 0.94,
       }, palette);
       var p2 = drawArticulatedPerson(ctx, {
         x: beamTeam.x + 16, y: sidewalkY, dir: beamTeam.dir, pose: 'carryBeam', phase: beamTeam.phase + Math.PI * 0.5, hardHat: true, scale: 0.94,
       }, palette);
-      ctx.fillStyle = palette.accent;
+      ctx.fillStyle = palette.inkStrong;
       ctx.fillRect(beamTeam.x - 24, Math.min(p1.handY, p2.handY) - 2, 48, 3.2);
+      ctx.fillStyle = palette.accent;
+      ctx.fillRect(beamTeam.x - 24, Math.min(p1.handY, p2.handY) - 2, 48, 1.0);
 
-      /* Bulldozer and shoveler at v0.14.0 earthworks */
       drawBulldozer();
       drawArticulatedPerson(ctx, {
-        x: 804, y: sidewalkY, dir: -1, pose: 'shovel', phase: time * 3.1, hardHat: true, vest: true, scale: 0.94,
+        x: 804, y: sidewalkY, dir: -1, pose: 'shovel', phase: time * 3.1, hardHat: true, scale: 0.94,
       }, palette);
 
-      /* Stationary surveyor behind tripod + naturally walking/pausing architect at Future lot */
       drawTripod(824);
       drawArticulatedPerson(ctx, {
         x: 814, y: sidewalkY, dir: 1, pose: 'survey', moving: false, phase: time * 1.2, hat: 'cap', scale: 0.94,
@@ -1748,7 +1775,6 @@
         x: architect.x, y: sidewalkY, dir: architect.dir, pose: 'survey', moving: architect.moving, phase: architect.phase, blueprint: true, hardHat: true, scale: 0.94,
       }, palette);
 
-      /* Clip falling entities strictly above pitBottom so nothing pokes below the hole floor */
       ctx.save();
       if (typeof ctx.rect === 'function' && typeof ctx.clip === 'function') {
         ctx.beginPath();
@@ -1774,15 +1800,13 @@
       }
       ctx.restore();
 
-      /* Solid ground earth mask below pit floor */
       ctx.fillStyle = palette.bg;
       ctx.fillRect(0, pitBottom, W, H - pitBottom);
       drawPitRimAndSign();
 
-      /* Hammer/welding sparks & dust puffs */
       for (var si = 0; si < sparks.length; si += 1) {
         var sp = sparks[si];
-        ctx.fillStyle = sp.hot ? palette.accent : palette.warn;
+        ctx.fillStyle = palette.accent;
         ctx.globalAlpha = Math.max(0, sp.life / sp.max);
         ctx.fillRect(sp.x, sp.y, 2.4, 2.4);
       }
@@ -1794,7 +1818,7 @@
       }
       ctx.globalAlpha = 1;
 
-      /* Active milestone bracket & lot labels */
+      /* Editorial reticle corners + active copper underline */
       ctx.font = '500 11px ' + palette.mono;
       for (var li = 0; li < lots.length; li += 1) {
         var lot = lots[li];
@@ -1802,12 +1826,16 @@
         var center = lot.x + lot.w * 0.5;
         if (isSel) {
           ctx.fillStyle = palette.accent;
-          ctx.fillRect(lot.x, sidewalkY - 1, lot.w, 2.6);
-          ctx.globalAlpha = 0.2;
+          ctx.fillRect(lot.x, sidewalkY - 1, lot.w, 2.4);
+          var rx0 = lot.x - 4;
+          var ry0 = sidewalkY - lot.h - 6;
+          var rx1 = lot.x + lot.w + 4;
           ctx.strokeStyle = palette.accent;
-          ctx.lineWidth = 1;
-          ctx.strokeRect(lot.x - 4, sidewalkY - lot.h - 6, lot.w + 8, lot.h + 5);
-          ctx.globalAlpha = 1;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(rx0, ry0 + 8); ctx.lineTo(rx0, ry0); ctx.lineTo(rx0 + 8, ry0);
+          ctx.moveTo(rx1 - 8, ry0); ctx.lineTo(rx1, ry0); ctx.lineTo(rx1, ry0 + 8);
+          ctx.stroke();
         }
         ctx.fillStyle = isSel ? palette.accent : palette.inkMuted;
         var txtW = lot.label.length * 6.5;

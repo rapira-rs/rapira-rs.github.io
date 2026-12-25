@@ -1176,4 +1176,11 @@ test('roadmap-sim.js switches milestone panels, handles hashes, resolves light-d
   }
   assert.ok(drawOps > 5000, 'multi-frame animation draws articulated scene elements across pit falls and cycles');
   assert.ok(animColors.every((c) => !c.includes('light-dark(')), 'animation never assigns raw light-dark() strings');
+  const allowedPalette = new Set([
+    '#dedcd6', '#181714', '#e8e7e3', '#11100e', '#26251f', '#d4cec4',
+    '#141311', '#f5f3ef', '#5c5850', '#989288', '#a8421a', '#e87344',
+    'rgba(20,19,17,0.16)', 'rgba(245,243,239,0.16)',
+  ]);
+  const offPalette = animColors.filter((c) => !allowedPalette.has(c));
+  assert.deepEqual(offPalette, [], `roadmap-sim must stay strictly within canonical theme tokens, found: ${offPalette.join(', ')}`);
 });

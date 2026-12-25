@@ -10,7 +10,7 @@ content/                       # Homepage, docs, blog posts, download, roadmap, 
 data/                          # Navigation, homepage copy, download labels, roadmap, team
 layouts/                       # Hugo templates, render hooks, and figure-study shortcodes
 assets/css/                    # fonts.css and site.css (sepia light + charcoal dark)
-assets/js/                     # app.js and download.js
+assets/js/                     # app.js, download.js, home-sim.js (halftone canvas animations)
 static/fonts/                  # Self-hosted OpenMono Kinky and OpenMono Cond WOFF2 files
 static/blog/                   # Blog cover images (OG/RSS) and inline figures
 static/{ru,es,zh,pl}/          # Static redirects to / for retired locale roots

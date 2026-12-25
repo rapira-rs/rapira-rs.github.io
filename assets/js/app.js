@@ -72,6 +72,11 @@
       metaColorScheme.setAttribute('content', theme);
     }
     syncThemeControls(theme);
+    if (typeof window.CustomEvent === 'function' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new window.CustomEvent('rapira:theme-change', { detail: { theme: theme } }));
+    } else if (typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent({ type: 'rapira:theme-change', detail: { theme: theme } });
+    }
   }
 
   function toggleTheme(event, trigger) {
@@ -803,7 +808,7 @@
     }
 
     var interactive = target.closest('a, button');
-    if (interactive && interactive.getAttribute('data-sfx') !== 'none') {
+    if (interactive && interactive.getAttribute('data-sfx') !== 'none' && !interactive.closest('[data-sim-mode], [data-sim-replay]')) {
       playSound('tick', false);
     }
   });
@@ -811,6 +816,7 @@
   doc.addEventListener('keydown', function (event) {
     if (handleTablistKeydown(event, '[data-figure-step]')) return;
     if (handleTablistKeydown(event, '[data-figure-mode]')) return;
+    if (handleTablistKeydown(event, '[data-sim-mode]')) return;
     if (handleTablistKeydown(event, '[data-tab-index]')) return;
 
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {

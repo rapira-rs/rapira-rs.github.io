@@ -21,7 +21,7 @@ data/team.toml                 # Maintainer cards for /sponsor/
 layouts/                       # Hugo templates, render hooks, and shortcodes
 layouts/partials/figures/      # Homepage pure HTML+CSS figure-study partials
 assets/css/                    # fonts.css, site.css (sepia light + charcoal dark)
-assets/js/                     # app.js (theme wash, SFX, search dialog, figures), download.js
+assets/js/                     # app.js, download.js, home-sim.js (halftone canvas animations)
 static/fonts/                  # Self-hosted OpenMono Kinky and OpenMono Cond WOFF2 files
 static/blog/                   # Blog cover images (OG/RSS) and inline figures
 static/{ru,es,zh,pl}/          # Static redirects to / for retired locale roots

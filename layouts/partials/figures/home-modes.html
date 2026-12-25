@@ -12,18 +12,30 @@ $d = \Rapira\get_dispatcher();
 while ($x = $d->receive()) { // Up to 128 open Fibers/thread.
     $x->respond(200, ['content-type' => 'text/plain'], 'ok');
 }` -}}
-<figure class="figure-study figure-modes" data-figure="home-modes" data-mode="dispatcher" aria-label="Rapira execution modes comparison">
-  <div class="pin-header">
+<figure class="figure-study figure-modes sim-figure" data-figure="home-modes" data-sim="mode-lanes" data-mode="dispatcher" aria-label="Rapira execution modes comparison">
+  <div class="pin-header sim-head">
     <div class="pin-tabs" role="tablist" aria-label="Execution mode">
       <button type="button" class="pin-tab" role="tab" data-figure-mode="classic" aria-selected="false">Classic</button>
       <button type="button" class="pin-tab" role="tab" data-figure-mode="worker" aria-selected="false">Worker</button>
       <button type="button" class="pin-tab" role="tab" data-figure-mode="dispatcher" aria-selected="true">Dispatcher</button>
     </div>
-    <p class="pin-caption">
-      <span class="m-classic">Fresh script state per request</span>
-      <span class="m-worker">Persistent boot with superglobals</span>
-      <span class="m-dispatcher">Default mode · Fiber concurrency &amp; streaming</span>
-    </p>
+    <button type="button" class="sim-replay" data-sim-replay data-sfx="none">replay</button>
+  </div>
+
+  <div class="sim-stage">
+    <div class="sim-hud">
+      <span class="sim-hud-item">
+        <span class="m-classic">Fresh script state per request</span>
+        <span class="m-worker">Persistent boot with superglobals</span>
+        <span class="m-dispatcher">Default mode · Fiber concurrency &amp; streaming</span>
+      </span>
+      <span class="sim-hud-item tabular">
+        <span class="m-classic">1 req / worker</span>
+        <span class="m-worker">1 req / worker</span>
+        <span class="m-dispatcher"><strong class="pin-accent">128 Fibers / worker</strong></span>
+      </span>
+    </div>
+    <canvas class="sim-canvas sim-canvas-modes" width="960" height="168" aria-hidden="true"></canvas>
   </div>
 
   <div class="mode-stats">
@@ -51,14 +63,6 @@ while ($x = $d->receive()) { // Up to 128 open Fibers/thread.
         <span class="m-dispatcher">Exchange object</span>
       </span>
     </div>
-  </div>
-
-  <div class="mode-lane" aria-hidden="true">
-    <span class="mode-lane-lbl">Active slots</span>
-    <span class="slot-strip">
-      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-    </span>
   </div>
 
   <div class="mode-snippet">

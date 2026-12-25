@@ -6,6 +6,7 @@ import vm from 'node:vm';
 const HEAD_HTML = readFileSync(new URL('../layouts/partials/head.html', import.meta.url), 'utf8');
 const APP_JS = readFileSync(new URL('../assets/js/app.js', import.meta.url), 'utf8');
 const DOWNLOAD_JS = readFileSync(new URL('../assets/js/download.js', import.meta.url), 'utf8');
+const HOME_SIM_JS = readFileSync(new URL('../assets/js/home-sim.js', import.meta.url), 'utf8');
 
 function extractInlineThemeScript() {
   const m = HEAD_HTML.match(/<script>([\s\S]*?)<\/script>/);
@@ -816,4 +817,84 @@ test('download.js handles empty builds, OS detection, dev note, Windows nightly 
   assert.ok(linuxBtn);
   linuxBtn.dispatchEvent({ type: 'click', bubbles: true });
   assert.ok(sfxPlayed.includes('toggle'), 'radio switch triggers toggle SFX');
+});
+
+function createCanvasStub(record) {
+  const noop = () => {};
+  const ctx = {
+    fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1, font: '',
+    save: noop, restore: noop, scale: noop, beginPath: noop, moveTo: noop,
+    lineTo: noop, stroke: noop, fillRect: noop, drawImage: noop, setLineDash: noop,
+    fillText(t) { record.texts.push(t); },
+  };
+  return ctx;
+}
+
+test('home-sim.js toggles sapi/rapira, handles replay, respects reduced motion, reacts to theme change, and degrades without canvas 2d', () => {
+  const record = { texts: [], rafCalls: 0, sfx: [], csReads: 0 };
+  const h = createHarness({ reducedMotion: true });
+  h.win.requestAnimationFrame = () => { record.rafCalls += 1; return 1; };
+  h.win.getComputedStyle = () => {
+    record.csReads += 1;
+    return { getPropertyValue: () => '' };
+  };
+  h.win.rapiraSfx = { play(name) { record.sfx.push(name); } };
+
+  const fig = h.doc.createElement('figure');
+  fig.setAttribute('data-figure', 'server-load');
+  fig.setAttribute('data-sim', 'server-load');
+  fig.setAttribute('data-mode', 'sapi');
+  const tabs = h.doc.createElement('div');
+  tabs.setAttribute('role', 'tablist');
+  const sapiBtn = h.doc.createElement('button');
+  sapiBtn.setAttribute('data-sim-mode', 'sapi');
+  sapiBtn.setAttribute('aria-selected', 'true');
+  const rapiraBtn = h.doc.createElement('button');
+  rapiraBtn.setAttribute('data-sim-mode', 'rapira');
+  rapiraBtn.setAttribute('aria-selected', 'false');
+  const replayBtn = h.doc.createElement('button');
+  replayBtn.setAttribute('data-sim-replay', '');
+  const canvas = h.doc.createElement('canvas');
+  canvas.getContext = () => createCanvasStub(record);
+  tabs.appendChild(sapiBtn);
+  tabs.appendChild(rapiraBtn);
+  fig.appendChild(tabs);
+  fig.appendChild(replayBtn);
+  fig.appendChild(canvas);
+  h.body.appendChild(fig);
+
+  h.run(HOME_SIM_JS);
+  assert.equal(record.rafCalls, 0, 'reduced motion must not start requestAnimationFrame loop');
+
+  // Toggle to rapira
+  rapiraBtn.click();
+  assert.equal(fig.dataset.mode, 'rapira');
+  assert.equal(rapiraBtn.getAttribute('aria-selected'), 'true');
+  assert.equal(sapiBtn.getAttribute('aria-selected'), 'false');
+  assert.match(h.liveStatus.textContent, /Rapira/);
+  assert.equal(record.sfx.at(-1), 'rise');
+
+  // Toggle back to sapi
+  sapiBtn.click();
+  assert.equal(fig.dataset.mode, 'sapi');
+  assert.equal(record.sfx.at(-1), 'drop');
+
+  // Replay triggers toggle SFX
+  replayBtn.click();
+  assert.equal(record.sfx.at(-1), 'toggle');
+
+  // Theme change re-reads computed tokens and redraws
+  const beforeCs = record.csReads;
+  h.win.dispatchEvent({ type: 'rapira:theme-change', detail: { theme: 'dark' } });
+  assert.ok(record.csReads > beforeCs);
+
+  // Missing 2D context degrades cleanly without throwing
+  const hNoCtx = createHarness();
+  const fig2 = hNoCtx.doc.createElement('figure');
+  fig2.setAttribute('data-sim', 'server-load');
+  const c2 = hNoCtx.doc.createElement('canvas');
+  c2.getContext = () => null;
+  fig2.appendChild(c2);
+  hNoCtx.body.appendChild(fig2);
+  assert.doesNotThrow(() => hNoCtx.run(HOME_SIM_JS));
 });

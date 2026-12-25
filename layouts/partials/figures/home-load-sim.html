@@ -1,0 +1,21 @@
+<figure class="figure-study sim-figure" data-figure="server-load" data-sim="server-load" data-mode="sapi" aria-label="Server load comparison under identical traffic: Any other SAPI versus Rapira">
+  <div class="pin-header sim-head">
+    <div class="pin-tabs" role="tablist" aria-label="Runtime comparison">
+      <button type="button" class="pin-tab" role="tab" data-sim-mode="sapi" aria-selected="true" data-announce="Any other SAPI: overloaded servers" data-sfx="none">Any other SAPI</button>
+      <button type="button" class="pin-tab" role="tab" data-sim-mode="rapira" aria-selected="false" data-announce="Rapira: calm servers under the same load" data-sfx="none">Rapira</button>
+    </div>
+    <button type="button" class="sim-replay" data-sim-replay data-sfx="none">replay</button>
+  </div>
+
+  <div class="sim-stage">
+    <div class="sim-hud">
+      <span class="sim-hud-item tabular">incoming: <strong class="sim-hud-val">same load</strong></span>
+      <span class="sim-hud-item tabular m-sapi">6 nodes · cpu <strong class="pin-bad">98%</strong> · ipc queue <strong class="pin-bad">saturated</strong></span>
+      <span class="sim-hud-item tabular m-rapira">2 nodes · cpu <strong class="pin-good">24%</strong> · c abi <strong class="pin-good">direct</strong></span>
+    </div>
+    <canvas class="sim-canvas sim-canvas-load" width="960" height="296" aria-hidden="true"></canvas>
+  </div>
+
+  <p class="sim-caption m-sapi" role="status"><span class="sim-stamp is-bad">OVERLOADED</span>Proxy hops, socket serialization, and per-request process churn saturate 6 nodes under peak load.</p>
+  <p class="sim-caption m-rapira" role="status"><span class="sim-stamp is-good">CALM · C ABI</span>One embedded Rust binary handles the same traffic across 2 quiet nodes with zero IPC hops.</p>
+</figure>

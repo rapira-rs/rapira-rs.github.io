@@ -2934,7 +2934,7 @@ h4:hover .heading-anchor,
 }
 
 .sim-canvas-modes {
-  aspect-ratio: 960 / 168;
+  aspect-ratio: 960 / 184;
 }
 
 .sim-caption {
@@ -3184,6 +3184,10 @@ h4:hover .heading-anchor,
 @media (max-width: 34rem) {
   .mode-stats {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sim-hud-item {
+    white-space: normal;
   }
 }
 

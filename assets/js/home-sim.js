@@ -30,14 +30,30 @@
     return ((h >>> 0) / 2147483647.5) - 1;
   }
 
+  function resolveLightDark(val, isLight) {
+    if (!val || val.indexOf('light-dark(') !== 0) return val;
+    var inner = val.slice(11, -1);
+    var depth = 0;
+    for (var i = 0; i < inner.length; i += 1) {
+      var ch = inner.charAt(i);
+      if (ch === '(') depth += 1;
+      else if (ch === ')') depth -= 1;
+      else if (ch === ',' && depth === 0) {
+        return (isLight ? inner.slice(0, i) : inner.slice(i + 1)).trim();
+      }
+    }
+    return val;
+  }
+
   function readPalette() {
     var cs = typeof window.getComputedStyle === 'function'
       ? window.getComputedStyle(root)
       : null;
     var isLight = root.dataset.theme === 'light';
     function tok(name, lightFallback, darkFallback) {
-      var val = cs && typeof cs.getPropertyValue === 'function' ? cs.getPropertyValue(name).trim() : '';
-      return val || (isLight ? lightFallback : darkFallback);
+      var raw = cs && typeof cs.getPropertyValue === 'function' ? cs.getPropertyValue(name).trim() : '';
+      var val = resolveLightDark(raw, isLight);
+      return val && val.indexOf('light-dark(') < 0 ? val : (isLight ? lightFallback : darkFallback);
     }
     return {
       isLight: isLight,
@@ -624,7 +640,7 @@
     if (!ctx) return null;
 
     var W = 960;
-    var H = 168;
+    var H = 184;
     var dpr = 1;
     var palette = readPalette();
     var mode = fig.dataset.mode || 'dispatcher';

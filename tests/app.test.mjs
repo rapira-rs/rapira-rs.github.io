@@ -898,3 +898,48 @@ test('home-sim.js toggles sapi/rapira, handles replay, respects reduced motion, 
   hNoCtx.body.appendChild(fig2);
   assert.doesNotThrow(() => hNoCtx.run(HOME_SIM_JS));
 });
+
+test('home-sim.js resolves light-dark() tokens before assigning Canvas 2D colors', () => {
+  const assignedColors = [];
+  const noop = () => {};
+  const ctx = {
+    _fill: '', _stroke: '', lineWidth: 1, globalAlpha: 1, font: '',
+    set fillStyle(v) { this._fill = v; assignedColors.push(String(v)); },
+    get fillStyle() { return this._fill; },
+    set strokeStyle(v) { this._stroke = v; assignedColors.push(String(v)); },
+    get strokeStyle() { return this._stroke; },
+    save: noop, restore: noop, scale: noop, beginPath: noop, moveTo: noop,
+    lineTo: noop, stroke: noop, fillRect: noop, drawImage: noop, setLineDash: noop, fillText: noop,
+  };
+  const h = createHarness({ reducedMotion: true });
+  h.root.dataset.theme = 'light';
+  h.win.getComputedStyle = () => ({
+    getPropertyValue(name) {
+      if (name === '--bg-subtle') return 'light-dark(#dedcd6, #181714)';
+      if (name === '--outline') return 'light-dark(rgba(20, 19, 17, 0.16), rgba(245, 243, 239, 0.16))';
+      if (name === '--ink-strong') return 'light-dark(#141311, #f5f3ef)';
+      if (name === '--bad') return 'light-dark(#b82924, #f2544b)';
+      if (name === '--good') return 'light-dark(#1f7339, #5fd38d)';
+      return '';
+    },
+  });
+  const fig = h.doc.createElement('figure');
+  fig.setAttribute('data-sim', 'server-load');
+  fig.setAttribute('data-mode', 'sapi');
+  const canvas = h.doc.createElement('canvas');
+  canvas.getContext = () => ctx;
+  fig.appendChild(canvas);
+  h.body.appendChild(fig);
+
+  h.run(HOME_SIM_JS);
+  assert.ok(assignedColors.length > 0);
+  assert.ok(assignedColors.every((c) => !c.includes('light-dark(')), 'Canvas 2D must never receive light-dark() strings');
+  assert.ok(assignedColors.includes('#dedcd6'), 'light mode background resolves to sepia #dedcd6');
+  assert.ok(assignedColors.includes('rgba(20, 19, 17, 0.16)'), 'light mode nested rgba() resolves cleanly');
+
+  assignedColors.length = 0;
+  h.root.dataset.theme = 'dark';
+  h.win.dispatchEvent({ type: 'rapira:theme-change', detail: { theme: 'dark' } });
+  assert.ok(assignedColors.every((c) => !c.includes('light-dark(')));
+  assert.ok(assignedColors.includes('#181714'), 'dark mode background resolves to charcoal #181714');
+});

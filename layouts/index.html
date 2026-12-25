@@ -22,112 +22,124 @@
 <div class="shell shell-wide">
   <section class="band band-first">
     <p class="band-label"><span class="live-dot" aria-hidden="true"></span><span>Rapira · <span class="tabular">{{ $release }}</span></span></p>
-    <div class="band-content">
-      <h1 class="home-title">{{ $home.headline }}</h1>
-      <p class="home-summary">{{ $home.summary }}</p>
+    <h1 class="home-title">{{ $home.headline }}</h1>
+    <p class="home-summary">{{ $home.summary }}</p>
 
-      <div class="install-bar" data-install-bar>
-        <div class="install-tabs" role="tablist" aria-label="Install method"></div>
-        <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.homebrew_label }}">
-          <code class="install-cmd">{{ $home.install.homebrew_cmd }}</code>
-          <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
-        </div>
-        <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.linux_label }}" hidden>
-          <code class="install-cmd">curl -LO {{ $staticURL }}</code>
-          <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
-        </div>
-        <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.docker_label }}" hidden>
-          <code class="install-cmd">{{ $home.install.docker_cmd }}</code>
-          <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
-        </div>
-        <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.windows_label }}" hidden>
-          <code class="install-cmd">{{ $home.install.windows_cmd }}</code>
-          <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
-        </div>
+    <div class="install-bar" data-install-bar>
+      <div class="install-tabs" role="tablist" aria-label="Install method"></div>
+      <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.homebrew_label }}">
+        <code class="install-cmd">{{ $home.install.homebrew_cmd }}</code>
+        <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
       </div>
+      <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.linux_label }}" hidden>
+        <code class="install-cmd">curl -LO {{ $staticURL }}</code>
+        <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
+      </div>
+      <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.docker_label }}" hidden>
+        <code class="install-cmd">{{ $home.install.docker_cmd }}</code>
+        <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
+      </div>
+      <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.windows_label }}" hidden>
+        <code class="install-cmd">{{ $home.install.windows_cmd }}</code>
+        <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
+      </div>
+    </div>
 
-      <div class="home-actions">
-        <a class="primary-action" href="{{ $home.primary_cta_url }}">{{ $home.primary_cta }} -&gt;</a>
-        <div class="inline-links">
-          <a href="/download/">{{ $home.download_label }}</a>
-          <a href="{{ site.Params.benchmarksURL }}" target="_blank" rel="noopener">{{ $home.benchmarks_label }} ↗</a>
-        </div>
+    <div class="home-actions">
+      <a class="primary-action" href="{{ $home.primary_cta_url }}">{{ $home.primary_cta }} -&gt;</a>
+      <div class="inline-links">
+        <a href="/download/">{{ $home.download_label }}</a>
+        <a href="{{ site.Params.benchmarksURL }}" target="_blank" rel="noopener">{{ $home.benchmarks_label }} ↗</a>
       </div>
     </div>
   </section>
 
   <section class="band">
-    <h2 class="band-label">{{ $home.architecture.label }}</h2>
-    <div class="band-content">
-      <p class="band-lead">{{ $home.architecture.lead }}</p>
-      {{ partial "figures/home-architecture.html" . }}
-      <p class="band-foot"><a href="{{ $home.architecture.link }}">{{ $home.architecture.link_text }} -&gt;</a></p>
+    <div class="band-head">
+      <h2 class="band-label">{{ $home.load_sim.label }}</h2>
+      <div class="band-links"><a href="{{ $home.load_sim.link }}">{{ $home.load_sim.link_text }} -&gt;</a></div>
     </div>
+    <p class="band-lead">{{ $home.load_sim.lead }}</p>
+    {{ partial "figures/home-load-sim.html" . }}
   </section>
 
   <section class="band">
-    <h2 class="band-label">{{ $home.modes.label }}</h2>
-    <div class="band-content">
-      <p class="band-lead">{{ $home.modes.lead }}</p>
-      {{ partial "figures/home-modes.html" . }}
-      <p class="band-foot"><a href="{{ $home.modes.link }}">{{ $home.modes.link_text }} -&gt;</a></p>
+    <div class="band-head">
+      <h2 class="band-label">{{ $home.modes.label }}</h2>
+      <div class="band-links"><a href="{{ $home.modes.link }}">{{ $home.modes.link_text }} -&gt;</a></div>
     </div>
+    <p class="band-lead">{{ $home.modes.lead }}</p>
+    {{ partial "figures/home-modes.html" . }}
   </section>
 
   <section class="band">
-    <h2 class="band-label">{{ $home.benchmarks.label }}</h2>
-    <div class="band-content">
-      <p class="band-lead">{{ $home.benchmarks.lead }}</p>
-      {{ partial "figures/home-telemetry.html" . }}
-      <p class="band-foot">
+    <div class="band-head">
+      <h2 class="band-label">{{ $home.architecture.label }}</h2>
+      <div class="band-links"><a href="{{ $home.architecture.link }}">{{ $home.architecture.link_text }} -&gt;</a></div>
+    </div>
+    <p class="band-lead">{{ $home.architecture.lead }}</p>
+    {{ partial "figures/home-architecture.html" . }}
+  </section>
+
+  <section class="band">
+    <div class="band-head">
+      <h2 class="band-label">{{ $home.benchmarks.label }}</h2>
+      <div class="band-links">
         <a href="{{ site.Params.benchmarksURL }}" target="_blank" rel="noopener">{{ $home.benchmarks.dashboard_label }} ↗</a>
         <a href="{{ $home.benchmarks.link }}">{{ $home.benchmarks.link_text }} -&gt;</a>
-      </p>
-    </div>
-  </section>
-
-  <section class="band">
-    <h2 class="band-label">{{ $home.capabilities.label }}</h2>
-    <div class="band-content">
-      <dl class="cap-grid">
-        {{- range $home.capabilities.items }}
-        <div class="cap-item">
-          <dt><a href="{{ .url }}">{{ .title }}</a></dt>
-          <dd>{{ .description }}</dd>
-        </div>
-        {{- end }}
-      </dl>
-    </div>
-  </section>
-
-  <section class="band">
-    <h2 class="band-label">{{ $home.writing.label }}</h2>
-    <div class="band-content">
-      <div class="home-split-meta">
-        <div>
-          <ol class="home-posts">
-            {{- range $posts }}
-            {{- $mins := int (math.Ceil (div (float .WordCount) 220.0)) -}}
-            {{- if lt $mins 1 }}{{ $mins = 1 }}{{ end -}}
-            <li class="home-post-item">
-              <p class="post-meta tabular">{{ .Date.Format "2006-01-02" }} · {{ $mins }} min read</p>
-              <h3 class="post-title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
-              {{ partial "tag-list.html" .Params.tags }}
-            </li>
-            {{- end }}
-          </ol>
-          <p class="band-foot home-writing-foot"><a href="/blog/">{{ $home.writing.all_label }} -&gt;</a></p>
-        </div>
-        <aside class="home-support" aria-label="{{ $home.support.label }}">
-          <p class="band-label">{{ $home.support.label }}</p>
-          <p class="post-summary">{{ $home.support.lead }}</p>
-          <div class="inline-links">
-            <a href="{{ $home.support.sponsor_url }}">{{ $home.support.sponsor_label }}</a>
-            <a href="{{ site.Params.repoURL }}" target="_blank" rel="noopener">{{ $home.support.github_label }} ↗</a>
-          </div>
-        </aside>
       </div>
+    </div>
+    <p class="band-lead">{{ $home.benchmarks.lead }}</p>
+    {{ partial "figures/home-telemetry.html" . }}
+  </section>
+
+  <section class="band">
+    <div class="band-head">
+      <h2 class="band-label">{{ $home.capabilities.label }}</h2>
+    </div>
+    <dl class="cap-grid">
+      {{- range $home.capabilities.items }}
+      <div class="cap-item">
+        <dt><a href="{{ .url }}">{{ .title }}</a></dt>
+        <dd>{{ .description }}</dd>
+      </div>
+      {{- end }}
+    </dl>
+  </section>
+
+  <section class="band">
+    <div class="band-head">
+      <h2 class="band-label">{{ $home.writing.label }}</h2>
+      <div class="band-links"><a href="/blog/">{{ $home.writing.all_label }} -&gt;</a></div>
+    </div>
+    <div class="home-split-meta">
+      <div>
+        <ol class="home-posts">
+          {{- range $posts }}
+          {{- $mins := int (math.Ceil (div (float .WordCount) 220.0)) -}}
+          {{- if lt $mins 1 }}{{ $mins = 1 }}{{ end -}}
+          <li class="home-post-item">
+            <p class="post-meta tabular">{{ .Date.Format "2006-01-02" }} · {{ $mins }} min read</p>
+            <h3 class="post-title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
+            {{ partial "tag-list.html" .Params.tags }}
+          </li>
+          {{- end }}
+        </ol>
+      </div>
+      <aside class="home-support" aria-label="{{ $home.support.label }}">
+        <p class="band-label">{{ $home.support.label }}</p>
+        <p class="post-summary">{{ $home.support.lead }}</p>
+        <div class="inline-links">
+          <a href="{{ $home.support.sponsor_url }}">{{ $home.support.sponsor_label }}</a>
+          <a href="{{ site.Params.repoURL }}" target="_blank" rel="noopener">{{ $home.support.github_label }} ↗</a>
+        </div>
+      </aside>
     </div>
   </section>
 </div>
+{{ end }}
+
+{{ define "scripts" }}
+  {{- $simJS := resources.Get "js/home-sim.js" | minify | fingerprint -}}
+  <script src="{{ $simJS.RelPermalink }}" integrity="{{ $simJS.Data.Integrity }}" defer></script>
 {{ end }}

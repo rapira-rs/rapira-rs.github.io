@@ -14,6 +14,12 @@ docker_cmd = "docker run --init -p 8000:8000 ghcr.io/rapira-rs/rapira:php8.6"
 windows_label = "Windows"
 windows_cmd = "irm https://rapira.rs/install.ps1 | iex"
 
+[load_sim]
+label = "Load under pressure"
+lead = "Identical incoming traffic. Compare server load across both runtimes."
+link = "/docs/process-model/"
+link_text = "Read process model"
+
 [architecture]
 label = "Architecture"
 lead = "One process embeds hyper I/O shards and ZTS PHP worker threads with zero IPC serialization."

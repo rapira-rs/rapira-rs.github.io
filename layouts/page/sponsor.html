@@ -2,39 +2,37 @@
 <div class="shell shell-wide" data-pagefind-body>
   <section class="band band-first">
     <p class="band-label">Sponsor</p>
-    <div class="band-content">
-      <h1>{{ .Title }}</h1>
-      <div class="prose">
-        {{ .Content }}
-      </div>
+    <h1>{{ .Title }}</h1>
+    <div class="prose">
+      {{ .Content }}
     </div>
   </section>
 
   <section class="band">
-    <h2 class="band-label">Maintainers</h2>
-    <div class="band-content">
-      <div class="team-list">
-        {{- range hugo.Data.team.members }}
-        <article class="team-row">
-          <div class="team-person">
-            <img class="team-avatar" src="{{ .avatar }}" alt="{{ .name }}" width="56" height="56" loading="lazy">
-            <div>
-              <h3 class="team-name">{{ .name }}</h3>
-              <p class="team-role">{{ .title }}</p>
-              <div class="team-links">
-                {{- range .links }}
-                <a href="{{ .url }}" target="_blank" rel="noopener">{{ .label }} ↗</a>
-                {{- end }}
-              </div>
+    <div class="band-head">
+      <h2 class="band-label">Maintainers</h2>
+    </div>
+    <div class="team-list">
+      {{- range hugo.Data.team.members }}
+      <article class="team-row">
+        <div class="team-person">
+          <img class="team-avatar" src="{{ .avatar }}" alt="{{ .name }}" width="56" height="56" loading="lazy">
+          <div>
+            <h3 class="team-name">{{ .name }}</h3>
+            <p class="team-role">{{ .title }}</p>
+            <div class="team-links">
+              {{- range .links }}
+              <a href="{{ .url }}" target="_blank" rel="noopener">{{ .label }} ↗</a>
+              {{- end }}
             </div>
           </div>
-          {{- $actionText := .actionText | default "Sponsor" -}}
-          {{- with .sponsor }}
-          <a class="primary-action" href="{{ . }}" target="_blank" rel="noopener">{{ $actionText }} ↗</a>
-          {{- end }}
-        </article>
+        </div>
+        {{- $actionText := .actionText | default "Sponsor" -}}
+        {{- with .sponsor }}
+        <a class="primary-action" href="{{ . }}" target="_blank" rel="noopener">{{ $actionText }} ↗</a>
         {{- end }}
-      </div>
+      </article>
+      {{- end }}
     </div>
   </section>
 </div>

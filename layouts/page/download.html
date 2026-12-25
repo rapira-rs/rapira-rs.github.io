@@ -9,71 +9,69 @@ COPY . /app` -}}
 <div class="shell shell-wide" data-pagefind-body>
   <section class="band band-first">
     <p class="band-label">{{ .Title }}</p>
-    <div class="band-content">
-      <h1>{{ .Title }}</h1>
-      <p class="band-lead">{{ .Description }}</p>
-    </div>
+    <h1>{{ .Title }}</h1>
+    <p class="band-lead">{{ .Description }}</p>
   </section>
 
   <section class="band" id="binaries">
-    <h2 class="band-label">{{ $dl.binaries_heading }}</h2>
-    <div class="band-content">
-      <p class="band-lead">{{ $dl.binaries_intro | .RenderString }}</p>
-      <div id="download-builds" class="db-root" data-pagefind-ignore></div>
-      <template id="tpl-dev-note">
-        <aside class="callout callout-warning" role="note">
-          <div class="callout-body"><p>{{ $dl.dev_note }}</p></div>
-        </aside>
-      </template>
-      <script type="application/json" id="rapira-releases-data">{{ $releases | jsonify | safeJS }}</script>
-      <script type="application/json" id="rapira-download-labels">{{ $dl.labels | jsonify | safeJS }}</script>
+    <div class="band-head">
+      <h2 class="band-label">{{ $dl.binaries_heading }}</h2>
     </div>
+    <p class="band-lead">{{ $dl.binaries_intro | .RenderString }}</p>
+    <div id="download-builds" class="db-root" data-pagefind-ignore></div>
+    <template id="tpl-dev-note">
+      <aside class="callout callout-warning" role="note">
+        <div class="callout-body"><p>{{ $dl.dev_note }}</p></div>
+      </aside>
+    </template>
+    <script type="application/json" id="rapira-releases-data">{{ $releases | jsonify | safeJS }}</script>
+    <script type="application/json" id="rapira-download-labels">{{ $dl.labels | jsonify | safeJS }}</script>
   </section>
 
   <section class="band" id="homebrew">
-    <h2 class="band-label">{{ $dl.homebrew_heading }}</h2>
-    <div class="band-content">
-      <p class="band-lead">{{ $dl.homebrew_intro | .RenderString }}</p>
-      <div class="code-block">
-        <div class="code-head" data-pagefind-ignore>
-          <span class="code-lang">bash</span>
-          <button type="button" class="code-copy" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
-        </div>
-        {{ transform.Highlight $homebrew "bash" "" }}
-      </div>
-      <p class="post-summary">{{ $dl.homebrew_note | .RenderString }}</p>
+    <div class="band-head">
+      <h2 class="band-label">{{ $dl.homebrew_heading }}</h2>
     </div>
+    <p class="band-lead">{{ $dl.homebrew_intro | .RenderString }}</p>
+    <div class="code-block">
+      <div class="code-head" data-pagefind-ignore>
+        <span class="code-lang">bash</span>
+        <button type="button" class="code-copy" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
+      </div>
+      {{ transform.Highlight $homebrew "bash" "" }}
+    </div>
+    <p class="post-summary">{{ $dl.homebrew_note | .RenderString }}</p>
   </section>
 
   <section class="band" id="docker">
-    <h2 class="band-label">{{ $dl.docker_heading }}</h2>
-    <div class="band-content">
-      <p class="band-lead">{{ $dl.docker_intro | .RenderString }}</p>
-      <div class="code-block">
-        <div class="code-head" data-pagefind-ignore>
-          <span class="code-lang">dockerfile</span>
-          <button type="button" class="code-copy" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
-        </div>
-        {{ transform.Highlight $dockerfile "dockerfile" "" }}
-      </div>
-      <p class="post-summary">{{ $dl.docker_tags | .RenderString }}</p>
+    <div class="band-head">
+      <h2 class="band-label">{{ $dl.docker_heading }}</h2>
     </div>
+    <p class="band-lead">{{ $dl.docker_intro | .RenderString }}</p>
+    <div class="code-block">
+      <div class="code-head" data-pagefind-ignore>
+        <span class="code-lang">dockerfile</span>
+        <button type="button" class="code-copy" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
+      </div>
+      {{ transform.Highlight $dockerfile "dockerfile" "" }}
+    </div>
+    <p class="post-summary">{{ $dl.docker_tags | .RenderString }}</p>
   </section>
 
   <section class="band" id="windows">
-    <h2 class="band-label">{{ $dl.windows_heading }}</h2>
-    <div class="band-content">
-      <p class="band-lead">{{ $dl.windows_intro | .RenderString }}</p>
-      <div class="code-block">
-        <div class="code-head" data-pagefind-ignore>
-          <span class="code-lang">powershell</span>
-          <button type="button" class="code-copy" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
-        </div>
-        {{ transform.Highlight $windows "powershell" "" }}
-      </div>
-      <p class="post-summary">{{ $dl.windows_note | .RenderString }}</p>
-      <p class="band-foot">{{ $dl.footer | .RenderString }}</p>
+    <div class="band-head">
+      <h2 class="band-label">{{ $dl.windows_heading }}</h2>
     </div>
+    <p class="band-lead">{{ $dl.windows_intro | .RenderString }}</p>
+    <div class="code-block">
+      <div class="code-head" data-pagefind-ignore>
+        <span class="code-lang">powershell</span>
+        <button type="button" class="code-copy" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
+      </div>
+      {{ transform.Highlight $windows "powershell" "" }}
+    </div>
+    <p class="post-summary">{{ $dl.windows_note | .RenderString }}</p>
+    <p class="band-foot">{{ $dl.footer | .RenderString }}</p>
   </section>
 </div>
 {{ end }}

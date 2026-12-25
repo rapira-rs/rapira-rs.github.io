@@ -1,17 +1,18 @@
 baseURL = "https://rapira.rs/"
+languageCode = "en"
 title = "Rapira"
-defaultContentLanguage = "en"
-defaultContentLanguageInSubdir = false
 enableGitInfo = true
 enableRobotsTXT = true
 disableKinds = ["taxonomy", "term"]
 
 [params]
+  description = "PHP application server written in Rust. Embeds ZTS PHP directly over the C ABI on a Tokio and hyper runtime."
+  blogTitle = "Rapira Blog"
+  blogDescription = "Engineering notes and release updates from the Rapira project."
   repoURL = "https://github.com/rapira-rs/rapira"
   docsRepoURL = "https://github.com/rapira-rs/rapira-rs.github.io"
   discordURL = "https://discord.gg/z7dcFATc9Q"
   benchmarksURL = "https://rapira.rs/benchmarks/"
-  gaID = "G-Q7Z14B1SZ9"
 
 [outputFormats.RSS]
   mediaType = "application/rss+xml"
@@ -55,62 +56,3 @@ disableKinds = ["taxonomy", "term"]
   [[module.mounts]]
     source = "assets"
     target = "assets"
-  [[module.mounts]]
-    source = "static/blog"
-    target = "assets/blog"
-
-[languages]
-  [languages.en]
-    locale = "en"
-    label = "English"
-    contentDir = "content/en"
-    weight = 1
-    title = "Rapira"
-    [languages.en.params]
-      description = "Rapira documentation"
-      blogTitle = "Rapira Blog"
-      blogDescription = "Updates from the Rapira project"
-
-  [languages.ru]
-    locale = "ru"
-    label = "Русский"
-    contentDir = "content/ru"
-    weight = 2
-    title = "Rapira"
-    [languages.ru.params]
-      description = "Документация Rapira"
-      blogTitle = "Блог Rapira"
-      blogDescription = "Новости проекта Rapira"
-
-  [languages.es]
-    locale = "es"
-    label = "Español"
-    contentDir = "content/es"
-    weight = 3
-    title = "Rapira"
-    [languages.es.params]
-      description = "Documentación de Rapira"
-      blogTitle = "Blog de Rapira"
-      blogDescription = "Novedades del proyecto Rapira"
-
-  [languages.zh]
-    locale = "zh"
-    label = "简体中文"
-    contentDir = "content/zh"
-    weight = 4
-    title = "Rapira"
-    [languages.zh.params]
-      description = "Rapira 文档"
-      blogTitle = "Rapira 博客"
-      blogDescription = "Rapira 项目动态"
-
-  [languages.pl]
-    locale = "pl"
-    label = "Polski"
-    contentDir = "content/pl"
-    weight = 5
-    title = "Rapira"
-    [languages.pl.params]
-      description = "Dokumentacja Rapiry"
-      blogTitle = "Blog Rapiry"
-      blogDescription = "Nowości z projektu Rapira"

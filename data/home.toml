@@ -1,0 +1,78 @@
+headline = "PHP application server in Rust."
+summary = "Embeds ZTS PHP directly over the C ABI on a Tokio and hyper runtime. One binary, zero external proxy."
+primary_cta = "Get started"
+primary_cta_url = "/docs/intro/"
+download_label = "Download binaries"
+benchmarks_label = "Benchmarks"
+
+[install]
+homebrew_label = "Homebrew"
+homebrew_cmd = "brew install rapira-rs/tap/rapira"
+linux_label = "Linux static"
+docker_label = "Docker"
+docker_cmd = "docker run --init -p 8000:8000 ghcr.io/rapira-rs/rapira:php8.6"
+windows_label = "Windows"
+windows_cmd = "irm https://rapira.rs/install.ps1 | iex"
+
+[architecture]
+label = "Architecture"
+lead = "One process embeds hyper I/O shards and ZTS PHP worker threads with zero IPC serialization."
+link = "/docs/process-model/"
+link_text = "Read process model"
+
+[modes]
+label = "Execution modes"
+lead = "Pick the isolation and concurrency model per workload. All modes run inside one ZTS worker runtime."
+link = "/docs/execution-modes/"
+link_text = "Compare execution modes"
+
+[benchmarks]
+label = "Benchmarks"
+lead = "Measured on pinned hardware and paired GCE runs. Every number links back to its exact methodology."
+link = "/blog/make-it-faster-the-correct-way/"
+link_text = "Read methodology"
+dashboard_label = "Open live benchmarks"
+
+[capabilities]
+label = "Capabilities"
+
+  [[capabilities.items]]
+  title = "HTTP & Static"
+  url = "/docs/http/"
+  description = "Plain HTTP/1.1 with keep-alive, streaming flush(), zstd/gzip compression, and RFC 9110 static files."
+
+  [[capabilities.items]]
+  title = "gRPC & Connect"
+  url = "/docs/grpc/"
+  description = "Unary and server-streaming calls over HTTP/1.1 or h2c with binary gRPC-Web and Connect JSON."
+
+  [[capabilities.items]]
+  title = "Key-Value"
+  url = "/docs/kv/"
+  description = "Native memory and Redis/Valkey storage with shared async futures across Classic, Worker, and Dispatcher."
+
+  [[capabilities.items]]
+  title = "OpenTelemetry"
+  url = "/docs/opentelemetry/"
+  description = "Built-in OTLP trace export over HTTP or gRPC with W3C context propagation and PHP child spans."
+
+  [[capabilities.items]]
+  title = "Pack & CLI"
+  url = "/docs/packing/"
+  description = "Bundle app code into one binary served from an in-memory /app VFS on PHP 8.5+. Includes rapira php."
+
+  [[capabilities.items]]
+  title = "Next in v0.13"
+  url = "/roadmap/"
+  description = "Native TLS, HTTP/2, HTTP/3, Early Hints, lock plugin, and dev reload are in progress."
+
+[writing]
+label = "Writing"
+all_label = "All posts"
+
+[support]
+label = "Support"
+lead = "Rapira is MIT-licensed open source maintained by the RoadRunner team."
+sponsor_label = "Sponsor Rapira"
+sponsor_url = "/sponsor/"
+github_label = "Star on GitHub"

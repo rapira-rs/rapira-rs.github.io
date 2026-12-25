@@ -48,3 +48,9 @@ jobs:
 
       - name: Check internal links
         run: lychee --offline --root-dir "$PWD/public" public
+
+      - name: Check internal link fragments
+        run: lychee --offline --include-fragments --index-files index.html --root-dir "$PWD/public" public
+
+      - name: Run site tests
+        run: node --test tests/app.test.mjs tests/site.test.mjs

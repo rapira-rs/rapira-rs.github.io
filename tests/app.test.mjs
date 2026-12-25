@@ -1139,13 +1139,13 @@ test('roadmap-sim.js switches milestone panels, handles hashes, resolves light-d
   const animColors = [];
   let drawOps = 0;
   const animCtx = {
-    _fill: '', _stroke: '', lineWidth: 1, globalAlpha: 1, font: '', lineCap: '', lineJoin: '',
+    _fill: '', _stroke: '', lineWidth: 1, globalAlpha: 1, font: '', lineCap: '', lineJoin: '', imageSmoothingEnabled: true,
     set fillStyle(v) { this._fill = v; animColors.push(String(v)); },
     get fillStyle() { return this._fill; },
     set strokeStyle(v) { this._stroke = v; animColors.push(String(v)); },
     get strokeStyle() { return this._stroke; },
-    save: noop, restore: noop, scale: noop, translate: noop, beginPath: noop, closePath: noop,
-    moveTo: noop, lineTo: noop, arc: noop, fill() { drawOps += 1; }, stroke() { drawOps += 1; },
+    save: noop, restore: noop, scale: noop, translate: noop, rotate: noop, beginPath: noop, closePath: noop,
+    rect: noop, clip: noop, moveTo: noop, lineTo: noop, arc: noop, fill() { drawOps += 1; }, stroke() { drawOps += 1; },
     strokeRect: noop, fillRect() { drawOps += 1; }, drawImage: noop, setLineDash: noop, fillText: noop,
   };
   hAnim.win.getComputedStyle = () => ({
@@ -1168,12 +1168,12 @@ test('roadmap-sim.js switches milestone panels, handles hashes, resolves light-d
   hAnim.body.appendChild(wsA);
   assert.doesNotThrow(() => hAnim.run(ROADMAP_SIM_JS));
   assert.equal(typeof rafCb, 'function', 'active motion registers requestAnimationFrame');
-  for (let i = 1; i <= 12; i += 1) {
+  for (let i = 1; i <= 120; i += 1) {
     const next = rafCb;
     rafCb = null;
     assert.ok(next, 'frame loop keeps scheduling');
     next(i * 40);
   }
-  assert.ok(drawOps > 500, 'multi-frame animation draws articulated scene elements');
+  assert.ok(drawOps > 5000, 'multi-frame animation draws articulated scene elements across pit falls and cycles');
   assert.ok(animColors.every((c) => !c.includes('light-dark(')), 'animation never assigns raw light-dark() strings');
 });

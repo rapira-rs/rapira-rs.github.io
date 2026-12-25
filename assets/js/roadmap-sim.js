@@ -16,12 +16,12 @@
   };
 
   var PHASE_TEXT = {
-    'v0-10-0': 'peaceful town · cottage, bakery & strolling locals',
-    'v0-11-0': 'shipped district · bookshop, streetlamps & traffic',
-    'v0-12-0': 'shipped avenue · cafe arcade, tower & commuters',
-    'v0-13-0': 'active skyscraper · stairs, welders & tower crane',
+    'v0-10-0': 'peaceful town · cottage bakery & strolling locals',
+    'v0-11-0': 'shipped district · brick bookshop & street traffic',
+    'v0-12-0': 'shipped avenue · art-deco tower, cafe & pit ahead',
+    'v0-13-0': 'active skyscraper · stairs, rivets, welder & crane',
     'v0-14-0': 'earthworks & scaffold · bulldozer grading next site',
-    future: 'horizon skyline · architects & megastructure blueprints',
+    future: 'horizon skyline · blueprint spires & architects',
   };
 
   function announce(msg) {
@@ -79,6 +79,22 @@
       warn: tok('--warn', '#8c500c', '#e5a349'),
       good: tok('--good', '#1f7339', '#5fd38d'),
       mono: tok('--font-cond', 'ui-monospace, monospace', 'ui-monospace, monospace'),
+      /* Palette shades for authentic pixel-art architecture */
+      wallLight: isLight ? '#c8c3b8' : '#4a4640',
+      wallMid: isLight ? '#b0aa9e' : '#35322e',
+      wallDark: isLight ? '#8a8377' : '#262420',
+      brickA: isLight ? '#9b593c' : '#6c4230',
+      brickB: isLight ? '#874a31' : '#573425',
+      mortar: isLight ? '#c8c1b3' : '#2a2622',
+      glassDark: isLight ? '#4f5d66' : '#1b2429',
+      glassHi: isLight ? '#7a8a94' : '#31414a',
+      glassWarm: isLight ? '#c98838' : '#d89b49',
+      glassGlow: isLight ? '#e8b663' : '#f2cf7e',
+      leafDark: isLight ? '#18592c' : '#2c7548',
+      leafMid: isLight ? '#1f7339' : '#43a066',
+      leafLight: isLight ? '#388e50' : '#6be097',
+      wood: isLight ? '#6b472b' : '#785236',
+      pitBg: isLight ? '#2a2620' : '#0b0a08',
     };
   }
 
@@ -90,44 +106,16 @@
     return c;
   }
 
-  /* Staggered brick halftone rectangle fill on an offscreen plate. */
-  function fillHalftoneRect(g, x, y, w, h, pitch, seed, densityFn) {
-    var rStart = Math.floor(y / pitch);
-    var rEnd = Math.ceil((y + h) / pitch);
-    var cStart = Math.floor(x / pitch);
-    var cEnd = Math.ceil((x + w) / pitch);
-    for (var r = rStart; r <= rEnd; r += 1) {
-      var py = r * pitch + pitch * 0.5;
-      if (py < y || py > y + h) continue;
-      var offset = (r % 2 === 1) ? pitch * 0.5 : 0;
-      for (var col = cStart; col <= cEnd; col += 1) {
-        var px = col * pitch + offset + pitch * 0.5;
-        if (px < x || px > x + w) continue;
-        var lum = densityFn(px, py, col, r);
-        if (lum <= 0.03) continue;
-        var j = 1 + hash2(col, r, seed) * 0.14;
-        var v = Math.max(0, Math.min(1, lum * j));
-        if (v < 0.05) continue;
-        var side = pitch * Math.min(1.08, Math.sqrt(v));
-        g.globalAlpha = Math.min(1, v * 1.65);
-        g.fillRect(px - side * 0.5, py - side * 0.5, side, side);
-      }
-    }
-    g.globalAlpha = 1;
-  }
-
-  /* Staggered halftone circle fill for street trees and canopies. */
-  function fillHalftoneDisc(g, cx, cy, rad, pitch, seed, color) {
+  /* Integer 2px pixel-art rectangle helper. */
+  function pxRect(g, x, y, w, h, color, alpha) {
+    if (alpha !== undefined) g.globalAlpha = alpha;
     g.fillStyle = color;
-    var x0 = cx - rad;
-    var y0 = cy - rad;
-    fillHalftoneRect(g, x0, y0, rad * 2, rad * 2, pitch, seed, function (px, py) {
-      var d = Math.hypot(px - cx, py - cy);
-      if (d > rad) return 0;
-      var shade = 0.72 - 0.34 * ((px - cx) / rad) - 0.16 * ((py - cy) / rad);
-      if (d > rad - 2.2) return 0.85;
-      return Math.max(0.18, shade);
-    });
+    var ix = Math.round(x / 2) * 2;
+    var iy = Math.round(y / 2) * 2;
+    var iw = Math.max(2, Math.round(w / 2) * 2);
+    var ih = Math.max(2, Math.round(h / 2) * 2);
+    g.fillRect(ix, iy, iw, ih);
+    if (alpha !== undefined) g.globalAlpha = 1;
   }
 
   /* Two-bone inverse kinematics for realistic knees and elbows. */
@@ -168,7 +156,6 @@
     }
   }
 
-  /* Sample position and slope along a multi-segment stair path. */
   function samplePolyline(pts, u) {
     var total = 0;
     var segs = [];
@@ -197,7 +184,7 @@
     return { x: pts[0][0], y: pts[0][1], dx: 1, dy: 0, dist: 0 };
   }
 
-  /* Render a 2-segment articulated person with IK knees, elbows, and tools. */
+  /* Render an articulated person with natural upright proportions and smooth IK joints. */
   function drawArticulatedPerson(ctx, opts, palette) {
     var x = opts.x;
     var footY = opts.y;
@@ -205,111 +192,149 @@
     var scale = opts.scale || 1;
     var pose = opts.pose || 'walk';
     var ph = opts.phase || 0;
+    var isMoving = opts.moving !== false;
 
-    var thigh = 5.4 * scale;
-    var shin = 5.4 * scale;
-    var uArm = 4.3 * scale;
-    var fArm = 4.1 * scale;
+    var thigh = 5.3 * scale;
+    var shin = 5.3 * scale;
+    var uArm = 4.2 * scale;
+    var fArm = 4.0 * scale;
     var torsoLen = 7.4 * scale;
-    var hipOffY = 9.7 * scale;
+    var hipOffY = 10.1 * scale;
 
     var bob = 0;
-    var lean = 0.08 * dir;
-    var fFoot = [x + 1.2 * dir * scale, footY];
-    var bFoot = [x - 1.2 * dir * scale, footY];
-    var fHand = null;
-    var bHand = null;
+    var lean = 0.04 * dir;
+    var fFoot = [x + 1.1 * dir * scale, footY];
+    var bFoot = [x - 1.1 * dir * scale, footY];
+    var fHand = [x + 1.8 * dir * scale, footY - 10.6 * scale];
+    var bHand = [x - 1.6 * dir * scale, footY - 10.6 * scale];
+    var hammerTip = null;
 
     if (pose === 'walk' || pose === 'carryLow' || pose === 'dogwalk' || pose === 'browse') {
-      var amp = opts.moving === false ? 0 : 4.2 * scale;
-      var s = Math.sin(ph);
-      var c = Math.cos(ph);
-      bob = amp > 0 ? -Math.abs(c) * 1.15 * scale : 0;
-      lean = (amp > 0 ? 0.14 : 0.04) * dir;
-      fFoot = [x + s * amp * dir, footY - Math.max(0, c) * 2.2 * scale * (amp > 0 ? 1 : 0)];
-      bFoot = [x - s * amp * dir, footY - Math.max(0, -c) * 2.2 * scale * (amp > 0 ? 1 : 0)];
-      if (pose === 'browse' && opts.moving === false) {
-        fHand = [x + 4.8 * dir * scale, footY - 14.2 * scale];
-        bHand = [x - 1.4 * dir * scale, footY - 11.4 * scale];
-      } else if (pose === 'dogwalk') {
-        fHand = [x + 3.6 * dir * scale, footY - 11.6 * scale];
-        bHand = [x - s * 3.4 * dir * scale, footY - 11.4 * scale];
-      } else if (pose === 'carryLow') {
-        fHand = [x + 2.5 * dir * scale, footY - 10.6 * scale];
-        bHand = [x - s * 3.2 * dir * scale, footY - 11.2 * scale];
-      } else {
-        fHand = [x - s * 4.0 * dir * scale, footY - 11.0 * scale + Math.abs(s) * 0.8 * scale];
-        bHand = [x + s * 4.0 * dir * scale, footY - 11.0 * scale + Math.abs(s) * 0.8 * scale];
+      if (isMoving) {
+        var s = Math.sin(ph);
+        var c = Math.cos(ph);
+        var amp = 4.0 * scale;
+        bob = -Math.abs(c) * 0.9 * scale;
+        lean = 0.11 * dir;
+        fFoot = [x + s * amp * dir, footY - Math.max(0, c) * 1.9 * scale];
+        bFoot = [x - s * amp * dir, footY - Math.max(0, -c) * 1.9 * scale];
+        if (pose === 'dogwalk') {
+          fHand = [x + 3.4 * dir * scale, footY - 11.4 * scale];
+          bHand = [x - s * 3.0 * dir * scale, footY - 11.0 * scale];
+        } else if (pose === 'carryLow') {
+          fHand = [x + 2.4 * dir * scale, footY - 10.4 * scale];
+          bHand = [x - s * 2.8 * dir * scale, footY - 10.8 * scale];
+        } else {
+          fHand = [x - s * 3.6 * dir * scale, footY - 10.9 * scale + Math.abs(s) * 0.7 * scale];
+          bHand = [x + s * 3.6 * dir * scale, footY - 10.9 * scale + Math.abs(s) * 0.7 * scale];
+        }
+      } else if (pose === 'browse') {
+        fHand = [x + 4.4 * dir * scale, footY - 14.2 * scale];
+        bHand = [x - 1.2 * dir * scale, footY - 11.2 * scale];
       }
     } else if (pose === 'climb') {
       var cs = Math.sin(ph);
       var cc = Math.cos(ph);
-      var liftA = Math.max(0, cc) * 3.4 * scale;
-      var liftB = Math.max(0, -cc) * 3.4 * scale;
-      bob = -Math.abs(cs) * 0.9 * scale;
-      lean = 0.28 * dir;
-      fFoot = [x + (cs * 3.0 + 1.0) * dir * scale, footY - liftA];
-      bFoot = [x + (-cs * 3.0 - 1.0) * dir * scale, footY - liftB];
-      fHand = [x + 4.4 * dir * scale, footY - (16.5 + cs * 3.0) * scale];
-      bHand = [x + 3.6 * dir * scale, footY - (16.5 - cs * 3.0) * scale];
+      bob = -Math.abs(cs) * 0.7 * scale;
+      lean = 0.24 * dir;
+      fFoot = [x + (cs * 2.8 + 0.8) * dir * scale, footY - Math.max(0, cc) * 3.2 * scale];
+      bFoot = [x + (-cs * 2.8 - 0.8) * dir * scale, footY - Math.max(0, -cc) * 3.2 * scale];
+      fHand = [x + 4.1 * dir * scale, footY - (16.6 + cs * 2.8) * scale];
+      bHand = [x + 3.4 * dir * scale, footY - (16.6 - cs * 2.8) * scale];
+    } else if (pose === 'flail') {
+      /* Comical waving arms while falling into the road pit. */
+      var wv = Math.sin(ph * 2.6);
+      lean = 0.08 * wv;
+      fFoot = [x + (2.6 + wv * 1.4) * scale, footY - 1.2 * scale];
+      bFoot = [x - (2.6 - wv * 1.4) * scale, footY - 2.6 * scale];
+      fHand = [x + (4.2 + wv * 1.8) * scale, footY - (22.0 + Math.abs(wv) * 1.5) * scale];
+      bHand = [x - (4.2 - wv * 1.8) * scale, footY - (21.5 - Math.abs(wv) * 1.0) * scale];
     } else if (pose === 'hammer') {
-      var swing = Math.sin(ph);
-      var strike = Math.max(0, swing);
-      bob = strike * 1.4 * scale;
-      lean = (0.14 + strike * 0.24) * dir;
-      fFoot = [x + 3.4 * dir * scale, footY];
-      bFoot = [x - 3.6 * dir * scale, footY];
+      /* Smooth circular shoulder arc hitting the copper rivet on top of the workbench. */
+      var cyc = (((ph % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2);
+      var ang;
+      if (cyc < 0.62) {
+        ang = 0.34 - (cyc / 0.62) * 2.38;
+      } else if (cyc < 0.78) {
+        var dt = (cyc - 0.62) / 0.16;
+        ang = -2.04 + dt * dt * 2.38;
+      } else {
+        ang = 0.34 - Math.sin(((cyc - 0.78) / 0.22) * Math.PI) * 0.22;
+      }
+      var shEstX = x + 1.1 * dir * scale;
+      var shEstY = footY - 17.0 * scale;
+      bob = (cyc >= 0.72 && cyc <= 0.84) ? 0.9 * scale : 0;
+      lean = (cyc >= 0.72 && cyc <= 0.84 ? 0.24 : 0.12) * dir;
+      fFoot = [x + 3.2 * dir * scale, footY];
+      bFoot = [x - 3.2 * dir * scale, footY];
       fHand = [
-        x + (swing < 0 ? 1.2 : 5.8) * dir * scale,
-        footY - (swing < 0 ? 22.8 : 11.8 + (1 - strike) * 7) * scale,
+        shEstX + Math.cos(ang) * 7.6 * dir * scale,
+        shEstY + Math.sin(ang) * 7.6 * scale,
       ];
-      bHand = [x + 3.8 * dir * scale, footY - 12.6 * scale];
+      bHand = [x + 2.8 * dir * scale, footY - 12.2 * scale];
+      hammerTip = [
+        fHand[0] + Math.cos(ang + 0.15) * 5.2 * dir * scale,
+        fHand[1] + Math.sin(ang + 0.15) * 5.2 * scale,
+      ];
     } else if (pose === 'weld') {
-      bob = 1.4 * scale;
-      lean = 0.34 * dir;
-      fFoot = [x + 3.6 * dir * scale, footY];
-      bFoot = [x - 3.4 * dir * scale, footY];
-      fHand = [x + (6.4 + Math.sin(ph) * 1.4) * dir * scale, footY - (12.0 + Math.cos(ph * 1.3) * 0.9) * scale];
-      bHand = [x + 3.8 * dir * scale, footY - 11.4 * scale];
+      bob = 1.0 * scale;
+      lean = 0.22 * dir;
+      fFoot = [x + 3.2 * dir * scale, footY];
+      bFoot = [x - 3.2 * dir * scale, footY];
+      /* Aim directly at the bolted gusset plate on column x=585 (target passed via opts). */
+      var tx = opts.targetX !== undefined ? opts.targetX : x + 9 * dir * scale;
+      var ty = opts.targetY !== undefined ? opts.targetY : footY - 11 * scale;
+      fHand = [tx - 1.2 * dir + Math.sin(ph) * 0.6, ty + Math.cos(ph * 1.3) * 0.7];
+      bHand = [x + 3.8 * dir * scale, footY - 11.6 * scale];
     } else if (pose === 'carryBeam') {
       var bs = Math.sin(ph);
       var bc = Math.cos(ph);
-      bob = -Math.abs(bc) * 1.0 * scale;
-      lean = 0.09 * dir;
-      fFoot = [x + bs * 3.8 * dir * scale, footY - Math.max(0, bc) * 1.8 * scale];
-      bFoot = [x - bs * 3.8 * dir * scale, footY - Math.max(0, -bc) * 1.8 * scale];
-      fHand = [x + 1.4 * dir * scale, footY - 20.5 * scale];
-      bHand = [x - 1.2 * dir * scale, footY - 20.5 * scale];
+      bob = -Math.abs(bc) * 0.8 * scale;
+      lean = 0.08 * dir;
+      fFoot = [x + bs * 3.6 * dir * scale, footY - Math.max(0, bc) * 1.6 * scale];
+      bFoot = [x - bs * 3.6 * dir * scale, footY - Math.max(0, -bc) * 1.6 * scale];
+      fHand = [x + 1.4 * dir * scale, footY - 20.6 * scale];
+      bHand = [x - 1.2 * dir * scale, footY - 20.6 * scale];
     } else if (pose === 'shovel') {
       var shv = Math.sin(ph);
       var scoop = Math.max(0, -shv);
-      bob = scoop * 1.8 * scale;
-      lean = (0.24 + scoop * 0.22) * dir;
-      fFoot = [x + 3.4 * dir * scale, footY];
-      bFoot = [x - 3.2 * dir * scale, footY];
-      fHand = [x + (5.2 - shv * 1.8) * dir * scale, footY - (10.5 + shv * 2.2) * scale];
-      bHand = [x + (1.6 - shv * 1.4) * dir * scale, footY - (12.2 + shv * 1.6) * scale];
+      bob = scoop * 1.4 * scale;
+      lean = (0.2 + scoop * 0.2) * dir;
+      fFoot = [x + 3.2 * dir * scale, footY];
+      bFoot = [x - 3.0 * dir * scale, footY];
+      fHand = [x + (5.2 - shv * 1.6) * dir * scale, footY - (9.8 + shv * 2.2) * scale];
+      bHand = [x + (1.6 - shv * 1.2) * dir * scale, footY - (12.0 + shv * 1.5) * scale];
     } else if (pose === 'survey') {
-      var point = Math.sin(ph) * 0.5 + 0.5;
-      lean = 0.08 * dir;
-      fFoot = [x + 2.2 * dir * scale, footY];
-      bFoot = [x - 2.0 * dir * scale, footY];
-      fHand = [x + (5.0 + point * 1.8) * dir * scale, footY - (15.0 + point * 4.5) * scale];
-      bHand = [x + 3.0 * dir * scale, footY - 12.8 * scale];
+      var pt = Math.sin(ph) * 0.5 + 0.5;
+      lean = 0.04 * dir;
+      if (isMoving) {
+        var ws = Math.sin(ph);
+        var wc = Math.cos(ph);
+        bob = -Math.abs(wc) * 0.8 * scale;
+        lean = 0.1 * dir;
+        fFoot = [x + ws * 3.8 * dir * scale, footY - Math.max(0, wc) * 1.8 * scale];
+        bFoot = [x - ws * 3.8 * dir * scale, footY - Math.max(0, -wc) * 1.8 * scale];
+        fHand = [x + 3.2 * dir * scale, footY - 12.6 * scale];
+        bHand = [x + 1.8 * dir * scale, footY - 12.2 * scale];
+      } else {
+        fFoot = [x + 1.8 * dir * scale, footY];
+        bFoot = [x - 1.8 * dir * scale, footY];
+        fHand = [x + (4.6 + pt * 1.4) * dir * scale, footY - (14.8 + pt * 3.2) * scale];
+        bHand = [x + 3.0 * dir * scale, footY - 12.6 * scale];
+      }
     } else if (pose === 'cafe') {
       var sip = Math.max(0, Math.sin(ph));
-      lean = 0.05 * dir;
-      fFoot = [x + 3.2 * dir * scale, footY];
-      bFoot = [x + 1.8 * dir * scale, footY];
-      fHand = [x + (3.2 - sip * 1.4) * dir * scale, footY - (13.2 + sip * 3.8) * scale];
-      bHand = [x + 3.4 * dir * scale, footY - 11.8 * scale];
+      fFoot = [x + 2.6 * dir * scale, footY];
+      bFoot = [x + 1.0 * dir * scale, footY];
+      fHand = [x + (3.0 - sip * 1.2) * dir * scale, footY - (13.4 + sip * 3.6) * scale];
+      bHand = [x + 3.2 * dir * scale, footY - 11.8 * scale];
     }
 
     var hipX = x;
     var hipY = footY - hipOffY + bob;
     var shX = hipX + Math.sin(lean) * torsoLen;
     var shY = hipY - Math.cos(lean) * torsoLen;
-    var headX = shX + Math.sin(lean) * 3.4 * scale;
+    var headX = shX + Math.sin(lean) * 3.2 * scale;
     var headY = shY - 3.6 * scale;
 
     var kneeSign = -dir;
@@ -323,67 +348,64 @@
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    /* Back limbs (muted ink for depth readability) */
-    strokeLimb(ctx, shX, shY, bElb.x, bElb.y, bHand[0], bHand[1], 1.7 * scale, palette.inkMuted);
-    strokeLimb(ctx, hipX, hipY, bKnee.x, bKnee.y, bFoot[0], bFoot[1], 2.0 * scale, palette.inkMuted);
+    /* Back limbs (muted ink for clear limb separation) */
+    strokeLimb(ctx, shX, shY, bElb.x, bElb.y, bHand[0], bHand[1], 1.6 * scale, palette.inkMuted);
+    strokeLimb(ctx, hipX, hipY, bKnee.x, bKnee.y, bFoot[0], bFoot[1], 1.9 * scale, palette.inkMuted);
 
     /* Torso jacket / vest */
     ctx.strokeStyle = opts.vest ? palette.accent : palette.inkStrong;
-    ctx.lineWidth = 3.2 * scale;
+    ctx.lineWidth = 3.1 * scale;
     ctx.beginPath();
     ctx.moveTo(hipX, hipY);
     ctx.lineTo(shX, shY);
     ctx.stroke();
 
-    /* Front leg & shoe */
-    strokeLimb(ctx, hipX, hipY, fKnee.x, fKnee.y, fFoot[0], fFoot[1], 2.1 * scale, palette.inkStrong);
+    /* Front leg & flat shoe */
+    strokeLimb(ctx, hipX, hipY, fKnee.x, fKnee.y, fFoot[0], fFoot[1], 2.0 * scale, palette.inkStrong);
     ctx.fillStyle = palette.inkStrong;
-    ctx.fillRect(fFoot[0] - 0.8 * scale + dir * 0.6 * scale, fFoot[1] - 1.2 * scale, 2.8 * scale, 1.4 * scale);
+    ctx.fillRect(fFoot[0] - 0.8 * scale + dir * 0.5 * scale, fFoot[1] - 1.2 * scale, 2.7 * scale, 1.3 * scale);
 
     /* Head */
-    strokeDisc(ctx, headX, headY, 2.4 * scale, palette.inkStrong);
+    strokeDisc(ctx, headX, headY, 2.3 * scale, palette.inkStrong);
 
-    /* Hat / hard-hat / scarf */
     if (opts.hardHat) {
       ctx.fillStyle = palette.accent;
-      ctx.fillRect(headX - 2.9 * scale, headY - 3.0 * scale, 5.8 * scale, 1.8 * scale);
-      ctx.fillRect(headX - 2.1 * scale, headY - 4.0 * scale, 4.2 * scale, 1.4 * scale);
+      ctx.fillRect(headX - 2.8 * scale, headY - 2.9 * scale, 5.6 * scale, 1.7 * scale);
+      ctx.fillRect(headX - 2.0 * scale, headY - 3.9 * scale, 4.0 * scale, 1.3 * scale);
     } else if (opts.hat === 'scarf') {
       ctx.strokeStyle = palette.accent;
-      ctx.lineWidth = 1.6 * scale;
+      ctx.lineWidth = 1.5 * scale;
       ctx.beginPath();
-      ctx.moveTo(shX - 1.8 * dir * scale, shY - 0.4 * scale);
-      ctx.lineTo(shX + 1.8 * dir * scale, shY - 0.4 * scale);
-      ctx.lineTo(shX - 2.8 * dir * scale, shY + 2.4 * scale);
+      ctx.moveTo(shX - 1.6 * dir * scale, shY - 0.4 * scale);
+      ctx.lineTo(shX + 1.6 * dir * scale, shY - 0.4 * scale);
+      ctx.lineTo(shX - 2.6 * dir * scale, shY + 2.2 * scale);
       ctx.stroke();
     } else if (opts.hat === 'cap') {
       ctx.fillStyle = palette.accent;
-      ctx.fillRect(headX - 2.2 * scale, headY - 3.2 * scale, 4.8 * scale, 1.5 * scale);
+      ctx.fillRect(headX - 2.2 * scale, headY - 3.1 * scale, 4.6 * scale, 1.4 * scale);
     }
 
     /* Front arm */
-    strokeLimb(ctx, shX, shY, fElb.x, fElb.y, fHand[0], fHand[1], 1.8 * scale, palette.inkStrong);
+    strokeLimb(ctx, shX, shY, fElb.x, fElb.y, fHand[0], fHand[1], 1.7 * scale, palette.inkStrong);
 
-    /* Props and hand tools */
+    /* Props & hand tools */
     if (opts.bag) {
       ctx.fillStyle = palette.accent;
-      ctx.fillRect(fHand[0] - 2.0 * scale, fHand[1], 4.0 * scale, 4.4 * scale);
-    } else if (pose === 'hammer') {
-      var hx = fHand[0] + (Math.sin(ph) < 0 ? -1.4 : 3.2) * dir * scale;
-      var hy = fHand[1] + (Math.sin(ph) < 0 ? -3.0 : 2.6) * scale;
+      ctx.fillRect(fHand[0] - 1.9 * scale, fHand[1], 3.8 * scale, 4.2 * scale);
+    } else if (pose === 'hammer' && hammerTip) {
       ctx.strokeStyle = palette.inkStrong;
       ctx.lineWidth = 1.3 * scale;
       ctx.beginPath();
       ctx.moveTo(fHand[0], fHand[1]);
-      ctx.lineTo(hx, hy);
+      ctx.lineTo(hammerTip[0], hammerTip[1]);
       ctx.stroke();
       ctx.fillStyle = palette.accent;
-      ctx.fillRect(hx - 2.0 * scale, hy - 1.3 * scale, 4.0 * scale, 2.6 * scale);
+      ctx.fillRect(hammerTip[0] - 2.1 * scale, hammerTip[1] - 1.4 * scale, 4.2 * scale, 2.6 * scale);
     } else if (pose === 'weld') {
       ctx.fillStyle = palette.warn;
-      ctx.fillRect(fHand[0] + 0.5 * dir * scale, fHand[1] - 1.0 * scale, 2.4 * scale, 2.0 * scale);
+      ctx.fillRect(fHand[0] + 0.4 * dir * scale, fHand[1] - 1.0 * scale, 2.4 * scale, 1.8 * scale);
     } else if (pose === 'shovel') {
-      var tipX = fHand[0] + 5.8 * dir * scale;
+      var tipX = fHand[0] + 5.6 * dir * scale;
       var tipY = Math.min(footY, fHand[1] + 5.2 * scale);
       ctx.strokeStyle = palette.inkMuted;
       ctx.lineWidth = 1.3 * scale;
@@ -395,10 +417,10 @@
       ctx.fillRect(tipX - 2.0 * scale, tipY - 1.5 * scale, 4.0 * scale, 3.0 * scale);
     } else if (pose === 'survey' && opts.blueprint) {
       ctx.fillStyle = palette.accent;
-      ctx.fillRect(bHand[0] - 2.5 * scale, bHand[1] - 1.2 * scale, 5.4 * scale, 2.6 * scale);
+      ctx.fillRect(bHand[0] - 2.2 * scale, bHand[1] - 1.2 * scale, 5.2 * scale, 2.6 * scale);
     } else if (pose === 'cafe') {
       ctx.fillStyle = palette.accent;
-      ctx.fillRect(fHand[0] - 1.2 * scale, fHand[1] - 1.8 * scale, 2.4 * scale, 2.8 * scale);
+      ctx.fillRect(fHand[0] - 1.2 * scale, fHand[1] - 1.8 * scale, 2.4 * scale, 2.6 * scale);
     }
 
     ctx.restore();
@@ -418,6 +440,9 @@
     var H = 300;
     var sidewalkY = 246;
     var roadY = 271;
+    var pitLeft = 438;
+    var pitRight = 476;
+    var pitBottom = 278;
     var dpr = 1;
     var palette = readPalette();
     var activeId = (fig && fig.dataset.milestone) || 'v0-13-0';
@@ -432,20 +457,20 @@
 
     /* Six architectural lots mapped left-to-right to the milestone rail. */
     var lots = [
-      { id: 'v0-10-0', label: 'v0.10.0', status: 'shipped', x: 32, w: 112, h: 98 },
-      { id: 'v0-11-0', label: 'v0.11.0', status: 'shipped', x: 172, w: 112, h: 132 },
-      { id: 'v0-12-0', label: 'v0.12.0', status: 'shipped', x: 310, w: 124, h: 188 },
-      { id: 'v0-13-0', label: 'v0.13.0', status: 'in_progress', x: 472, w: 142, h: 196 },
-      { id: 'v0-14-0', label: 'v0.14.0', status: 'planned', x: 676, w: 128, h: 134 },
-      { id: 'future', label: 'FUTURE', status: 'future', x: 830, w: 104, h: 190 },
+      { id: 'v0-10-0', label: 'v0.10.0', status: 'shipped', x: 24, w: 112, h: 100 },
+      { id: 'v0-11-0', label: 'v0.11.0', status: 'shipped', x: 164, w: 110, h: 136 },
+      { id: 'v0-12-0', label: 'v0.12.0', status: 'shipped', x: 300, w: 118, h: 192 },
+      { id: 'v0-13-0', label: 'v0.13.0', status: 'in_progress', x: 486, w: 132, h: 196 },
+      { id: 'v0-14-0', label: 'v0.14.0', status: 'planned', x: 674, w: 130, h: 136 },
+      { id: 'future', label: 'FUTURE', status: 'future', x: 830, w: 108, h: 190 },
     ];
 
-    /* Explicit zig-zag diagonal steel stairs on v0.13.0 and scaffold stairs on v0.14.0. */
+    /* Zig-zag steel stairs on v0.13.0 and scaffold stairs on v0.14.0. */
     var towerStairs = [
-      [486, 148],
-      [538, 122],
-      [486, 96],
-      [538, 70],
+      [496, 148],
+      [546, 122],
+      [496, 96],
+      [546, 70],
     ];
     var scaffoldStairs = [
       [724, 240],
@@ -453,125 +478,311 @@
       [724, 152],
     ];
 
-    /* Peaceful town vehicles cruising between left edge and barrier. */
+    /* All cars drive cleanly left-to-right into the open road pit hole, then re-enter from off-screen left. */
     var cars = [
-      { x: 64, dir: 1, speed: 34, kind: 'coupe', phase: 0 },
-      { x: 256, dir: -1, speed: 29, kind: 'sedan', phase: 1.2 },
-      { x: 360, dir: 1, speed: 22, kind: 'van', phase: 2.4 },
+      { x: 48, startX: -48, speed: 38, kind: 'coupe', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 0 },
+      { x: 204, startX: -54, speed: 33, kind: 'sedan', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 1.4 },
+      { x: 342, startX: -62, speed: 29, kind: 'van', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 2.8 },
     ];
+
+    var cyclist = { x: 128, startX: -28, speed: 46, state: 'ride', vy: 0, angle: 0, yOff: 0, wait: 0, phase: 0 };
 
     var birds = [
-      { x: 90, y: 54, speed: 12, phase: 0.3 },
-      { x: 210, y: 38, speed: 9.5, phase: 1.9 },
-      { x: 342, y: 62, speed: 14, phase: 4.1 },
+      { x: 82, y: 50, speed: 12, phase: 0.3 },
+      { x: 210, y: 36, speed: 9.5, phase: 1.9 },
+      { x: 356, y: 58, speed: 14, phase: 4.1 },
     ];
 
-    /* Articulated civilians and builders across both districts. */
+    /* Peaceful townspeople; zero disappearing or sliding. */
     var civilians = [
-      { x: 68, minX: 36, maxX: 118, dir: 1, speed: 16, pose: 'walk', phase: 0.2, bag: true, hat: 'scarf' },
-      { x: 148, minX: 124, maxX: 250, dir: 1, speed: 19, pose: 'dogwalk', phase: 1.4, hat: 'cap' },
-      { x: 204, minX: 184, maxX: 236, dir: 1, speed: 13, pose: 'browse', phase: 2.5, pause: 0, pauseTimer: 0, hat: 'scarf' },
-      { x: 274, minX: 244, maxX: 332, dir: -1, speed: 15, pose: 'walk', phase: 3.3 },
-      { x: 342, minX: 342, maxX: 342, dir: 1, speed: 0, pose: 'cafe', phase: 0.8 },
-      { x: 396, minX: 360, maxX: 438, dir: -1, speed: 18, pose: 'carryLow', phase: 4.6, bag: true },
+      { x: 60, minX: 30, maxX: 112, dir: 1, speed: 15, pose: 'walk', phase: 0.2, bag: true, hat: 'scarf' },
+      { x: 142, minX: 116, maxX: 244, dir: 1, speed: 18, pose: 'dogwalk', phase: 1.4, hat: 'cap' },
+      { x: 194, minX: 174, maxX: 230, dir: 1, speed: 13, pose: 'browse', phase: 2.5, pauseTimer: 0, moving: true, hat: 'scarf' },
+      { x: 274, minX: 242, maxX: 326, dir: -1, speed: 15, pose: 'walk', phase: 3.3 },
+      { x: 342, minX: 342, maxX: 342, dir: 1, speed: 0, pose: 'cafe', phase: 0.8, moving: false },
     ];
 
-    var cyclist = { x: 188, dir: 1, speed: 46, phase: 0 };
+    /* Funny commuter who walks into the pit, drops down, then climbs back up the escape ladder. */
+    var pitWalker = { x: 374, y: sidewalkY, dir: 1, speed: 22, state: 'walk', vy: 0, wait: 0, phase: 0 };
 
     var climbers = [
-      { path: towerStairs, u: 0.14, dir: 1, speed: 0.14, hardHat: true, vest: true },
+      { path: towerStairs, u: 0.16, dir: 1, speed: 0.14, hardHat: true, vest: true },
       { path: towerStairs, u: 0.72, dir: -1, speed: 0.12, hardHat: true, vest: false },
       { path: scaffoldStairs, u: 0.35, dir: 1, speed: 0.17, hardHat: true, vest: true },
     ];
 
-    var beamTeam = { x: 522, minX: 484, maxX: 590, dir: 1, speed: 18, phase: 0 };
+    var beamTeam = { x: 544, minX: 506, maxX: 598, dir: 1, speed: 17, phase: 0 };
+    var dozer = { x: 678, minX: 662, maxX: 724, dir: 1, speed: 17, dirtPush: 0, smokeT: 0 };
 
-    var dozer = { x: 678, minX: 662, maxX: 726, dir: 1, speed: 17, dirtPush: 0, smokeT: 0 };
+    /* Second future architect alternates smoothly between walking and pausing to inspect his blueprint. */
+    var architect = { x: 874, minX: 852, maxX: 918, dir: 1, speed: 14, pauseTimer: 1.4, moving: false, phase: 0 };
 
     function rebake() {
       palette = readPalette();
       plates.skyline = bakeSkylinePlate();
     }
 
+    function emitPitDust(cx) {
+      for (var i = 0; i < 8; i += 1) {
+        dust.push({
+          x: cx + (Math.random() - 0.5) * 20,
+          y: sidewalkY - 1,
+          vx: (Math.random() - 0.5) * 32,
+          vy: -24 - Math.random() * 28,
+          life: 0.55 + Math.random() * 0.25,
+          max: 0.8,
+        });
+      }
+    }
+
+    /* Bake authentic pixel-art architecture on an integer 2px pixel grid. */
     function bakeSkylinePlate() {
-      var scale = 2;
-      var c = makeOffscreen(W * scale, H * scale);
+      var c = makeOffscreen(W, H);
       if (!c || typeof c.getContext !== 'function') return null;
       var g = c.getContext('2d');
       if (!g) return null;
-      g.scale(scale, scale);
+      if ('imageSmoothingEnabled' in g) g.imageSmoothingEnabled = false;
 
-      var pitch = 2.6;
-      var ink = palette.inkStrong;
-      var muted = palette.inkMuted;
+      var P = palette;
 
-      /* v0.10.0 cottage with chimney and bakery shopfront base */
-      g.fillStyle = ink;
-      fillHalftoneRect(g, 38, 190, 100, sidewalkY - 190, pitch, 10, function (px, py) {
-        var edge = px < 41 || px > 135 || py < 193;
-        return edge ? 0.9 : 0.4 - 0.12 * ((sidewalkY - py) / 56);
-      });
-      fillHalftoneRect(g, 28, 160, 120, 30, pitch, 11, function (px, py) {
-        var t = (py - 160) / 30;
-        var half = 20 + t * 40;
-        if (Math.abs(px - 88) > half) return 0;
-        var ridge = py < 164 || Math.abs(Math.abs(px - 88) - half) < 3.5;
-        return ridge ? 0.92 : 0.62 - 0.18 * t;
-      });
-      fillHalftoneRect(g, 114, 148, 12, 22, pitch, 12, function () { return 0.72; });
+      /* --- 1. v0.10.0 European Cottage & Corner Bakery (x=24..136) --- */
+      /* Stone/plaster wall base */
+      pxRect(g, 28, 188, 104, sidewalkY - 188, P.wallLight);
+      /* Horizontal timber beams */
+      pxRect(g, 28, 188, 104, 4, P.wood);
+      pxRect(g, 28, 210, 104, 4, P.wood);
+      pxRect(g, 28, 188, 4, 26, P.wood);
+      pxRect(g, 78, 188, 4, 26, P.wood);
+      pxRect(g, 128, 188, 4, 26, P.wood);
+      /* Corner stone quoins */
+      for (var qy = 216; qy < sidewalkY; qy += 8) {
+        pxRect(g, 28, qy, 6, 4, P.wallDark);
+        pxRect(g, 126, qy, 6, 4, P.wallDark);
+      }
+      /* Brick chimney with cap */
+      pxRect(g, 104, 146, 16, 28, P.brickA);
+      pxRect(g, 102, 144, 20, 4, P.wallDark);
+      for (var cy = 150; cy < 172; cy += 6) {
+        pxRect(g, 104, cy, 16, 2, P.brickB);
+      }
+      /* Stepped copper-tiled gable roof */
+      for (var ry = 0; ry < 15; ry += 1) {
+        var rx = 20 + ry * 2;
+        var rw = 120 - ry * 4;
+        pxRect(g, rx, 186 - ry * 2, rw, 2, ry % 3 === 0 ? P.brickA : P.accent);
+        pxRect(g, rx, 186 - ry * 2, 4, 2, P.wallDark);
+        pxRect(g, rx + rw - 4, 186 - ry * 2, 4, 2, P.wallDark);
+      }
+      /* Attic dormer window */
+      pxRect(g, 66, 166, 24, 16, P.wallLight);
+      pxRect(g, 64, 164, 28, 4, P.wood);
+      pxRect(g, 72, 170, 12, 10, P.glassWarm);
+      pxRect(g, 77, 170, 2, 10, P.wood);
+      /* Upper shuttered windows + flower boxes */
+      var cWins = [40, 88];
+      for (var cwi = 0; cwi < cWins.length; cwi += 1) {
+        var wx = cWins[cwi];
+        pxRect(g, wx - 4, 194, 4, 14, P.leafDark);
+        pxRect(g, wx + 20, 194, 4, 14, P.leafDark);
+        pxRect(g, wx, 194, 20, 14, cwi === 0 ? P.glassGlow : P.glassDark);
+        pxRect(g, wx + 9, 194, 2, 14, P.wallDark);
+        pxRect(g, wx, 200, 20, 2, P.wallDark);
+        pxRect(g, wx - 2, 208, 24, 4, P.wood);
+        pxRect(g, wx, 206, 6, 2, P.leafLight);
+        pxRect(g, wx + 10, 206, 8, 2, P.leafMid);
+        pxRect(g, wx + 4, 206, 2, 2, P.accent);
+      }
+      /* Ground-floor Bakery storefront */
+      pxRect(g, 34, 214, 92, sidewalkY - 214, P.wallMid);
+      pxRect(g, 38, 222, 54, 18, P.glassWarm);
+      pxRect(g, 42, 232, 46, 2, P.wood);
+      /* Tiny pixel pastry loaves */
+      pxRect(g, 44, 228, 8, 4, P.brickA);
+      pxRect(g, 56, 228, 6, 4, P.glassGlow);
+      pxRect(g, 66, 228, 10, 4, P.brickA);
+      /* Recessed bakery door with transom */
+      pxRect(g, 100, 218, 20, sidewalkY - 218, P.wood);
+      pxRect(g, 104, 220, 12, 6, P.glassGlow);
+      pxRect(g, 104, 230, 12, 14, P.wallDark);
+      pxRect(g, 114, 236, 2, 2, P.accent);
+      /* Scalloped striped bakery awning */
+      for (var ax = 34; ax < 96; ax += 6) {
+        var isA = ((ax - 34) / 6) % 2 === 0;
+        pxRect(g, ax, 212, 6, 8, isA ? P.accent : P.inkStrong);
+        pxRect(g, ax, 220, 4, 2, isA ? P.accent : P.inkStrong);
+      }
 
-      /* v0.11.0 4-story townhouse block with cornice */
-      fillHalftoneRect(g, 178, 122, 100, sidewalkY - 122, pitch, 20, function (px, py) {
-        var edge = px < 181 || px > 275 || py < 125;
-        var band = Math.floor((sidewalkY - py) / 24) % 2 === 0;
-        return edge ? 0.92 : (band ? 0.46 : 0.32);
-      });
-      fillHalftoneRect(g, 173, 115, 110, 7, pitch, 21, function () { return 0.88; });
+      /* --- 2. v0.11.0 Brick Townhouse & Corner Bookshop (x=164..274) --- */
+      /* Masonry brick wall courses */
+      pxRect(g, 168, 122, 102, sidewalkY - 122, P.brickA);
+      for (var by = 122; by < 214; by += 6) {
+        pxRect(g, 168, by, 102, 2, P.mortar, 0.45);
+        var shift = ((by / 6) % 2) * 6;
+        for (var bx = 168 + shift; bx < 268; bx += 12) {
+          pxRect(g, bx, by + 2, 2, 4, P.brickB);
+        }
+      }
+      /* Stepped Dutch/brick parapet gable */
+      pxRect(g, 164, 118, 110, 6, P.wallDark);
+      pxRect(g, 178, 112, 82, 6, P.brickA);
+      pxRect(g, 176, 110, 86, 4, P.wallLight);
+      pxRect(g, 198, 104, 42, 6, P.brickA);
+      pxRect(g, 196, 102, 46, 4, P.wallLight);
+      /* Twin chimney pots + skylight */
+      pxRect(g, 176, 98, 8, 14, P.wallDark);
+      pxRect(g, 254, 98, 8, 14, P.wallDark);
+      pxRect(g, 208, 108, 22, 4, P.glassHi);
+      /* Side vertical rain drainpipe */
+      pxRect(g, 266, 124, 4, sidewalkY - 124, P.wallDark);
+      /* 3 floors x 3 sash windows with stone lintels & sills */
+      for (var fr = 0; fr < 3; fr += 1) {
+        var wy = 132 + fr * 26;
+        for (var fc = 0; fc < 3; fc += 1) {
+          var fx = 178 + fc * 30;
+          var lit = (fr + fc) % 3 !== 1;
+          pxRect(g, fx - 2, wy - 4, 24, 4, P.wallLight);
+          pxRect(g, fx, wy, 20, 18, lit ? P.glassWarm : P.glassDark);
+          if (!lit) pxRect(g, fx + 2, wy + 2, 6, 4, P.glassHi);
+          pxRect(g, fx + 9, wy, 2, 18, P.wallLight);
+          pxRect(g, fx, wy + 8, 20, 2, P.wallLight);
+          pxRect(g, fx - 2, wy + 18, 24, 4, P.wallLight);
+        }
+      }
+      /* Ground-floor Corner Bookshop */
+      pxRect(g, 170, 212, 98, sidewalkY - 212, P.wallDark);
+      pxRect(g, 176, 218, 56, 22, P.glassGlow);
+      /* Pixel bookshelf rows inside glowing window */
+      var spineColors = [P.accent, P.wood, P.leafDark, P.glassDark, P.brickB];
+      for (var shelf = 0; shelf < 2; shelf += 1) {
+        pxRect(g, 178, 226 + shelf * 8, 52, 2, P.wood);
+        for (var sp = 0; sp < 10; sp += 1) {
+          pxRect(g, 180 + sp * 5, 220 + shelf * 8, 4, 6, spineColors[(sp + shelf * 2) % spineColors.length]);
+        }
+      }
+      /* Bookshop door */
+      pxRect(g, 242, 218, 20, sidewalkY - 218, P.wood);
+      pxRect(g, 246, 222, 12, 10, P.glassWarm);
+      /* Striped awning & hanging iron signboard */
+      for (var bax = 172; bax < 236; bax += 6) {
+        pxRect(g, bax, 208, 6, 8, ((bax - 172) / 6) % 2 === 0 ? P.accent : P.wallLight);
+      }
+      pxRect(g, 270, 194, 16, 2, P.inkStrong);
+      pxRect(g, 272, 196, 14, 10, P.accent);
+      pxRect(g, 275, 199, 8, 4, P.wallLight);
+      /* Sidewalk A-frame chalkboard */
+      pxRect(g, 232, 236, 8, 10, P.wood);
+      pxRect(g, 234, 238, 4, 6, P.inkStrong);
 
-      /* v0.12.0 6-story finished tower with copper spire */
-      fillHalftoneRect(g, 316, 104, 112, sidewalkY - 104, pitch, 30, function (px) {
-        var edge = px < 319 || px > 425;
-        return edge ? 0.94 : 0.5 - 0.18 * ((px - 316) / 112);
-      });
-      fillHalftoneRect(g, 338, 86, 68, 18, pitch, 31, function (px, py) {
-        return (py < 89 || px < 341 || px > 403) ? 0.9 : 0.58;
-      });
-      g.fillStyle = palette.accent;
-      fillHalftoneRect(g, 370, 58, 4, 28, 2.0, 32, function () { return 0.95; });
+      /* --- 3. v0.12.0 Art-Deco Mixed-Use Tower (x=300..418) --- */
+      /* Main body + vertical stone pilasters */
+      pxRect(g, 304, 108, 110, sidewalkY - 108, P.wallMid);
+      for (var pil = 304; pil <= 406; pil += 26) {
+        pxRect(g, pil, 108, 8, sidewalkY - 108, P.wallLight);
+      }
+      /* Art-Deco stepped crown & mechanical penthouse */
+      pxRect(g, 314, 94, 90, 14, P.wallLight);
+      pxRect(g, 314, 98, 90, 4, P.wallDark);
+      pxRect(g, 328, 80, 62, 14, P.wallMid);
+      pxRect(g, 326, 78, 66, 4, P.wallLight);
+      pxRect(g, 344, 66, 30, 12, P.wallLight);
+      /* Copper radio mast */
+      pxRect(g, 357, 46, 4, 20, P.accent);
+      /* Tall recessed window bays with diagonal glass highlights */
+      for (var row = 0; row < 4; row += 1) {
+        var ty = 114 + row * 22;
+        for (var col = 0; col < 4; col += 1) {
+          var tx = 314 + col * 26;
+          var tLit = (row * 3 + col) % 3 === 0;
+          pxRect(g, tx, ty, 16, 16, tLit ? P.glassWarm : P.glassDark);
+          if (!tLit) {
+            pxRect(g, tx + 2, ty + 2, 4, 4, P.glassHi);
+            pxRect(g, tx + 6, ty + 6, 4, 4, P.glassHi);
+          }
+          pxRect(g, tx, ty + 16, 16, 6, P.wallDark);
+        }
+      }
+      /* Ground-floor modern cafe & shop arcade */
+      pxRect(g, 306, 208, 106, sidewalkY - 208, P.wallDark);
+      pxRect(g, 304, 206, 110, 6, P.accent);
+      pxRect(g, 314, 216, 36, 26, P.glassWarm);
+      pxRect(g, 364, 216, 40, 26, P.glassGlow);
+      pxRect(g, 352, 216, 10, 30, P.glassDark);
 
-      /* Peaceful street trees */
-      fillHalftoneDisc(g, 158, 206, 13, 2.4, 33, palette.good);
-      fillHalftoneDisc(g, 443, 212, 10, 2.4, 34, palette.good);
+      /* Layered pixel-art trees (natural clusters, branching trunks) */
+      var trees = [{ x: 150, y: 206, r: 1 }, { x: 428, y: 214, r: 0.85 }];
+      for (var ti = 0; ti < trees.length; ti += 1) {
+        var tr = trees[ti];
+        pxRect(g, tr.x - 2, tr.y + 8, 4, sidewalkY - (tr.y + 8), P.wood);
+        pxRect(g, tr.x - 4, tr.y + 6, 4, 4, P.wood);
+        var s = Math.round(12 * tr.r);
+        pxRect(g, tr.x - s, tr.y - 2, s * 2, 12, P.leafDark);
+        pxRect(g, tr.x - s + 2, tr.y - 10, s * 2 - 4, 14, P.leafMid);
+        pxRect(g, tr.x - s + 6, tr.y - 14, s * 2 - 12, 8, P.leafLight);
+        pxRect(g, tr.x - s + 4, tr.y - 4, 6, 4, P.leafLight);
+        pxRect(g, tr.x + 2, tr.y + 2, 6, 4, P.leafDark);
+      }
 
-      /* v0.13.0 active skyscraper lower clad floors */
-      g.fillStyle = ink;
-      fillHalftoneRect(g, 476, 148, 132, sidewalkY - 148, pitch, 40, function (px, py) {
-        var edge = px < 479 || px > 605 || py < 151;
-        return edge ? 0.92 : 0.46 - 0.12 * ((sidewalkY - py) / 98);
-      });
-      /* Tower crane lattice mast (jib at y=42, apex y=22) */
-      fillHalftoneRect(g, 632, 42, 12, sidewalkY - 42, 2.4, 41, function (px, py, col, r) {
-        var edge = px < 634.5 || px > 641.5;
-        var cross = ((r + col) % 3) === 0;
-        return edge ? 0.95 : (cross ? 0.65 : 0.08);
-      });
+      /* --- 4. v0.13.0 Skyscraper Lower Clad Curtain Wall (x=486..618) --- */
+      pxRect(g, 486, 148, 132, sidewalkY - 148, P.wallDark);
+      for (var sr = 0; sr < 3; sr += 1) {
+        var sy = 152 + sr * 22;
+        pxRect(g, 486, sy - 4, 132, 4, P.wallLight);
+        for (var sc = 0; sc < 4; sc += 1) {
+          var sx = 492 + sc * 32;
+          var litRoom = (sr + sc) % 2 === 0;
+          pxRect(g, sx, sy, 24, 16, litRoom ? P.glassWarm : P.glassDark);
+          if (!litRoom) {
+            pxRect(g, sx + 2, sy + 2, 4, 4, P.glassHi);
+            pxRect(g, sx + 6, sy + 6, 4, 4, P.glassHi);
+          }
+          pxRect(g, sx + 12, sy, 2, 16, P.wallDark);
+        }
+      }
+      /* Ground-floor plywood site hoarding */
+      pxRect(g, 486, 222, 132, sidewalkY - 222, P.wallMid);
+      pxRect(g, 486, 220, 132, 2, P.accent);
+      for (var hx = 492; hx < 614; hx += 16) {
+        pxRect(g, hx, 222, 2, 24, P.wallDark);
+      }
+      /* Tower crane pixel lattice mast (x=632..644) */
+      pxRect(g, 632, 42, 2, sidewalkY - 42, P.inkStrong);
+      pxRect(g, 642, 42, 2, sidewalkY - 42, P.inkStrong);
+      for (var my = 48; my < sidewalkY; my += 10) {
+        pxRect(g, 634, my, 8, 2, P.inkStrong);
+        pxRect(g, 634, my + 2, 2, 2, P.inkMuted);
+        pxRect(g, 638, my + 6, 2, 2, P.inkMuted);
+      }
 
-      /* v0.14.0 concrete foundation pad */
-      g.fillStyle = muted;
-      fillHalftoneRect(g, 678, 238, 124, sidewalkY - 238, pitch, 50, function (px, py) {
-        return py < 241 ? 0.88 : 0.45;
-      });
+      /* --- 5. v0.14.0 Concrete Core, Rebar & Timber Stack (x=674..804) --- */
+      pxRect(g, 676, 236, 128, sidewalkY - 236, P.wallMid);
+      pxRect(g, 676, 234, 128, 4, P.wallLight);
+      /* Vertical steel rebar rods */
+      for (var rb = 682; rb <= 714; rb += 8) {
+        pxRect(g, rb, 222, 2, 12, P.accent);
+      }
+      /* Stacked timber lumber beside pad */
+      pxRect(g, 682, 228, 22, 4, P.wood);
+      pxRect(g, 684, 224, 18, 4, P.accent);
 
-      /* future twin dotted megastructure blueprint horizon */
-      fillHalftoneRect(g, 834, 92, 42, sidewalkY - 92, 3.6, 60, function (px, py) {
-        var edge = px < 837 || px > 873 || py < 95;
-        return edge ? 0.56 : 0.2;
-      });
-      fillHalftoneRect(g, 888, 60, 42, sidewalkY - 60, 3.6, 61, function (px, py) {
-        var edge = px < 891 || px > 927 || py < 63;
-        return edge ? 0.56 : 0.18;
-      });
-      fillHalftoneRect(g, 876, 140, 12, 11, 3.2, 62, function () { return 0.42; });
+      /* --- 6. future Blueprint Twin Futuristic Spires (x=830..938) --- */
+      pxRect(g, 836, 94, 40, sidewalkY - 94, P.wallDark, 0.35);
+      pxRect(g, 888, 60, 44, sidewalkY - 60, P.wallDark, 0.35);
+      /* Tapered crowns */
+      pxRect(g, 844, 80, 24, 14, P.wallDark, 0.35);
+      pxRect(g, 898, 46, 24, 14, P.wallDark, 0.35);
+      pxRect(g, 908, 30, 4, 16, P.inkMuted, 0.55);
+      /* Pixel blueprint grid lines */
+      for (var fy = 70; fy < sidewalkY; fy += 12) {
+        if (fy >= 94) pxRect(g, 836, fy, 40, 2, P.inkMuted, 0.35);
+        pxRect(g, 888, fy, 44, 2, P.inkMuted, 0.35);
+      }
+      /* Skybridge truss */
+      pxRect(g, 876, 138, 12, 10, P.inkMuted, 0.45);
+      /* Blueprint outlines */
+      pxRect(g, 834, 94, 2, sidewalkY - 94, P.inkMuted, 0.65);
+      pxRect(g, 876, 94, 2, sidewalkY - 94, P.inkMuted, 0.65);
+      pxRect(g, 886, 60, 2, sidewalkY - 60, P.inkMuted, 0.65);
+      pxRect(g, 932, 60, 2, sidewalkY - 60, P.inkMuted, 0.65);
 
       return c;
     }
@@ -634,28 +845,76 @@
     function step(dt) {
       time += dt;
 
-      /* Peaceful birds */
       for (var bi = 0; bi < birds.length; bi += 1) {
         var bd = birds[bi];
         bd.x += bd.speed * dt;
         if (bd.x > 460) bd.x = 12;
       }
 
-      /* Peaceful cars cruising in front of shipped milestones */
+      /* Cars drive toward the pit hole, tip nose-first in, then re-enter smoothly from off-screen left. */
       for (var ci = 0; ci < cars.length; ci += 1) {
         var car = cars[ci];
-        car.x += car.dir * car.speed * dt;
-        car.phase += car.speed * dt * 0.25;
-        if (car.dir > 0 && car.x > 442) car.x = -36;
-        if (car.dir < 0 && car.x < -36) car.x = 442;
+        var bodyW = car.kind === 'van' ? 40 : (car.kind === 'sedan' ? 34 : 28);
+        if (car.state === 'drive') {
+          car.x += car.speed * dt;
+          car.wheelPh += car.speed * dt * 0.28;
+          if (car.x + bodyW * 0.62 > pitLeft + 4) {
+            car.state = 'falling';
+            car.vy = 22;
+            emitPitDust(pitLeft + 18);
+          }
+        } else if (car.state === 'falling') {
+          car.x += 12 * dt;
+          car.vy += 280 * dt;
+          car.yOff += car.vy * dt;
+          car.angle = Math.min(1.18, car.angle + dt * 3.4);
+          car.wheelPh += dt * 14;
+          if (car.yOff > 56) {
+            car.state = 'wait';
+            car.wait = 0.65;
+          }
+        } else {
+          car.wait -= dt;
+          if (car.wait <= 0) {
+            car.x = car.startX;
+            car.yOff = 0;
+            car.vy = 0;
+            car.angle = 0;
+            car.state = 'drive';
+          }
+        }
       }
 
-      /* Cyclist on avenue */
-      cyclist.x += cyclist.dir * cyclist.speed * dt;
-      cyclist.phase += cyclist.speed * dt * 0.24;
-      if (cyclist.x > 444) cyclist.x = -20;
+      /* Cyclist rides into the pit hole and later re-enters smoothly from off-screen left. */
+      if (cyclist.state === 'ride') {
+        cyclist.x += cyclist.speed * dt;
+        cyclist.phase += cyclist.speed * dt * 0.24;
+        if (cyclist.x > pitLeft + 4) {
+          cyclist.state = 'falling';
+          cyclist.vy = 28;
+          emitPitDust(pitLeft + 16);
+        }
+      } else if (cyclist.state === 'falling') {
+        cyclist.x += 16 * dt;
+        cyclist.vy += 260 * dt;
+        cyclist.yOff += cyclist.vy * dt;
+        cyclist.angle = Math.min(1.1, cyclist.angle + dt * 3.8);
+        if (cyclist.yOff > 60) {
+          cyclist.state = 'wait';
+          cyclist.wait = 1.6;
+        }
+      } else {
+        cyclist.wait -= dt;
+        if (cyclist.wait <= 0) {
+          cyclist.x = cyclist.startX;
+          cyclist.yOff = 0;
+          cyclist.vy = 0;
+          cyclist.angle = 0;
+          cyclist.state = 'ride';
+        }
+      }
 
-      /* Civilians walking, browsing bookshop window, walking dog */
+      /* Peaceful townspeople walking and pausing at the bookshop */
       for (var wi = 0; wi < civilians.length; wi += 1) {
         var cv = civilians[wi];
         if (cv.speed <= 0) {
@@ -665,17 +924,54 @@
         if (cv.pose === 'browse' && cv.pauseTimer > 0) {
           cv.pauseTimer -= dt;
           cv.moving = false;
-          cv.phase += dt * 2;
+          cv.phase += dt * 1.5;
           continue;
         }
         cv.moving = true;
         cv.x += cv.dir * cv.speed * dt;
         cv.phase += cv.speed * dt * 0.36;
-        if (cv.pose === 'browse' && Math.abs(cv.x - 210) < 1.2 && Math.random() < dt * 2.5) {
-          cv.pauseTimer = 1.6;
+        if (cv.pose === 'browse' && Math.abs(cv.x - 204) < 1.0 && Math.random() < dt * 2.2) {
+          cv.pauseTimer = 1.8;
         }
         if (cv.x >= cv.maxX) { cv.x = cv.maxX; cv.dir = -1; }
         if (cv.x <= cv.minX) { cv.x = cv.minX; cv.dir = 1; }
+      }
+
+      /* Funny distracted commuter: falls into pit hole, climbs back up the escape ladder. */
+      if (pitWalker.state === 'walk') {
+        pitWalker.x += pitWalker.dir * pitWalker.speed * dt;
+        pitWalker.phase += pitWalker.speed * dt * 0.38;
+        if (pitWalker.dir > 0 && pitWalker.x >= pitLeft + 10) {
+          pitWalker.state = 'pitFall';
+          pitWalker.vy = 20;
+          emitPitDust(pitLeft + 18);
+        } else if (pitWalker.dir < 0 && pitWalker.x <= 324) {
+          pitWalker.dir = 1;
+        }
+      } else if (pitWalker.state === 'pitFall') {
+        pitWalker.vy += 240 * dt;
+        pitWalker.y += pitWalker.vy * dt;
+        pitWalker.phase += dt * 6;
+        if (pitWalker.y >= pitBottom + 24) {
+          pitWalker.state = 'pitWait';
+          pitWalker.wait = 0.65;
+        }
+      } else if (pitWalker.state === 'pitWait') {
+        pitWalker.wait -= dt;
+        if (pitWalker.wait <= 0) {
+          pitWalker.state = 'pitClimb';
+          pitWalker.x = pitLeft + 8;
+          pitWalker.y = pitBottom + 2;
+        }
+      } else if (pitWalker.state === 'pitClimb') {
+        pitWalker.y -= 26 * dt;
+        pitWalker.phase += dt * 8;
+        if (pitWalker.y <= sidewalkY) {
+          pitWalker.y = sidewalkY;
+          pitWalker.x = pitLeft - 4;
+          pitWalker.dir = -1;
+          pitWalker.state = 'walk';
+        }
       }
 
       /* Stair climbers on skyscraper & scaffold stairs */
@@ -686,69 +982,86 @@
         if (cm.u <= 0) { cm.u = 0; cm.dir = 1; }
       }
 
-      /* Two builders carrying a shared steel beam */
+      /* Steel beam carriers on v0.13.0 sidewalk */
       beamTeam.x += beamTeam.dir * beamTeam.speed * dt;
-      beamTeam.phase += beamTeam.speed * dt * 0.38;
+      beamTeam.phase += beamTeam.speed * dt * 0.36;
       if (beamTeam.x >= beamTeam.maxX) { beamTeam.x = beamTeam.maxX; beamTeam.dir = -1; }
       if (beamTeam.x <= beamTeam.minX) { beamTeam.x = beamTeam.minX; beamTeam.dir = 1; }
 
-      /* Bulldozer grading v0.14.0 dirt mound */
+      /* Bulldozer grading dirt mound */
       dozer.x += dozer.dir * dozer.speed * dt;
-      if (dozer.x >= dozer.maxX) {
-        dozer.x = dozer.maxX;
-        dozer.dir = -1;
-      } else if (dozer.x <= dozer.minX) {
-        dozer.x = dozer.minX;
-        dozer.dir = 1;
-      }
-      var pushing = dozer.dir > 0 && dozer.x > 704;
+      if (dozer.x >= dozer.maxX) { dozer.x = dozer.maxX; dozer.dir = -1; }
+      else if (dozer.x <= dozer.minX) { dozer.x = dozer.minX; dozer.dir = 1; }
+      var pushing = dozer.dir > 0 && dozer.x > 702;
       dozer.dirtPush += ((pushing ? 1 : 0) - dozer.dirtPush) * Math.min(1, dt * 4);
-      if (pushing && Math.random() < dt * 16) {
+      if (pushing && Math.random() < dt * 14) {
         dust.push({
           x: dozer.x + 51,
-          y: sidewalkY - 3 - Math.random() * 5,
+          y: sidewalkY - 3 - Math.random() * 4,
           vx: 10 + Math.random() * 18,
-          vy: -16 - Math.random() * 20,
+          vy: -16 - Math.random() * 18,
           life: 0.45 + Math.random() * 0.25,
           max: 0.7,
         });
       }
       dozer.smokeT += dt;
-      if (dozer.smokeT > (dozer.dir > 0 ? 0.28 : 0.65)) {
+      if (dozer.smokeT > (dozer.dir > 0 ? 0.3 : 0.65)) {
         dozer.smokeT = 0;
         smoke.push({
           x: dozer.x + 31,
           y: sidewalkY - 29,
           vx: -6 - Math.random() * 6,
-          vy: -15 - Math.random() * 8,
+          vy: -14 - Math.random() * 8,
           life: 1.0,
           max: 1.0,
           size: 3.5,
         });
       }
 
-      /* Hammer strike & welding sparks on v0.13.0 steel frame */
-      var hSin = Math.sin(time * 5.2);
-      if (hSin > 0.92 && Math.random() < dt * 24) {
+      /* Future architect: walk smoothly with coupled stride, pause naturally to inspect blueprint */
+      if (architect.pauseTimer > 0) {
+        architect.pauseTimer -= dt;
+        architect.moving = false;
+        architect.phase += dt * 1.4;
+      } else {
+        architect.moving = true;
+        architect.x += architect.dir * architect.speed * dt;
+        architect.phase += architect.speed * dt * 0.42;
+        if (architect.x >= architect.maxX) {
+          architect.x = architect.maxX;
+          architect.dir = -1;
+          architect.pauseTimer = 2.0;
+        } else if (architect.x <= architect.minX) {
+          architect.x = architect.minX;
+          architect.dir = 1;
+          architect.pauseTimer = 2.0;
+        }
+      }
+
+      /* Hammer strike sparks on copper rivet (581, 86) right at strike frame */
+      var hPh = time * 4.8;
+      var hCyc = (((hPh % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2);
+      if (hCyc >= 0.75 && hCyc <= 0.84 && Math.random() < dt * 36) {
         sparks.push({
-          x: 579,
-          y: 94,
-          vx: (Math.random() - 0.5) * 44,
-          vy: -18 - Math.random() * 22,
+          x: 581,
+          y: 86,
+          vx: (Math.random() - 0.5) * 46,
+          vy: -18 - Math.random() * 24,
           life: 0.34,
           max: 0.34,
           hot: true,
         });
       }
+      /* Welder sparks at bolted steel column gusset (581, 111) */
       if (Math.random() < dt * 18) {
         sparks.push({
-          x: 569 + Math.sin(time * 3) * 1.5,
-          y: 112,
-          vx: (Math.random() - 0.2) * 52,
-          vy: -14 - Math.random() * 26,
-          life: 0.45 + Math.random() * 0.3,
-          max: 0.75,
-          hot: Math.random() < 0.68,
+          x: 581,
+          y: 111,
+          vx: (Math.random() - 0.7) * 48,
+          vy: -14 - Math.random() * 24,
+          life: 0.44 + Math.random() * 0.28,
+          max: 0.72,
+          hot: Math.random() < 0.7,
         });
       }
       for (var si = sparks.length - 1; si >= 0; si -= 1) {
@@ -760,15 +1073,15 @@
         if (sp.life <= 0) sparks.splice(si, 1);
       }
 
-      /* Shoveler gravel toss next to v0.14.0 dirt mound */
-      if (Math.sin(time * 3.1) > 0.7 && Math.random() < dt * 10) {
+      /* Shoveler gravel toss out of dirt mound */
+      if (Math.sin(time * 3.1) > 0.72 && Math.random() < dt * 10) {
         dust.push({
           x: 786,
           y: sidewalkY - 9,
           vx: -18 - Math.random() * 14,
           vy: -24 - Math.random() * 12,
-          life: 0.48,
-          max: 0.48,
+          life: 0.46,
+          max: 0.46,
         });
       }
       for (var di = dust.length - 1; di >= 0; di -= 1) {
@@ -781,10 +1094,10 @@
       }
 
       /* Cottage chimney smoke puffs */
-      if (Math.random() < dt * 3.2) {
+      if (Math.random() < dt * 3.0) {
         smoke.push({
-          x: 120 + (Math.random() - 0.5) * 3,
-          y: 146,
+          x: 112 + (Math.random() - 0.5) * 4,
+          y: 142,
           vx: 8 + Math.random() * 6,
           vy: -12 - Math.random() * 6,
           life: 1.6,
@@ -801,98 +1114,22 @@
       }
     }
 
-    function drawAwning(x, y, w, h, stripes) {
-      var sw = w / stripes;
-      for (var i = 0; i < stripes; i += 1) {
-        ctx.fillStyle = (i % 2 === 0) ? palette.accent : palette.inkStrong;
-        ctx.globalAlpha = 0.88;
-        ctx.fillRect(x + i * sw, y, sw + 0.3, h);
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    function drawWindows(x, y, cols, rows, gapX, gapY, w, h, selected) {
-      for (var r = 0; r < rows; r += 1) {
-        for (var c = 0; c < cols; c += 1) {
-          var lit = selected || ((r * 5 + c * 3) % 4 !== 0);
-          ctx.fillStyle = selected ? palette.accent : (lit ? palette.warn : palette.bg);
-          ctx.globalAlpha = selected ? (0.72 + 0.16 * Math.sin(time * 2.4 + c + r)) : (lit ? 0.52 : 0.72);
-          ctx.fillRect(x + c * gapX, y + r * gapY, w, h);
-        }
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    function drawTownDetails() {
-      /* Upper residential windows */
-      drawWindows(48, 196, 3, 1, 28, 16, 12, 9, activeId === 'v0-10-0');
-      drawWindows(190, 134, 4, 3, 21, 22, 10, 12, activeId === 'v0-11-0');
-      drawWindows(330, 114, 4, 4, 22, 22, 10, 12, activeId === 'v0-12-0');
-      drawWindows(490, 158, 4, 2, 27, 24, 12, 12, activeId === 'v0-13-0');
-
-      /* Tree trunks */
-      ctx.fillStyle = palette.inkStrong;
-      ctx.fillRect(156, 216, 4, sidewalkY - 216);
-      ctx.fillRect(442, 220, 3, sidewalkY - 220);
-
-      /* v0.10.0 Bakery shopfront */
-      ctx.fillStyle = palette.warn;
-      ctx.globalAlpha = 0.45;
-      ctx.fillRect(46, 222, 52, 20);
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = palette.inkStrong;
-      ctx.fillRect(52, 236, 40, 2);
-      ctx.fillRect(108, 222, 18, 24);
-      ctx.fillStyle = palette.accent;
-      ctx.fillRect(111, 233, 2.5, 2.5);
-      drawAwning(42, 214, 62, 8, 8);
-
-      /* v0.11.0 Corner bookstore & hanging sign */
-      ctx.fillStyle = palette.warn;
-      ctx.globalAlpha = 0.48;
-      ctx.fillRect(186, 218, 52, 22);
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = palette.inkStrong;
-      ctx.fillRect(190, 226, 44, 1.5);
-      ctx.fillRect(190, 234, 44, 1.5);
-      ctx.fillRect(246, 218, 20, 28);
-      drawAwning(182, 210, 62, 8, 8);
-      ctx.fillStyle = palette.accent;
-      ctx.fillRect(278, 196, 13, 9);
-      ctx.strokeStyle = palette.inkStrong;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(278, 196);
-      ctx.lineTo(291, 196);
-      ctx.stroke();
-
-      /* Vintage streetlamp with warm glow */
+    function drawDynamicTownDetails() {
+      /* Vintage streetlamp at x=288 with soft warm glow */
       ctx.strokeStyle = palette.inkStrong;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(298, sidewalkY);
-      ctx.lineTo(298, 202);
-      ctx.lineTo(304, 199);
+      ctx.moveTo(288, sidewalkY);
+      ctx.lineTo(288, 200);
+      ctx.lineTo(294, 198);
       ctx.stroke();
       ctx.fillStyle = palette.warn;
-      ctx.globalAlpha = 0.25 + 0.1 * Math.sin(time * 2.1);
-      strokeDisc(ctx, 304, 202, 6, palette.warn);
+      ctx.globalAlpha = 0.24 + 0.1 * Math.sin(time * 2.1);
+      strokeDisc(ctx, 294, 201, 6, palette.warn);
       ctx.globalAlpha = 1;
-      strokeDisc(ctx, 304, 202, 2.2, palette.accent);
+      strokeDisc(ctx, 294, 201, 2.2, palette.accent);
 
-      /* v0.12.0 Shop arcade & outdoor cafe umbrella table */
-      ctx.fillStyle = palette.warn;
-      ctx.globalAlpha = 0.35;
-      ctx.fillRect(326, 218, 38, 26);
-      ctx.fillRect(374, 218, 42, 26);
-      ctx.globalAlpha = 1;
-      drawAwning(322, 209, 98, 8, 10);
-      /* Pulsing copper beacon on tower spire */
-      ctx.fillStyle = palette.accent;
-      ctx.globalAlpha = 0.45 + 0.5 * Math.abs(Math.sin(time * 2.2));
-      strokeDisc(ctx, 372, 56, 3.2, palette.accent);
-      ctx.globalAlpha = 1;
-      /* Outdoor cafe umbrella table */
+      /* Outdoor cafe umbrella table at v0.12.0 */
       ctx.strokeStyle = palette.inkStrong;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -904,25 +1141,18 @@
       ctx.fillStyle = palette.accent;
       ctx.fillRect(341, 221, 26, 4);
 
-      /* Site entrance arch on v0.13.0 ground floor */
-      ctx.fillStyle = palette.bg;
-      ctx.fillRect(526, 218, 36, sidewalkY - 218);
-      ctx.strokeStyle = palette.accent;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(526, 218, 36, sidewalkY - 218);
-
-      /* Striped construction barrier separating peaceful avenue from active site */
-      for (var s = 0; s < 4; s += 1) {
-        ctx.fillStyle = s % 2 === 0 ? palette.accent : palette.inkStrong;
-        ctx.fillRect(450 + s * 4, sidewalkY - 11, 4, 5);
-      }
-      ctx.fillStyle = palette.inkMuted;
-      ctx.fillRect(452, sidewalkY - 6, 2, 6);
-      ctx.fillRect(462, sidewalkY - 6, 2, 6);
-      /* Traffic cone */
+      /* Blinking aviation beacon on Art-Deco tower mast */
       ctx.fillStyle = palette.accent;
-      ctx.fillRect(446, sidewalkY - 5, 4, 5);
-      ctx.fillRect(466, sidewalkY - 5, 4, 5);
+      ctx.globalAlpha = 0.4 + 0.55 * Math.abs(Math.sin(time * 2.2));
+      strokeDisc(ctx, 359, 44, 3.2, palette.accent);
+      ctx.globalAlpha = 1;
+
+      /* Site entrance gate frame on v0.13.0 ground hoarding */
+      ctx.fillStyle = palette.bg;
+      ctx.fillRect(536, 222, 34, sidewalkY - 222);
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(536, 222, 34, sidewalkY - 222);
     }
 
     function drawStairway(pts) {
@@ -938,38 +1168,34 @@
         ctx.lineTo(bx, by);
         ctx.stroke();
 
-        /* Handrail with vertical stanchion posts */
         ctx.strokeStyle = palette.accent;
         ctx.lineWidth = 1.0;
         ctx.beginPath();
+        ctx.moveTo(ax, ay - 9);
+        ctx.lineTo(bx, by - 9);
         ctx.moveTo(ax, ay);
         ctx.lineTo(ax, ay - 9);
+        ctx.moveTo(bx, by);
         ctx.lineTo(bx, by - 9);
-        ctx.lineTo(bx, by);
         ctx.stroke();
 
-        /* Stair tread ticks */
-        var steps = 6;
         ctx.fillStyle = palette.inkStrong;
-        for (var t = 1; t < steps; t += 1) {
-          var u = t / steps;
-          var tx = ax + (bx - ax) * u;
-          var ty = ay + (by - ay) * u;
-          ctx.fillRect(tx - 2.5, ty - 1, 5, 1.5);
+        for (var t = 1; t < 6; t += 1) {
+          var u = t / 6;
+          ctx.fillRect(ax + (bx - ax) * u - 2.5, ay + (by - ay) * u - 1, 5, 1.5);
         }
       }
     }
 
     function drawSteelFrameAndCrane(selected) {
-      var sx = 476;
+      var sx = 486;
       var sw = 132;
       var bot = 148;
       var top = 70;
-      var floors = 3;
-      var fh = (bot - top) / floors;
+      var fh = (bot - top) / 3;
 
       ctx.strokeStyle = palette.inkStrong;
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 2.0;
       for (var c = 0; c <= 4; c += 1) {
         var cx = sx + (sw * c) / 4;
         ctx.beginPath();
@@ -977,7 +1203,7 @@
         ctx.lineTo(cx, top);
         ctx.stroke();
       }
-      for (var f = 0; f <= floors; f += 1) {
+      for (var f = 0; f <= 3; f += 1) {
         var fy = bot - f * fh;
         ctx.beginPath();
         ctx.moveTo(sx, fy);
@@ -985,27 +1211,46 @@
         ctx.stroke();
       }
 
+      /* Safety mesh on left upper bay */
+      ctx.fillStyle = palette.accent;
+      ctx.globalAlpha = 0.14;
+      ctx.fillRect(sx + 2, 122, 30, 24);
+      ctx.globalAlpha = 1;
+
       /* Exterior vertical ladder on right column */
       ctx.strokeStyle = palette.inkMuted;
       ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.moveTo(601, 148);
-      ctx.lineTo(601, sidewalkY);
-      ctx.moveTo(607, 148);
-      ctx.lineTo(607, sidewalkY);
+      ctx.moveTo(611, 148);
+      ctx.lineTo(611, sidewalkY);
+      ctx.moveTo(617, 148);
+      ctx.lineTo(617, sidewalkY);
       for (var ry = 156; ry < sidewalkY; ry += 8) {
-        ctx.moveTo(601, ry);
-        ctx.lineTo(607, ry);
+        ctx.moveTo(611, ry);
+        ctx.lineTo(617, ry);
       }
       ctx.stroke();
 
-      /* Diagonal steel staircase connecting floors 4 -> 5 -> 6 -> roof */
       drawStairway(towerStairs);
+
+      /* Physical workbench & copper rivet on deck y=96 for the hammering builder */
+      ctx.fillStyle = palette.wood;
+      ctx.fillRect(576, 87, 20, 4);
+      ctx.fillRect(578, 91, 3, 5);
+      ctx.fillRect(591, 91, 3, 5);
+      ctx.fillStyle = palette.accent;
+      ctx.fillRect(579, 85, 4, 2.5);
+
+      /* Bolted steel gusset plate on column x=585 for the welder */
+      ctx.fillStyle = palette.wallLight;
+      ctx.fillRect(580, 107, 6, 9);
+      ctx.fillStyle = palette.accent;
+      ctx.fillRect(580.5, 110, 2.2, 2.2);
 
       /* Tower crane jib (apex y=22, clear headroom) */
       var mastX = 638;
       var jibY = 42;
-      var jibL = 476;
+      var jibL = 482;
       var jibR = 668;
       ctx.strokeStyle = selected ? palette.accent : palette.inkStrong;
       ctx.lineWidth = 2;
@@ -1021,7 +1266,7 @@
       ctx.lineTo(jibR, jibY);
       ctx.stroke();
 
-      /* Crane operator cab & tiny seated operator */
+      /* Crane operator cab & seated operator */
       ctx.fillStyle = palette.bg;
       ctx.fillRect(622, 46, 18, 12);
       ctx.strokeStyle = palette.inkStrong;
@@ -1031,15 +1276,12 @@
       ctx.fillStyle = palette.accent;
       ctx.fillRect(627, 48, 6, 1.8);
 
-      /* Counterweight */
       ctx.fillStyle = palette.inkStrong;
       ctx.fillRect(jibR - 18, jibY + 1, 16, 10);
 
-      /* Moving trolley & hoisted steel I-beam */
+      /* Sliding trolley & hoisted steel I-beam */
       var trolleyX = 556 + Math.sin(time * 0.62) * 34;
-      var cableLen = 14 + Math.sin(time * 0.9) * 5;
-      var beamY = jibY + cableLen;
-
+      var beamY = jibY + 14 + Math.sin(time * 0.9) * 5;
       ctx.fillStyle = palette.accent;
       ctx.fillRect(trolleyX - 5, jibY - 2, 10, 6);
       ctx.strokeStyle = palette.inkStrong;
@@ -1048,7 +1290,6 @@
       ctx.moveTo(trolleyX, jibY + 4);
       ctx.lineTo(trolleyX, beamY);
       ctx.stroke();
-
       ctx.fillStyle = palette.accent;
       ctx.fillRect(trolleyX - 18, beamY, 36, 4);
       ctx.fillRect(trolleyX - 20, beamY - 1, 3.5, 6);
@@ -1056,22 +1297,20 @@
     }
 
     function drawScaffoldAndDirtMound(selected) {
-      /* Blueprint outline above v0.14.0 slab */
       ctx.save();
       ctx.strokeStyle = selected ? palette.accent : palette.inkMuted;
       ctx.lineWidth = 1.2;
       ctx.setLineDash([4, 4]);
-      ctx.strokeRect(682, 114, 116, 124);
+      ctx.strokeRect(682, 114, 116, 120);
       ctx.restore();
 
-      /* Rising steel scaffold grid */
       ctx.strokeStyle = palette.inkStrong;
       ctx.lineWidth = 1.2;
       ctx.globalAlpha = selected ? 0.92 : 0.6;
       for (var c = 0; c <= 3; c += 1) {
         var cx = 718 + c * 26;
         ctx.beginPath();
-        ctx.moveTo(cx, 240);
+        ctx.moveTo(cx, 236);
         ctx.lineTo(cx, 152);
         ctx.stroke();
       }
@@ -1085,43 +1324,39 @@
 
       drawStairway(scaffoldStairs);
 
-      /* Dirt / gravel mound that compresses slightly as bulldozer pushes */
-      var moundShift = dozer.dirtPush * 5;
-      var peakX = 786 + moundShift * 0.4;
-      var peakY = 225 - dozer.dirtPush * 3;
-      ctx.fillStyle = palette.inkMuted;
-      ctx.globalAlpha = 0.72;
+      /* Layered pixel dirt / gravel mound */
+      var shift = dozer.dirtPush * 5;
+      var peakX = 786 + shift * 0.4;
+      var peakY = 224 - dozer.dirtPush * 3;
+      ctx.fillStyle = palette.wallDark;
       ctx.beginPath();
-      ctx.moveTo(758 + moundShift * 0.5, sidewalkY);
+      ctx.moveTo(758 + shift * 0.5, sidewalkY);
       ctx.lineTo(peakX - 10, peakY + 8);
       ctx.lineTo(peakX, peakY);
       ctx.lineTo(806, sidewalkY - 12);
       ctx.lineTo(816, sidewalkY);
       ctx.closePath();
       ctx.fill();
-      ctx.globalAlpha = 1;
-      /* Stippled gravel accent flecks */
+      ctx.fillStyle = palette.inkMuted;
+      ctx.fillRect(peakX - 8, peakY + 4, 12, 4);
       ctx.fillStyle = palette.accent;
-      ctx.fillRect(peakX - 6, peakY + 6, 2.5, 2.5);
-      ctx.fillRect(peakX + 5, peakY + 9, 2.5, 2.5);
-      ctx.fillRect(peakX - 12, peakY + 14, 2, 2);
+      ctx.fillRect(peakX - 4, peakY + 7, 3, 2);
+      ctx.fillRect(peakX + 6, peakY + 10, 2.5, 2.5);
     }
 
     function drawBulldozer() {
       var bx = dozer.x;
       var by = sidewalkY;
-      var pushing = dozer.dir > 0 && bx > 704;
+      var pushing = dozer.dir > 0 && bx > 702;
       var bladeDrop = pushing ? 2 : (dozer.dir < 0 ? -3 : 0);
 
       ctx.save();
-      /* Caterpillar crawler track with animated rotating rollers/cleats */
       ctx.fillStyle = palette.inkStrong;
       ctx.fillRect(bx + 2, by - 9, 36, 9);
       ctx.fillStyle = palette.bg;
       ctx.fillRect(bx + 5, by - 7, 30, 5);
       for (var w = 0; w < 4; w += 1) {
-        var wx = bx + 8 + w * 8;
-        strokeDisc(ctx, wx, by - 4.5, 2.2, palette.inkMuted);
+        strokeDisc(ctx, bx + 8 + w * 8, by - 4.5, 2.2, palette.inkMuted);
       }
       var cleatPhase = ((bx * 0.7) % 6 + 6) % 6;
       ctx.fillStyle = palette.accent;
@@ -1130,18 +1365,13 @@
         ctx.fillRect(bx + 3 + cl, by - 1, 2.2, 1.5);
       }
 
-      /* Armored chassis & engine hood */
       ctx.fillStyle = palette.accent;
       ctx.fillRect(bx + 18, by - 20, 20, 11);
       ctx.fillStyle = palette.inkStrong;
       ctx.fillRect(bx + 22, by - 18, 12, 3);
       ctx.fillRect(bx + 22, by - 14, 12, 1.5);
-
-      /* Exhaust stack */
-      ctx.fillStyle = palette.inkStrong;
       ctx.fillRect(bx + 30, by - 27, 2.5, 7);
 
-      /* Open roll-cage cab + seated operator */
       ctx.strokeStyle = palette.inkStrong;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
@@ -1151,7 +1381,6 @@
       ctx.lineTo(bx + 19, by - 20);
       ctx.stroke();
 
-      /* Operator body, lever arm, hard hat */
       strokeDisc(ctx, bx + 11.5, by - 21.5, 2.1, palette.inkStrong);
       ctx.fillStyle = palette.accent;
       ctx.fillRect(bx + 9, by - 24.5, 5.2, 1.8);
@@ -1161,21 +1390,18 @@
       ctx.moveTo(bx + 11.5, by - 19);
       ctx.lineTo(bx + 11.5, by - 12);
       ctx.stroke();
-      var lever = Math.sin(time * 5) * 1.6;
       ctx.lineWidth = 1.3;
       ctx.beginPath();
       ctx.moveTo(bx + 11.5, by - 17);
-      ctx.lineTo(bx + 17, by - 15 + lever);
+      ctx.lineTo(bx + 17, by - 15 + Math.sin(time * 5) * 1.6);
       ctx.stroke();
 
-      /* Push arm & curved steel front blade */
       ctx.strokeStyle = palette.inkStrong;
       ctx.lineWidth = 2.0;
       ctx.beginPath();
       ctx.moveTo(bx + 34, by - 7);
       ctx.lineTo(bx + 46, by - 6 + bladeDrop);
       ctx.stroke();
-
       ctx.fillStyle = palette.inkStrong;
       ctx.fillRect(bx + 46, by - 17 + bladeDrop, 4, 15);
       ctx.fillStyle = palette.accent;
@@ -1184,78 +1410,80 @@
     }
 
     function drawCar(car) {
-      var x = car.x;
-      var baseY = roadY;
+      if (car.state === 'wait') return;
       var bodyW = car.kind === 'van' ? 40 : (car.kind === 'sedan' ? 34 : 28);
       var bodyH = car.kind === 'van' ? 11 : 7;
-      var bounce = Math.sin(car.phase * 2) * 0.4;
-      var bodyY = baseY - 3 - bodyH + bounce;
+      var bounce = car.state === 'drive' ? Math.sin(car.wheelPh * 2) * 0.4 : 0;
+      var cx = car.x + bodyW * 0.5;
+      var cy = roadY - 3 - bodyH * 0.5 + car.yOff + bounce;
 
       ctx.save();
+      if (typeof ctx.translate === 'function') {
+        ctx.translate(cx, cy);
+        if (car.angle && typeof ctx.rotate === 'function') ctx.rotate(car.angle);
+        ctx.translate(-cx, -cy);
+      }
+
+      var x = car.x;
+      var bodyY = cy - bodyH * 0.5;
       ctx.fillStyle = car.kind === 'van' ? palette.accent : palette.inkStrong;
       ctx.fillRect(x, bodyY, bodyW, bodyH);
 
-      /* Roof & cabin windows */
       if (car.kind === 'van') {
         ctx.fillStyle = palette.bg;
-        ctx.fillRect(car.dir > 0 ? x + bodyW - 10 : x + 2, bodyY + 2, 8, 4.5);
+        ctx.fillRect(x + bodyW - 10, bodyY + 2, 8, 4.5);
         ctx.fillStyle = palette.inkStrong;
-        ctx.fillRect(car.dir > 0 ? x + 4 : x + 16, bodyY + 3, 18, 2);
+        ctx.fillRect(x + 4, bodyY + 3, 18, 2);
       } else {
-        var roofX = x + 6;
-        var roofW = bodyW - 12;
         ctx.fillStyle = palette.inkStrong;
-        ctx.fillRect(roofX, bodyY - 5, roofW, 5);
+        ctx.fillRect(x + 6, bodyY - 5, bodyW - 12, 5);
         ctx.fillStyle = palette.bg;
-        ctx.fillRect(roofX + 2, bodyY - 4, roofW - 4, 3.2);
+        ctx.fillRect(x + 8, bodyY - 4, bodyW - 16, 3.2);
       }
 
-      /* Headlight and taillight */
       ctx.fillStyle = palette.warn;
-      ctx.fillRect(car.dir > 0 ? x + bodyW - 2 : x, bodyY + 2, 2.2, 2.2);
+      ctx.fillRect(x + bodyW - 2, bodyY + 2, 2.2, 2.2);
       ctx.fillStyle = palette.accent;
-      ctx.fillRect(car.dir > 0 ? x : x + bodyW - 2, bodyY + 2, 2.2, 2.2);
+      ctx.fillRect(x, bodyY + 2, 2.2, 2.2);
 
-      /* Spinning wheels */
-      var w1 = x + 7;
-      var w2 = x + bodyW - 7;
-      var wheels = [w1, w2];
+      var wheels = [x + 7, x + bodyW - 7];
       for (var i = 0; i < wheels.length; i += 1) {
-        strokeDisc(ctx, wheels[i], baseY - 2.6, 3.0, palette.inkStrong);
-        strokeDisc(ctx, wheels[i], baseY - 2.6, 1.3, palette.bg);
-        var sx = Math.cos(car.phase * car.dir) * 2.1;
-        var sy = Math.sin(car.phase * car.dir) * 2.1;
+        strokeDisc(ctx, wheels[i], bodyY + bodyH + 0.4, 3.0, palette.inkStrong);
+        strokeDisc(ctx, wheels[i], bodyY + bodyH + 0.4, 1.3, palette.bg);
+        var sx = Math.cos(car.wheelPh) * 2.1;
+        var sy = Math.sin(car.wheelPh) * 2.1;
         ctx.strokeStyle = palette.inkStrong;
         ctx.lineWidth = 0.8;
         ctx.beginPath();
-        ctx.moveTo(wheels[i] - sx, baseY - 2.6 - sy);
-        ctx.lineTo(wheels[i] + sx, baseY - 2.6 + sy);
+        ctx.moveTo(wheels[i] - sx, bodyY + bodyH + 0.4 - sy);
+        ctx.lineTo(wheels[i] + sx, bodyY + bodyH + 0.4 + sy);
         ctx.stroke();
       }
       ctx.restore();
     }
 
     function drawCyclist() {
+      if (cyclist.state === 'wait') return;
       var x = cyclist.x;
-      var by = 257;
+      var by = 257 + cyclist.yOff;
+      ctx.save();
+      if (cyclist.angle && typeof ctx.translate === 'function' && typeof ctx.rotate === 'function') {
+        ctx.translate(x, by - 10);
+        ctx.rotate(cyclist.angle);
+        ctx.translate(-x, -(by - 10));
+      }
+
       var w1 = x - 8;
       var w2 = x + 8;
-
-      ctx.save();
-      /* Wheels */
       ctx.strokeStyle = palette.inkStrong;
       ctx.lineWidth = 1.2;
       for (var i = 0; i < 2; i += 1) {
         var wx = i === 0 ? w1 : w2;
         ctx.beginPath();
-        if (typeof ctx.arc === 'function') {
-          ctx.arc(wx, by - 4, 4.2, 0, Math.PI * 2);
-        } else {
-          ctx.strokeRect(wx - 4, by - 8, 8, 8);
-        }
+        if (typeof ctx.arc === 'function') ctx.arc(wx, by - 4, 4.2, 0, Math.PI * 2);
+        else ctx.strokeRect(wx - 4, by - 8, 8, 8);
         ctx.stroke();
       }
-      /* Frame */
       ctx.strokeStyle = palette.accent;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -1268,7 +1496,6 @@
       ctx.lineTo(x + 4, by - 10);
       ctx.stroke();
 
-      /* Articulated rider pedaling with IK knees */
       var pedX = x - 1 + Math.cos(cyclist.phase) * 2.8;
       var pedY = by - 4 + Math.sin(cyclist.phase) * 2.8;
       var pedX2 = x - 1 - Math.cos(cyclist.phase) * 2.8;
@@ -1305,20 +1532,16 @@
       var dx = ownerX + ownerDir * 14;
       var dy = sidewalkY;
       var leg = Math.sin(phase * 2.2) * 2.4;
-
       ctx.save();
-      /* Leash */
       ctx.strokeStyle = palette.accent;
       ctx.lineWidth = 0.8;
       ctx.beginPath();
       ctx.moveTo(ownerHandX, ownerHandY);
       ctx.lineTo(dx + ownerDir * 2.5, dy - 6.2);
       ctx.stroke();
-      /* Body, head, tail */
       ctx.fillStyle = palette.inkStrong;
       ctx.fillRect(dx - 4.2, dy - 6.4, 8.4, 3.2);
       ctx.fillRect(ownerDir > 0 ? dx + 2.5 : dx - 5.5, dy - 8.4, 3.2, 2.8);
-      /* Animated legs */
       ctx.strokeStyle = palette.inkStrong;
       ctx.lineWidth = 1.1;
       ctx.beginPath();
@@ -1326,11 +1549,53 @@
       ctx.lineTo(dx - 3 + leg, dy);
       ctx.moveTo(dx + 3, dy - 3.5);
       ctx.lineTo(dx + 3 - leg, dy);
-      /* Wagging tail */
       ctx.moveTo(dx - ownerDir * 4.2, dy - 6.2);
       ctx.lineTo(dx - ownerDir * 6.5, dy - 8.4 + Math.sin(time * 12) * 1.4);
       ctx.stroke();
       ctx.restore();
+    }
+
+    function drawPitBack() {
+      /* Open dark shaft between v0.12.0 and v0.13.0 */
+      ctx.fillStyle = palette.pitBg;
+      ctx.fillRect(pitLeft, sidewalkY - 1, pitRight - pitLeft, pitBottom - (sidewalkY - 1));
+      /* Wooden escape ladder against left wall inside pit */
+      ctx.strokeStyle = palette.wood;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(pitLeft + 5, sidewalkY - 2);
+      ctx.lineTo(pitLeft + 5, pitBottom - 1);
+      ctx.moveTo(pitLeft + 11, sidewalkY - 2);
+      ctx.lineTo(pitLeft + 11, pitBottom - 1);
+      for (var ly = sidewalkY + 4; ly < pitBottom - 2; ly += 6) {
+        ctx.moveTo(pitLeft + 5, ly);
+        ctx.lineTo(pitLeft + 11, ly);
+      }
+      ctx.stroke();
+    }
+
+    function drawPitRimAndSign() {
+      /* Timber shoring planks lining both shaft walls */
+      ctx.fillStyle = palette.wood;
+      ctx.fillRect(pitLeft - 2, sidewalkY - 2, 4, pitBottom - sidewalkY + 2);
+      ctx.fillRect(pitRight - 2, sidewalkY - 2, 4, pitBottom - sidewalkY + 2);
+      /* Striped caution curb rim on left/right edges */
+      for (var c = 0; c < 3; c += 1) {
+        ctx.fillStyle = c % 2 === 0 ? palette.accent : palette.inkStrong;
+        ctx.fillRect(pitLeft - 12 + c * 4, sidewalkY - 3, 4, 3);
+        ctx.fillRect(pitRight + c * 4, sidewalkY - 3, 4, 3);
+      }
+      /* Warning sign & cones beside pit */
+      ctx.fillStyle = palette.accent;
+      ctx.fillRect(pitLeft - 6, sidewalkY - 6, 4, 6);
+      ctx.fillRect(pitRight + 2, sidewalkY - 6, 4, 6);
+      ctx.fillStyle = palette.inkStrong;
+      ctx.fillRect(pitLeft - 11, sidewalkY - 16, 2, 16);
+      ctx.fillStyle = palette.warn;
+      ctx.fillRect(pitLeft - 15, sidewalkY - 22, 10, 8);
+      ctx.fillStyle = palette.pitBg;
+      ctx.fillRect(pitLeft - 11, sidewalkY - 20, 2, 3);
+      ctx.fillRect(pitLeft - 11, sidewalkY - 16, 2, 1);
     }
 
     function drawTripod(tx) {
@@ -1361,7 +1626,7 @@
         ctx.fillRect(gx, 14, 2, 1);
       }
 
-      /* Tiny gliding sky birds over the peaceful district */
+      /* Tiny gliding sky birds */
       ctx.strokeStyle = palette.inkMuted;
       ctx.lineWidth = 1.1;
       for (var bi = 0; bi < birds.length; bi += 1) {
@@ -1374,13 +1639,13 @@
         ctx.stroke();
       }
 
-      /* Pre-baked halftone skyline plates */
+      /* Crisp pixel-art skyline plate */
       if (plates.skyline) {
+        if ('imageSmoothingEnabled' in ctx) ctx.imageSmoothingEnabled = false;
         ctx.drawImage(plates.skyline, 0, 0, W, H);
       }
 
-      /* Shops, awnings, trees, lamps, site arch, and barrier */
-      drawTownDetails();
+      drawDynamicTownDetails();
       drawSteelFrameAndCrane(activeId === 'v0-13-0');
       drawScaffoldAndDirtMound(activeId === 'v0-14-0');
 
@@ -1389,11 +1654,11 @@
         var scanY = sidewalkY - 10 - ((time * 32) % 180);
         ctx.fillStyle = palette.accent;
         ctx.globalAlpha = 0.58;
-        ctx.fillRect(832, scanY, 98, 1.5);
+        ctx.fillRect(832, scanY, 102, 1.5);
         ctx.globalAlpha = 1;
       }
 
-      /* Chimney and bulldozer exhaust smoke puffs */
+      /* Chimney and bulldozer smoke puffs */
       for (var sm = 0; sm < smoke.length; sm += 1) {
         var pf = smoke[sm];
         ctx.fillStyle = palette.inkMuted;
@@ -1403,16 +1668,19 @@
       }
       ctx.globalAlpha = 1;
 
-      /* Sidewalk baseline + peaceful foreground road strip */
+      /* Sidewalk & peaceful road (cut open across pit hole x=438..476) */
       ctx.fillStyle = palette.outline;
-      ctx.fillRect(16, sidewalkY, W - 32, 1.5);
-      ctx.fillRect(16, roadY + 1, 434, 1.2);
+      ctx.fillRect(16, sidewalkY, pitLeft - 16, 1.5);
+      ctx.fillRect(pitRight, sidewalkY, W - 16 - pitRight, 1.5);
+      ctx.fillRect(16, roadY + 1, pitLeft - 16, 1.2);
       ctx.fillStyle = palette.inkMuted;
       ctx.globalAlpha = 0.28;
-      for (var rx = 24; rx < 444; rx += 18) {
+      for (var rx = 24; rx < pitLeft - 8; rx += 18) {
         ctx.fillRect(rx, roadY - 7, 9, 1);
       }
       ctx.globalAlpha = 1;
+
+      drawPitBack();
 
       /* Peaceful townspeople on sidewalk */
       for (var ci = 0; ci < civilians.length; ci += 1) {
@@ -1433,30 +1701,27 @@
         }
       }
 
-      /* Stair climbers on v0.13.0 tower & v0.14.0 scaffold stairs */
+      /* Stair climbers on skyscraper & scaffold stairs */
       for (var cl = 0; cl < climbers.length; cl += 1) {
         var cm = climbers[cl];
         var pt = samplePolyline(cm.path, cm.u);
         var cDir = (pt.dx * cm.dir) >= 0 ? 1 : -1;
         drawArticulatedPerson(ctx, {
-          x: pt.x,
-          y: pt.y,
-          dir: cDir,
-          pose: 'climb',
-          phase: pt.dist * 0.45,
-          hardHat: cm.hardHat,
-          vest: cm.vest,
-          scale: 0.92,
+          x: pt.x, y: pt.y, dir: cDir, pose: 'climb', phase: pt.dist * 0.45, hardHat: cm.hardHat, vest: cm.vest, scale: 0.92,
         }, palette);
       }
 
-      /* Steelworkers hammering and welding on upper decks */
+      /* Hammering builder hitting copper rivet (581, 86) & welder touching gusset (581, 111) */
       drawArticulatedPerson(ctx, {
-        x: 572, y: 96, dir: 1, pose: 'hammer', phase: time * 5.2, hardHat: true, vest: true, scale: 0.94,
+        x: 568, y: 96, dir: 1, pose: 'hammer', phase: time * 4.8, hardHat: true, vest: true, scale: 0.94,
       }, palette);
       drawArticulatedPerson(ctx, {
-        x: 562, y: 122, dir: 1, pose: 'weld', phase: time * 4.4, hardHat: true, scale: 0.94,
+        x: 571, y: 122, dir: 1, pose: 'weld', phase: time * 4.2, targetX: 581, targetY: 111, hardHat: true, scale: 0.94,
       }, palette);
+      /* Flickering weld arc dot right on gusset */
+      if (Math.sin(time * 38) > -0.25) {
+        strokeDisc(ctx, 581, 111, 1.8, palette.warn);
+      }
 
       /* Two builders carrying a shared copper steel beam along v0.13.0 ground */
       var p1 = drawArticulatedPerson(ctx, {
@@ -1471,32 +1736,50 @@
       /* Bulldozer and shoveler at v0.14.0 earthworks */
       drawBulldozer();
       drawArticulatedPerson(ctx, {
-        x: 794, y: sidewalkY, dir: -1, pose: 'shovel', phase: time * 3.1, hardHat: true, vest: true, scale: 0.94,
+        x: 804, y: sidewalkY, dir: -1, pose: 'shovel', phase: time * 3.1, hardHat: true, vest: true, scale: 0.94,
       }, palette);
 
-      /* Architects and surveying tripod at Future lot */
+      /* Stationary surveyor behind tripod + naturally walking/pausing architect at Future lot */
       drawTripod(824);
       drawArticulatedPerson(ctx, {
-        x: 814, y: sidewalkY, dir: 1, pose: 'survey', phase: time * 1.4, hat: 'cap', scale: 0.94,
+        x: 814, y: sidewalkY, dir: 1, pose: 'survey', moving: false, phase: time * 1.2, hat: 'cap', scale: 0.94,
       }, palette);
       drawArticulatedPerson(ctx, {
-        x: 874 + Math.sin(time * 0.6) * 20,
-        y: sidewalkY,
-        dir: Math.cos(time * 0.6) >= 0 ? 1 : -1,
-        pose: 'survey',
-        phase: time * 1.8,
-        blueprint: true,
-        hardHat: true,
-        scale: 0.94,
+        x: architect.x, y: sidewalkY, dir: architect.dir, pose: 'survey', moving: architect.moving, phase: architect.phase, blueprint: true, hardHat: true, scale: 0.94,
       }, palette);
 
-      /* Cyclist & peaceful cars in foreground lane */
+      /* Clip falling entities strictly above pitBottom so nothing pokes below the hole floor */
+      ctx.save();
+      if (typeof ctx.rect === 'function' && typeof ctx.clip === 'function') {
+        ctx.beginPath();
+        ctx.rect(0, 0, W, pitBottom);
+        ctx.clip();
+      }
+      if (pitWalker.state !== 'pitWait') {
+        var pwPose = pitWalker.state === 'pitFall' ? 'flail' : (pitWalker.state === 'pitClimb' ? 'climb' : 'walk');
+        drawArticulatedPerson(ctx, {
+          x: pitWalker.x,
+          y: pitWalker.y,
+          dir: pitWalker.state === 'pitClimb' ? -1 : pitWalker.dir,
+          pose: pwPose,
+          phase: pitWalker.phase,
+          moving: true,
+          hat: 'cap',
+          scale: 0.94,
+        }, palette);
+      }
       drawCyclist();
       for (var ca = 0; ca < cars.length; ca += 1) {
         drawCar(cars[ca]);
       }
+      ctx.restore();
 
-      /* Hammer/welding sparks & bulldozer gravel dust */
+      /* Solid ground earth mask below pit floor */
+      ctx.fillStyle = palette.bg;
+      ctx.fillRect(0, pitBottom, W, H - pitBottom);
+      drawPitRimAndSign();
+
+      /* Hammer/welding sparks & dust puffs */
       for (var si = 0; si < sparks.length; si += 1) {
         var sp = sparks[si];
         ctx.fillStyle = sp.hot ? palette.accent : palette.warn;
@@ -1520,7 +1803,7 @@
         if (isSel) {
           ctx.fillStyle = palette.accent;
           ctx.fillRect(lot.x, sidewalkY - 1, lot.w, 2.6);
-          ctx.globalAlpha = 0.22;
+          ctx.globalAlpha = 0.2;
           ctx.strokeStyle = palette.accent;
           ctx.lineWidth = 1;
           ctx.strokeRect(lot.x - 4, sidewalkY - lot.h - 6, lot.w + 8, lot.h + 5);
@@ -1528,7 +1811,7 @@
         }
         ctx.fillStyle = isSel ? palette.accent : palette.inkMuted;
         var txtW = lot.label.length * 6.5;
-        ctx.fillText(lot.label, center - txtW * 0.5, 290);
+        ctx.fillText(lot.label, center - txtW * 0.5, 292);
       }
 
       ctx.restore();
@@ -1552,7 +1835,6 @@
       rafId = window.requestAnimationFrame(frame);
     }
 
-    /* Click directly on any building lot to switch its milestone panel. */
     if (canvas) {
       canvas.addEventListener('click', function (e) {
         if (typeof canvas.getBoundingClientRect !== 'function') return;

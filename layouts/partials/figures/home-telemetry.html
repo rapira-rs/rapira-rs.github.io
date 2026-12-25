@@ -1,164 +1,136 @@
-<figure class="figure-study figure-telemetry" data-figure="home-telemetry" data-mode="summary" aria-label="Verified Rapira GCP benchmark measurements">
+<figure class="figure-study figure-telemetry sim-figure" data-figure="home-telemetry" data-sim="bench-telemetry" data-mode="hello" aria-label="Verified Rapira GCP benchmark statistics per workload">
   <div class="pin-header">
     <div class="pin-tabs" role="tablist" aria-label="Benchmark workload">
-      <button type="button" class="pin-tab" role="tab" data-figure-mode="summary" aria-selected="true">Summary</button>
-      <button type="button" class="pin-tab" role="tab" data-figure-mode="http" aria-selected="false">HTTP &amp; gRPC</button>
-      <button type="button" class="pin-tab" role="tab" data-figure-mode="app" aria-selected="false">Web &amp; DB</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="hello" aria-selected="true">HTTP Hello</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="static" aria-selected="false">HTTP Static</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="grpc" aria-selected="false">gRPC</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="web" aria-selected="false">Web App</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="db" aria-selected="false">PostgreSQL</button>
     </div>
-    <p class="pin-caption tabular">
-      <span class="m-summary">GCP c3d-highcpu-16 · 8 AMD EPYC Genoa cores · SMT off · PHP 8.6.1 PGO</span>
-      <span class="m-http">wrk2 (1,000 conns) &amp; h2load (100x100 streams) · 2x c3d-highcpu-8 loaders</span>
-      <span class="m-app">Web app &amp; PostgreSQL 18.6 (c3d-highcpu-8 DB host) · 3-round medians</span>
-    </p>
+    <p class="pin-caption tabular">GCP c3d-highcpu-16 · 8 AMD EPYC Genoa cores · SMT off · PHP 8.6.1 PGO</p>
   </div>
 
-  <div class="mode-panel m-summary">
-    <div class="pin-chart-scroll">
-      <div class="pin-chart" role="table" aria-label="Rapira multi-workload GCP benchmark summary">
-        <div class="pin-row pin-head" role="row">
-          <span role="columnheader">Workload</span>
-          <span role="columnheader">Capacity (req/s)</span>
-          <span role="columnheader" class="col-right">p99 (rate)</span>
-          <span role="columnheader" class="col-right">RSS</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">HTTP static</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-b-static"></span></span><span class="pin-num tabular">473,185</span></span>
-          <span class="tabular col-right" role="cell">3.02 ms</span>
-          <span class="tabular col-right" role="cell">66.4 MiB</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">HTTP hello</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-b-hello"></span></span><span class="pin-num tabular">469,824</span></span>
-          <span class="tabular col-right" role="cell">3.82 ms</span>
-          <span class="tabular col-right" role="cell">68.2 MiB</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">gRPC unary (h2c)</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-grpc"></span></span><span class="pin-num tabular">164,071</span></span>
-          <span class="tabular col-right" role="cell">5.37 ms</span>
-          <span class="tabular col-right" role="cell">81.6 MiB</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">Web app</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-web"></span></span><span class="pin-num tabular">97,590</span></span>
-          <span class="tabular col-right" role="cell">1.98 ms</span>
-          <span class="tabular col-right" role="cell">173.5 MiB</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">PostgreSQL (Fibers)</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-dbfiber"></span></span><span class="pin-num tabular">51,390</span></span>
-          <span class="tabular col-right" role="cell">2.54 ms</span>
-          <span class="tabular col-right" role="cell">74.7 MiB</span>
-        </div>
-      </div>
+  <div class="sim-stage">
+    <div class="sim-hud">
+      <span class="sim-hud-item">
+        <span class="m-hello">HTTP/1.1 hello · wrk2 (1,000 conns, 2x c3d-highcpu-8 loaders)</span>
+        <span class="m-static">HTTP/1.1 static middleware · wrk2 (1,000 conns, 2x loaders)</span>
+        <span class="m-grpc">gRPC unary echo (h2c) · h2load (100x100 streams, 2x loaders)</span>
+        <span class="m-web">Mixed HTTP web app · 6 routes, compress + static middleware</span>
+        <span class="m-db">PostgreSQL 18.6 · c3d-highcpu-8 DB host · db, queries &amp; fortunes</span>
+      </span>
+      <span class="sim-hud-item tabular">0 errors · 3-round median · run 20261221T202144Z</span>
     </div>
-    <p class="vis-caption tabular">Run 20261221T202144Z (v0.12.0-nightly.383f840, europe-west4-a, collocated gVNIC). Capacity is 3-round median; p99 and RSS come from fixed-rate cells.</p>
+    <canvas class="sim-canvas sim-canvas-bench" width="960" height="236" aria-hidden="true"></canvas>
   </div>
 
-  <div class="mode-panel m-http">
-    <div class="pin-chart-scroll">
-      <div class="pin-chart" role="table" aria-label="Rapira HTTP and gRPC GCP benchmark results">
-        <div class="pin-row pin-head" role="row">
-          <span role="columnheader">Workload</span>
-          <span role="columnheader">Capacity (req/s)</span>
-          <span role="columnheader" class="col-right">p99 (rate)</span>
-          <span role="columnheader" class="col-right">RSS</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">HTTP static (Dispatcher)</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-b-static"></span></span><span class="pin-num tabular">473,185</span></span>
-          <span class="tabular col-right" role="cell">3.02 ms</span>
-          <span class="tabular col-right" role="cell">66.4 MiB</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">HTTP hello (Dispatcher)</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-b-hello"></span></span><span class="pin-num tabular">469,824</span></span>
-          <span class="tabular col-right" role="cell">3.82 ms</span>
-          <span class="tabular col-right" role="cell">68.2 MiB</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">HTTP hello (Worker)</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-hwork"></span></span><span class="pin-num tabular">433,460</span></span>
-          <span class="tabular col-right" role="cell">3.84 ms</span>
-          <span class="tabular col-right" role="cell">75.5 MiB</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">HTTP hello + OTel</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-hotel"></span></span><span class="pin-num tabular">407,843</span></span>
-          <span class="tabular col-right" role="cell">4.14 ms</span>
-          <span class="tabular col-right" role="cell">84.0 MiB</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">gRPC unary (h2c)</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-grpc"></span></span><span class="pin-num tabular">164,071</span></span>
-          <span class="tabular col-right" role="cell">5.37 ms</span>
-          <span class="tabular col-right" role="cell">81.6 MiB</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">gRPC unary + OTel</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-grpco"></span></span><span class="pin-num tabular">158,911</span></span>
-          <span class="tabular col-right" role="cell">5.83 ms</span>
-          <span class="tabular col-right" role="cell">99.8 MiB</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">HTTP hello (Classic)</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-muted fill-b-hcls"></span></span><span class="pin-num tabular">84,976</span></span>
-          <span class="tabular col-right" role="cell">2.91 ms</span>
-          <span class="tabular col-right" role="cell">67.1 MiB</span>
-        </div>
+  <div class="mode-panel m-hello">
+    <div class="bench-stats">
+      <div class="mode-stat">
+        <span class="mode-stat-k">Peak capacity</span>
+        <span class="mode-stat-v tabular">469,824 req/s</span>
+      </div>
+      <div class="mode-stat">
+        <span class="mode-stat-k">Sustained p99</span>
+        <span class="mode-stat-v tabular">3.82 ms @ 200k/s</span>
+      </div>
+      <div class="mode-stat">
+        <span class="mode-stat-k">Memory RSS / PSS</span>
+        <span class="mode-stat-v tabular">68.2 / 61.5 MiB</span>
+      </div>
+      <div class="mode-stat">
+        <span class="mode-stat-k">Server CPU / Errors</span>
+        <span class="mode-stat-v tabular">42% · 0 errors</span>
       </div>
     </div>
-    <p class="vis-caption tabular">Rate stage targets: 200k req/s (hello), 150k req/s (static), 110k req/s (classic), 153k req/s (gRPC). Loader CPU reaches 81-94% on peak HTTP capacity.</p>
+    <p class="vis-caption tabular">Sustained stage runs 8 workers at 200k req/s; capacity runs 2 processes with Dispatcher at 95% server CPU (loader CPU 91%).</p>
   </div>
 
-  <div class="mode-panel m-app">
-    <div class="pin-chart-scroll">
-      <div class="pin-chart" role="table" aria-label="Rapira Web and PostgreSQL GCP benchmark results">
-        <div class="pin-row pin-head" role="row">
-          <span role="columnheader">Workload</span>
-          <span role="columnheader">Capacity (req/s)</span>
-          <span role="columnheader" class="col-right">p99 (rate)</span>
-          <span role="columnheader" class="col-right">RSS</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">Web app (Dispatcher)</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-b-webd"></span></span><span class="pin-num tabular">97,590</span></span>
-          <span class="tabular col-right" role="cell">1.98 ms</span>
-          <span class="tabular col-right" role="cell">173.5 MiB</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">Web app + OTel</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-webo"></span></span><span class="pin-num tabular">94,617</span></span>
-          <span class="tabular col-right" role="cell">2.01 ms</span>
-          <span class="tabular col-right" role="cell">187.1 MiB</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">Web app (Worker)</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-muted fill-b-webw"></span></span><span class="pin-num tabular">69,540</span></span>
-          <span class="tabular col-right" role="cell">1.99 ms</span>
-          <span class="tabular col-right" role="cell">137.8 MiB</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">PostgreSQL (Fibers)</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-b-dbf"></span></span><span class="pin-num tabular">51,390</span></span>
-          <span class="tabular col-right" role="cell">2.54 ms</span>
-          <span class="tabular col-right" role="cell">74.7 MiB</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">PostgreSQL (Dispatcher)</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-b-dbd"></span></span><span class="pin-num tabular">42,800</span></span>
-          <span class="tabular col-right" role="cell">2.56 ms</span>
-          <span class="tabular col-right" role="cell">86.4 MiB</span>
-        </div>
-        <div class="pin-row" role="row">
-          <span class="pin-lbl" role="cell">PostgreSQL (Worker)</span>
-          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-muted fill-b-dbw"></span></span><span class="pin-num tabular">41,790</span></span>
-          <span class="tabular col-right" role="cell">2.57 ms</span>
-          <span class="tabular col-right" role="cell">87.5 MiB</span>
-        </div>
+  <div class="mode-panel m-static">
+    <div class="bench-stats">
+      <div class="mode-stat">
+        <span class="mode-stat-k">Peak capacity</span>
+        <span class="mode-stat-v tabular">473,185 req/s</span>
+      </div>
+      <div class="mode-stat">
+        <span class="mode-stat-k">Sustained p99</span>
+        <span class="mode-stat-v tabular">3.03 ms @ 150k/s</span>
+      </div>
+      <div class="mode-stat">
+        <span class="mode-stat-k">Memory RSS / PSS</span>
+        <span class="mode-stat-v tabular">66.4 / 59.7 MiB</span>
+      </div>
+      <div class="mode-stat">
+        <span class="mode-stat-k">Server CPU / Errors</span>
+        <span class="mode-stat-v tabular">45% · 0 errors</span>
       </div>
     </div>
-    <p class="vis-caption tabular">Rate stage targets: 34k req/s (web), 32k req/s (PostgreSQL). Fiber capacity saturates the PostgreSQL host at 96% CPU.</p>
+    <p class="vis-caption tabular">Static middleware serves the hello app root with 8 workers at 150k req/s sustained; capacity hits 95% server CPU and 93% loader CPU.</p>
+  </div>
+
+  <div class="mode-panel m-grpc">
+    <div class="bench-stats">
+      <div class="mode-stat">
+        <span class="mode-stat-k">Peak capacity</span>
+        <span class="mode-stat-v tabular">164,071 req/s</span>
+      </div>
+      <div class="mode-stat">
+        <span class="mode-stat-k">Sustained p99</span>
+        <span class="mode-stat-v tabular">5.37 ms @ 153k/s</span>
+      </div>
+      <div class="mode-stat">
+        <span class="mode-stat-k">Memory RSS / PSS</span>
+        <span class="mode-stat-v tabular">81.6 / 74.9 MiB</span>
+      </div>
+      <div class="mode-stat">
+        <span class="mode-stat-k">Server CPU / Errors</span>
+        <span class="mode-stat-v tabular">48% · 0 errors</span>
+      </div>
+    </div>
+    <p class="vis-caption tabular">Calls EchoService/Echo over h2c with 8 workers at 153k req/s sustained; capacity runs 2 processes at 70% server CPU.</p>
+  </div>
+
+  <div class="mode-panel m-web">
+    <div class="bench-stats">
+      <div class="mode-stat">
+        <span class="mode-stat-k">Peak capacity</span>
+        <span class="mode-stat-v tabular">97,590 req/s</span>
+      </div>
+      <div class="mode-stat">
+        <span class="mode-stat-k">Sustained p99</span>
+        <span class="mode-stat-v tabular">1.98 ms @ 34k/s</span>
+      </div>
+      <div class="mode-stat">
+        <span class="mode-stat-k">Memory RSS / PSS</span>
+        <span class="mode-stat-v tabular">173.5 / 166.9 MiB</span>
+      </div>
+      <div class="mode-stat">
+        <span class="mode-stat-k">Server CPU / Errors</span>
+        <span class="mode-stat-v tabular">28% · 0 errors</span>
+      </div>
+    </div>
+    <p class="vis-caption tabular">Mixed 6-route HTTP workload with compression and static middleware at 34k req/s sustained; capacity runs 2 processes at 74% server CPU.</p>
+  </div>
+
+  <div class="mode-panel m-db">
+    <div class="bench-stats">
+      <div class="mode-stat">
+        <span class="mode-stat-k">Peak capacity</span>
+        <span class="mode-stat-v tabular">51,390 req/s</span>
+      </div>
+      <div class="mode-stat">
+        <span class="mode-stat-k">Sustained p99</span>
+        <span class="mode-stat-v tabular">2.54 ms @ 32k/s</span>
+      </div>
+      <div class="mode-stat">
+        <span class="mode-stat-k">Memory RSS / PSS</span>
+        <span class="mode-stat-v tabular">74.7 / 67.4 MiB</span>
+      </div>
+      <div class="mode-stat">
+        <span class="mode-stat-k">Server / DB CPU</span>
+        <span class="mode-stat-v tabular">37% / 66% · 0 err</span>
+      </div>
+    </div>
+    <p class="vis-caption tabular">32 pooled Fibers over ext-pgsql at 32k req/s sustained; capacity saturates the PostgreSQL 18.6 host at 96% CPU.</p>
   </div>
 </figure>

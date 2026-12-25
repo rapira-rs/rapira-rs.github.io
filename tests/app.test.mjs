@@ -866,14 +866,21 @@ test('home-sim.js toggles sapi/rapira, handles replay, respects reduced motion, 
 
   h.run(HOME_SIM_JS);
   assert.equal(record.rafCalls, 0, 'reduced motion must not start requestAnimationFrame loop');
+  assert.ok(record.texts.includes('PROXY / LB'), 'sapi mode shows PROXY / LB');
+  assert.ok(!record.texts.includes('PROXY / IPC'), 'sapi mode omits PROXY / IPC');
+  assert.ok(!record.texts.includes('DIRECT C ABI'), 'sapi mode omits DIRECT C ABI');
 
   // Toggle to rapira
+  record.texts.length = 0;
   rapiraBtn.click();
   assert.equal(fig.dataset.mode, 'rapira');
   assert.equal(rapiraBtn.getAttribute('aria-selected'), 'true');
   assert.equal(sapiBtn.getAttribute('aria-selected'), 'false');
   assert.match(h.liveStatus.textContent, /Rapira/);
   assert.equal(record.sfx.at(-1), 'rise');
+  assert.ok(record.texts.includes('PROXY / LB'), 'rapira mode shows PROXY / LB');
+  assert.ok(!record.texts.includes('PROXY / IPC'), 'rapira mode omits PROXY / IPC');
+  assert.ok(!record.texts.includes('DIRECT C ABI'), 'rapira mode omits DIRECT C ABI');
 
   // Toggle back to sapi
   sapiBtn.click();
@@ -969,6 +976,8 @@ test('home-sim.js mode-lanes renders warrior trajectories, switches modes, redra
         if (name === '--bg-subtle') return 'light-dark(#dedcd6, #181714)';
         if (name === '--accent') return 'light-dark(#a8421a, #e87344)';
         if (name === '--ink-strong') return 'light-dark(#141311, #f5f3ef)';
+        if (name === '--tag-release-fg') return 'light-dark(#455c1c, #a5cc66)';
+        if (name === '--tag-grpc-fg') return 'light-dark(#0d5c75, #66c9e8)';
         return '';
       },
     };
@@ -999,6 +1008,7 @@ test('home-sim.js mode-lanes renders warrior trajectories, switches modes, redra
   h.run(HOME_SIM_JS);
   assert.ok(assignedColors.every((c) => !c.includes('light-dark(')));
   assert.ok(texts.some((t) => t.includes('MULTI-RAPIER')));
+  assert.ok(texts.every((t) => !t.toLowerCase().includes('frankenphp')));
 
   classicBtn.click();
   assert.equal(fig.dataset.mode, 'classic');
@@ -1011,6 +1021,85 @@ test('home-sim.js mode-lanes renders warrior trajectories, switches modes, redra
   const beforePageshow = csReads;
   h.win.dispatchEvent({ type: 'pageshow' });
   assert.ok(csReads > beforePageshow, 'pageshow redraws mode-lanes canvas');
+});
+
+test('home-sim.js bench-telemetry renders per-workload GCP statistics without cross-protocol comparison', () => {
+  const assignedColors = [];
+  let texts = [];
+  let csReads = 0;
+  const noop = () => {};
+  const ctx = {
+    _fill: '', _stroke: '', lineWidth: 1, globalAlpha: 1, font: '',
+    set fillStyle(v) { this._fill = v; assignedColors.push(String(v)); },
+    get fillStyle() { return this._fill; },
+    set strokeStyle(v) { this._stroke = v; assignedColors.push(String(v)); },
+    get strokeStyle() { return this._stroke; },
+    save: noop, restore: noop, scale: noop, beginPath: noop, moveTo: noop, lineTo: noop,
+    stroke: noop, strokeRect: noop, fillRect: noop, drawImage: noop, setLineDash: noop,
+    fillText(t) { texts.push(String(t)); },
+  };
+  const h = createHarness({ reducedMotion: true });
+  h.win.getComputedStyle = () => {
+    csReads += 1;
+    return {
+      getPropertyValue(name) {
+        if (name === '--bg-subtle') return 'light-dark(#dedcd6, #181714)';
+        if (name === '--accent') return 'light-dark(#a8421a, #e87344)';
+        if (name === '--ink-strong') return 'light-dark(#141311, #f5f3ef)';
+        if (name === '--good') return 'light-dark(#1f7339, #5fd38d)';
+        if (name === '--warn') return 'light-dark(#8c500c, #e5a349)';
+        return '';
+      },
+    };
+  };
+
+  const fig = h.doc.createElement('figure');
+  fig.setAttribute('data-figure', 'home-telemetry');
+  fig.setAttribute('data-sim', 'bench-telemetry');
+  fig.setAttribute('data-mode', 'hello');
+  const tabs = h.doc.createElement('div');
+  tabs.setAttribute('role', 'tablist');
+  const buttons = {};
+  for (const mode of ['hello', 'static', 'grpc', 'web', 'db']) {
+    const btn = h.doc.createElement('button');
+    btn.setAttribute('data-figure-mode', mode);
+    btn.setAttribute('aria-selected', mode === 'hello' ? 'true' : 'false');
+    tabs.appendChild(btn);
+    buttons[mode] = btn;
+  }
+  const canvas = h.doc.createElement('canvas');
+  canvas.getContext = () => ctx;
+  fig.appendChild(tabs);
+  fig.appendChild(canvas);
+  h.body.appendChild(fig);
+
+  h.run(APP_JS);
+  h.run(HOME_SIM_JS);
+
+  assert.ok(assignedColors.every((c) => !c.includes('light-dark(')), 'bench-telemetry resolves light-dark() tokens');
+  assert.ok(texts.some((t) => t.includes('469,824')), 'hello tab shows its own peak throughput');
+  assert.ok(texts.every((t) => !/grpc|postgresql/i.test(t)), 'hello tab omits cross-protocol labels');
+
+  const expected = [
+    ['static', '473,185'],
+    ['grpc', '164,071'],
+    ['web', '97,590'],
+    ['db', '51,390'],
+  ];
+  for (const [mode, peak] of expected) {
+    texts = [];
+    buttons[mode].click();
+    assert.equal(fig.dataset.mode, mode);
+    assert.ok(texts.some((t) => t.includes(peak)), `${mode} tab shows peak ${peak}`);
+  }
+
+  const beforeTheme = csReads;
+  h.win.dispatchEvent({ type: 'rapira:theme-change' });
+  assert.ok(csReads > beforeTheme, 'theme change redraws bench-telemetry');
+
+  const beforePageshow = csReads;
+  h.win.dispatchEvent({ type: 'pageshow' });
+  assert.ok(csReads > beforePageshow, 'pageshow redraws bench-telemetry');
 });
 
 test('roadmap-sim.js switches milestone panels, handles hashes, resolves light-dark(), respects reduced motion, and degrades without canvas 2d', () => {

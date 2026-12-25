@@ -10,12 +10,12 @@
   <div class="sim-stage">
     <div class="sim-hud">
       <span class="sim-hud-item tabular">incoming: <strong class="sim-hud-val">same load</strong></span>
-      <span class="sim-hud-item tabular m-sapi">6 nodes · cpu <strong class="pin-bad">98%</strong> · ipc queue <strong class="pin-bad">saturated</strong></span>
-      <span class="sim-hud-item tabular m-rapira">2 nodes · cpu <strong class="pin-good">24%</strong> · c abi <strong class="pin-good">direct</strong></span>
+      <span class="sim-hud-item tabular m-sapi">6 nodes · cpu <strong class="pin-bad">98%</strong> · lb queue <strong class="pin-bad">saturated</strong></span>
+      <span class="sim-hud-item tabular m-rapira">2 nodes · cpu <strong class="pin-good">24%</strong> · lb queue <strong class="pin-good">calm</strong></span>
     </div>
     <canvas class="sim-canvas sim-canvas-load" width="960" height="296" aria-hidden="true"></canvas>
   </div>
 
-  <p class="sim-caption m-sapi" role="status"><span class="sim-stamp is-bad">OVERLOADED</span>Proxy hops, socket serialization, and per-request process churn saturate 6 nodes under peak load.</p>
-  <p class="sim-caption m-rapira" role="status"><span class="sim-stamp is-good">CALM · C ABI</span>One embedded Rust binary handles the same traffic across 2 quiet nodes with zero IPC hops.</p>
+  <p class="sim-caption m-sapi" role="status"><span class="sim-stamp is-bad">OVERLOADED</span>Slow workers back up the load balancer and saturate 6 nodes under peak load.</p>
+  <p class="sim-caption m-rapira" role="status"><span class="sim-stamp is-good">CALM</span>Traffic flows smoothly through the load balancer across 2 quiet nodes while 4 stay on standby.</p>
 </figure>

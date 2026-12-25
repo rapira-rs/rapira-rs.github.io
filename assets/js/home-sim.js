@@ -66,6 +66,9 @@
       bad: tok('--bad', '#b82924', '#f2544b'),
       warn: tok('--warn', '#8c500c', '#e5a349'),
       good: tok('--good', '#1f7339', '#5fd38d'),
+      sage: tok('--tag-release-fg', '#455c1c', '#a5cc66'),
+      slate: tok('--tag-grpc-fg', '#0d5c75', '#66c9e8'),
+      ochre: tok('--flame-1', '#d4b886', '#6b5230'),
       mono: tok('--font-cond', 'ui-monospace, monospace', 'ui-monospace, monospace'),
     };
   }
@@ -191,8 +194,8 @@
     return c;
   }
 
-  /* Bake vertical halftone IPC / proxy choke wall for the SAPI overload state. */
-  function bakeChokeWall(w, h, palette) {
+  /* Bake vertical halftone proxy / load-balancer pillar (congested vs calm pass-through). */
+  function bakeProxyWall(w, h, palette, hot) {
     var scale = 2;
     var c = makeOffscreen(w * scale, h * scale);
     if (!c || typeof c.getContext !== 'function') return null;
@@ -206,16 +209,26 @@
     for (var r = 0; r < rows; r += 1) {
       var py = r * pitch + pitch * 0.5;
       var offset = (r % 2 === 1) ? pitch * 0.5 : 0;
+      var inCalmGap = !hot && (Math.abs(py - 68) < 22 || Math.abs(py - 176) < 22);
       for (var col = 0; col < cols; col += 1) {
         var px = col * pitch + offset + pitch * 0.5;
         var edge = px < 3 || px > w - 3;
-        var stripe = ((r + col) % 4) < 2;
-        var lum = edge ? 0.85 : (stripe ? 0.34 : 0.09);
-        var j = 1 + hash2(col, r, 41) * 0.14;
+        var lum;
+        if (hot) {
+          var stripe = ((r + col) % 4) < 2;
+          lum = edge ? 0.85 : (stripe ? 0.34 : 0.09);
+        } else {
+          if (inCalmGap && !edge) {
+            lum = 0.08;
+          } else {
+            lum = edge ? 0.58 : (((r + col) % 3) === 0 ? 0.2 : 0.06);
+          }
+        }
+        var j = 1 + hash2(col, r, hot ? 41 : 67) * 0.14;
         var v = Math.max(0, Math.min(1, lum * j));
         var side = pitch * Math.min(1.05, Math.sqrt(v));
-        g.fillStyle = edge ? palette.bad : palette.inkStrong;
-        g.globalAlpha = edge ? 0.9 : v * 1.4;
+        g.fillStyle = edge ? (hot ? palette.bad : palette.good) : palette.inkStrong;
+        g.globalAlpha = edge ? (hot ? 0.9 : 0.72) : v * (hot ? 1.4 : 1.05);
         g.fillRect(px - side * 0.5, py - side * 0.5, side, side);
       }
     }
@@ -275,7 +288,8 @@
     var bladeH = 82;
     var plateActive = null;
     var plateStandby = null;
-    var wallPlate = null;
+    var wallHot = null;
+    var wallCalm = null;
     var mode = fig.dataset.mode === 'rapira' ? 'rapira' : 'sapi';
     var blend = mode === 'rapira' ? 1 : 0;
     var time = 0;
@@ -298,7 +312,8 @@
       palette = readPalette();
       plateActive = bakeServerPlate(bladeW, bladeH, palette, false);
       plateStandby = bakeServerPlate(bladeW, bladeH, palette, true);
-      wallPlate = bakeChokeWall(18, H - 56, palette);
+      wallHot = bakeProxyWall(18, H - 56, palette, true);
+      wallCalm = bakeProxyWall(18, H - 56, palette, false);
     }
 
     function resize() {
@@ -442,7 +457,7 @@
         ctx.fillRect(gx, H - 32, 2, 1);
       }
 
-      /* Direct C ABI clean guide lines in Rapira mode */
+      /* Calm laminar guide lines in Rapira mode */
       if (rapiraWeight > 0.05) {
         ctx.save();
         ctx.strokeStyle = palette.good;
@@ -483,14 +498,20 @@
       }
       ctx.globalAlpha = 1;
 
-      /* Proxy / IPC choke wall in SAPI mode */
-      if (sapiWeight > 0.03 && wallPlate) {
+      /* Proxy / LB pillar: congested in SAPI mode, calm pass-through in Rapira mode */
+      if (sapiWeight > 0.03 && wallHot) {
         ctx.save();
         ctx.globalAlpha = sapiWeight;
-        ctx.drawImage(wallPlate, 272, 28, 18, H - 56);
+        ctx.drawImage(wallHot, 272, 28, 18, H - 56);
         ctx.fillStyle = palette.bad;
         ctx.globalAlpha = sapiWeight * (0.22 + 0.14 * Math.sin(time * 9));
         ctx.fillRect(270, 32, 3, H - 64);
+        ctx.restore();
+      }
+      if (rapiraWeight > 0.03 && wallCalm) {
+        ctx.save();
+        ctx.globalAlpha = rapiraWeight;
+        ctx.drawImage(wallCalm, 272, 28, 18, H - 56);
         ctx.restore();
       }
 
@@ -552,11 +573,11 @@
       ctx.font = '500 11px ' + palette.mono;
       ctx.fillStyle = palette.inkMuted;
       ctx.fillText('HTTP TRAFFIC', 18, 22);
+      ctx.fillStyle = sapiWeight >= 0.5 ? palette.bad : palette.good;
+      ctx.fillText('PROXY / LB', 248, 22);
       if (sapiWeight > 0.35) {
         ctx.save();
         ctx.globalAlpha = sapiWeight;
-        ctx.fillStyle = palette.bad;
-        ctx.fillText('PROXY / IPC', 244, 22);
         ctx.fillStyle = palette.inkMuted;
         ctx.fillText('6 NODES · SATURATED', 548, 22);
         ctx.restore();
@@ -564,8 +585,6 @@
       if (rapiraWeight > 0.35) {
         ctx.save();
         ctx.globalAlpha = rapiraWeight;
-        ctx.fillStyle = palette.good;
-        ctx.fillText('DIRECT C ABI', 248, 22);
         ctx.fillStyle = palette.inkMuted;
         ctx.fillText('2 ACTIVE · 4 STANDBY', 546, 22);
         ctx.fillStyle = palette.good;
@@ -737,8 +756,8 @@
     return c;
   }
 
-  /* Bake a halftone training shield / target post mounted on the right edge. */
-  function bakeTargetPlate(w, h, palette) {
+  /* Bake a staggered halftone Frankenstein-style zombie target facing left. */
+  function bakeZombiePlate(w, h, palette, pose) {
     var scale = 2;
     var c = makeOffscreen(w * scale, h * scale);
     if (!c || typeof c.getContext !== 'function') return null;
@@ -746,23 +765,129 @@
     if (!g) return null;
     g.scale(scale, scale);
 
-    var pitch = 1.9;
+    var pitch = 1.55;
     var rows = Math.ceil(h / pitch);
     var cols = Math.ceil(w / pitch);
+    var isHit = pose === 'hit';
+    var ox = isHit ? 2.5 : 0;
+
     for (var r = 0; r < rows; r += 1) {
       var py = r * pitch + pitch * 0.5;
       var offset = (r % 2 === 1) ? pitch * 0.5 : 0;
       for (var col = 0; col < cols; col += 1) {
         var px = col * pitch + offset + pitch * 0.5;
-        if (px < 2 || px > w - 2 || py < 2 || py > h - 2) continue;
-        var edge = px < 4.2 || px > w - 4.2 || py < 4.2 || py > h - 4.2;
-        var bull = Math.abs(py - h * 0.5) < 3.6 && px < w - 5;
-        var lum = edge ? 0.92 : (bull ? 0.95 : 0.34);
-        var j = 1 + hash2(col, r, 71) * 0.14;
+        var lum = 0;
+        var color = palette.inkStrong;
+        var alphaCap = 1;
+
+        /* Flat-topped rectangular zombie head */
+        if (px >= 12 + ox && px <= 25 + ox && py >= 4 && py <= 13) {
+          var isHair = py <= (col % 2 === 0 ? 5.6 : 6.4);
+          var isBrow = py > 6.2 && py <= 7.4 && px <= 20 + ox;
+          var isEye = px >= 13.5 + ox && px <= 16.4 + ox && py >= 7.6 && py <= 9.6;
+          var isScar = px >= 19.2 + ox && px <= 22.8 + ox && py >= 8.0 && py <= 9.5;
+          var isMouth = px >= 12.6 + ox && px <= 17.5 + ox && py >= 11.2 && py <= 12.2;
+          if (isHair || isBrow || isScar || isMouth) {
+            lum = 0.94;
+            color = palette.inkStrong;
+          } else if (isEye) {
+            if (isHit) {
+              lum = 0.95;
+              color = palette.inkStrong;
+            } else {
+              lum = 0.95;
+              color = palette.warn;
+              alphaCap = 0.92;
+            }
+          } else {
+            lum = px < 19 + ox ? 0.9 : 0.62;
+            color = palette.sage;
+            alphaCap = palette.isLight ? 0.86 : 0.78;
+          }
+        }
+
+        /* Signature metallic neck bolts */
+        if (py >= 12.8 && py <= 15.2) {
+          var inNeck = px >= 15 + ox && px <= 22 + ox;
+          var inLeftBolt = px >= 9.5 + ox && px < 15 + ox;
+          var inRightBolt = px > 22 + ox && px <= 27.5 + ox;
+          if (inNeck) {
+            lum = Math.max(lum, 0.7);
+            color = palette.sage;
+            alphaCap = palette.isLight ? 0.86 : 0.78;
+          } else if (inLeftBolt || inRightBolt) {
+            var isTip = px <= 11.0 + ox || px >= 26.0 + ox;
+            lum = 0.96;
+            color = isTip ? palette.accent : palette.inkStrong;
+            alphaCap = 0.95;
+          }
+        }
+
+        /* Hunched tattered coat torso */
+        var leanShift = isHit ? (27 - py) * 0.14 : 0;
+        if (py >= 15 && py <= 27 && px >= 12.5 + leanShift && px <= 25.5 + leanShift) {
+          var isLapel = px >= 13 + leanShift && px <= 16.5 + leanShift && py <= 21;
+          var isHem = py > 24 && col % 2 === 0;
+          var isShirt = px >= 14 + leanShift && px <= 16 + leanShift && py >= 16 && py <= 20;
+          if (isShirt) {
+            lum = 0.78;
+            color = palette.inkStrong;
+            alphaCap = 0.9;
+          } else if (isLapel || isHem) {
+            lum = 0.9;
+            color = palette.inkStrong;
+            alphaCap = 0.95;
+          } else {
+            lum = px < 19 + leanShift ? 0.82 : 0.56;
+            color = palette.slate;
+            alphaCap = palette.isLight ? 0.86 : 0.78;
+          }
+        }
+
+        /* Outstretched arms reaching left (parallel shamble vs startled recoil) */
+        var a1 = isHit
+          ? distToSegment(px, py, 14 + ox * 0.6, 16.8, 5, 11.5)
+          : distToSegment(px, py, 14, 17.2, 3, 16.6);
+        var a2 = isHit
+          ? distToSegment(px, py, 15 + ox * 0.6, 19.6, 6.5, 15.6)
+          : distToSegment(px, py, 15, 20.6, 4.5, 20.6);
+        if (a1 < 1.85 || a2 < 1.7) {
+          var isHand = isHit ? px < 8.5 : px <= 6.8;
+          lum = Math.max(lum, isHand ? 0.92 : 0.8);
+          color = isHand ? palette.sage : palette.slate;
+          alphaCap = palette.isLight ? 0.86 : 0.78;
+        }
+
+        /* Lumbering bent legs & heavy platform boots */
+        var lFront = Math.min(
+          distToSegment(px, py, 16, 26.5, 14, 32),
+          distToSegment(px, py, 14, 32, 13, 37.5)
+        );
+        var lBack = Math.min(
+          distToSegment(px, py, 21, 26.5, 24, 32),
+          distToSegment(px, py, 24, 32, 25, 37.5)
+        );
+        if (lFront < 2.2) {
+          lum = Math.max(lum, 0.8);
+          color = py >= 35.5 ? palette.inkStrong : palette.slate;
+          alphaCap = py >= 35.5 ? 0.95 : (palette.isLight ? 0.86 : 0.78);
+        } else if (lBack < 2.2) {
+          lum = Math.max(lum, 0.72);
+          color = palette.inkStrong;
+          alphaCap = 0.92;
+        }
+        if (py >= 35.5 && py <= 38.2 && ((px >= 9.5 && px <= 15) || (px >= 22 && px <= 27.5))) {
+          lum = 0.96;
+          color = palette.inkStrong;
+          alphaCap = 0.96;
+        }
+
+        if (lum <= 0.04) continue;
+        var j = 1 + hash2(col, r, isHit ? 89 : 71) * 0.12;
         var v = Math.max(0, Math.min(1, lum * j));
         var side = pitch * Math.min(1.06, Math.sqrt(v));
-        g.fillStyle = bull ? palette.accent : palette.inkStrong;
-        g.globalAlpha = bull ? 0.95 : Math.min(1, v * 1.45);
+        g.fillStyle = color;
+        g.globalAlpha = Math.min(alphaCap, v * (palette.isLight ? 1.35 : 1.5));
         g.fillRect(px - side * 0.5, py - side * 0.5, side, side);
       }
     }
@@ -849,13 +974,15 @@
     var visible = true;
     var wReady = null;
     var wThrow = null;
-    var targetPlate = null;
+    var zShamble = null;
+    var zHit = null;
 
     function rebake() {
       palette = readPalette();
       wReady = bakeWarriorPlate(48, 38, palette, 'ready');
       wThrow = bakeWarriorPlate(48, 38, palette, 'throw');
-      targetPlate = bakeTargetPlate(18, 36, palette);
+      zShamble = bakeZombiePlate(34, 40, palette, 'shamble');
+      zHit = bakeZombiePlate(34, 40, palette, 'hit');
     }
 
     function resize() {
@@ -872,7 +999,8 @@
 
       var railL = 94;
       var railR = W - 22;
-      var targetX = railR - 14;
+      var zombieX = railR - 32;
+      var targetX = zombieX + 6;
       var handX = railL + 48;
       var flightSpan = targetX - handX;
       var laneCount = 4;
@@ -889,12 +1017,18 @@
           ctx.fillRect(gx, cy, 2, 1);
         }
 
-        /* Halftone target shield mounted on the right edge */
-        if (targetPlate) {
-          ctx.drawImage(targetPlate, targetX - 2, cy - 18, 18, 36);
-        }
-
         if (mode === 'classic') {
+          var period = 2.6;
+          var ph = ((time + i * 0.62) % period) / period;
+          var isForging = ph < 0.38;
+          var cHit = ph >= 0.86;
+          var zSpriteC = cHit ? zHit : zShamble;
+          if (zSpriteC) {
+            var cSwayX = cHit ? 3.2 : Math.sin(time * 3.4 + i * 1.7) * 1.3;
+            var cSwayY = cHit ? 0 : Math.cos(time * 3.4 + i * 1.7) * 0.6;
+            ctx.drawImage(zSpriteC, zombieX + cSwayX, cy - 20 + cSwayY, 34, 40);
+          }
+
           /* Queued waiting request pips behind warrior */
           for (var q = 0; q < 3; q += 1) {
             ctx.fillStyle = palette.warn;
@@ -903,9 +1037,6 @@
           }
           ctx.globalAlpha = 1;
 
-          var period = 2.6;
-          var ph = ((time + i * 0.62) % period) / period;
-          var isForging = ph < 0.38;
           var wSprite = isForging ? wReady : wThrow;
           if (wSprite) {
             ctx.drawImage(wSprite, railL + 2, cy - 19, 48, 38);
@@ -939,19 +1070,27 @@
             drawBurstCross(ctx, targetX, cy - 2, 5.5, palette.warn, fade * 0.9);
           }
         } else if (mode === 'worker') {
+          var wPeriod = 1.45;
+          var wph = ((time + i * 0.36) % wPeriod) / wPeriod;
+          var wt = wph >= 0.16 ? (wph - 0.16) / 0.84 : 0;
+          var wHit = wph >= 0.16 && wt >= 0.82;
+          var zSpriteW = wHit ? zHit : zShamble;
+          if (zSpriteW) {
+            var wSwayX = wHit ? 3.2 : Math.sin(time * 3.4 + i * 1.7) * 1.3;
+            var wSwayY = wHit ? 0 : Math.cos(time * 3.4 + i * 1.7) * 0.6;
+            ctx.drawImage(zSpriteW, zombieX + wSwayX, cy - 20 + wSwayY, 34, 40);
+          }
+
           /* Persistent green armed bar at left of warrior */
           ctx.fillStyle = palette.good;
           ctx.fillRect(railL - 2, cy - 12, 3.5, 24);
 
-          var wPeriod = 1.45;
-          var wph = ((time + i * 0.36) % wPeriod) / wPeriod;
           var wPose = wph < 0.16 ? wReady : wThrow;
           if (wPose) {
             ctx.drawImage(wPose, railL + 2, cy - 19, 48, 38);
           }
 
           if (wph >= 0.16) {
-            var wt = (wph - 0.16) / 0.84;
             var wx = handX + 18 + Math.min(1, wt / 0.82) * (flightSpan - 18);
             var wy = cy - 2 - Math.sin(Math.min(1, wt / 0.82) * Math.PI) * 4;
             var wAng = wt < 0.82 ? -Math.cos((wt / 0.82) * Math.PI) * 0.03 : 0.015;
@@ -965,6 +1104,22 @@
           }
         } else {
           /* Dispatcher: persistent armed bar + rapid multi-rapier volleys per lane */
+          var dHit = false;
+          for (var hSub = -1; hSub <= 1; hSub += 1) {
+            var hSpeed = 0.72 + hSub * 0.08;
+            for (var hf = 0; hf < 2; hf += 1) {
+              var hfp = (time * hSpeed + i * 0.21 + (hSub + 1) * 0.31 + hf * 0.5) % 1;
+              if (hfp > 0.84) { dHit = true; break; }
+            }
+            if (dHit) break;
+          }
+          var zSpriteD = dHit ? zHit : zShamble;
+          if (zSpriteD) {
+            var dSwayX = dHit ? 3.2 : Math.sin(time * 3.4 + i * 1.7) * 1.3;
+            var dSwayY = dHit ? 0 : Math.cos(time * 3.4 + i * 1.7) * 0.6;
+            ctx.drawImage(zSpriteD, zombieX + dSwayX, cy - 20 + dSwayY, 34, 40);
+          }
+
           ctx.fillStyle = palette.good;
           ctx.fillRect(railL - 2, cy - 15, 3.5, 30);
 
@@ -1052,6 +1207,293 @@
     };
   }
 
+  /* Verified per-workload GCP benchmark data (run 20261221T202144Z-ci-383f840). */
+  var BENCH_DATA = {
+    hello: {
+      sustainedRate: '200k req/s',
+      steps: [['p50', 2.00], ['p90', 2.98], ['p99', 3.82], ['p99.9', 5.69], ['max', 8.88]],
+      modes: [
+        ['Dispatcher', 469824, '3.82 ms', '68.2 MiB', 'good'],
+        ['Worker', 433460, '3.84 ms', '75.5 MiB', 'accent'],
+        ['Dispatcher + OTel', 407843, '4.14 ms', '84.0 MiB', 'amber'],
+        ['Classic', 84976, '2.91 ms', '67.1 MiB', 'muted'],
+      ],
+      cpu: 42,
+      rss: '68.2 MiB',
+      subCpu: ['LOADER CPU', 43],
+    },
+    static: {
+      sustainedRate: '150k req/s',
+      steps: [['p50', 1.26], ['p90', 2.18], ['p99', 3.03], ['p99.9', 5.20], ['max', 7.02]],
+      modes: [
+        ['Peak capacity', 473185, '95% cpu', '66.0 MiB', 'good'],
+        ['Sustained rate', 148219, '3.03 ms', '66.4 MiB', 'accent'],
+      ],
+      cpu: 45,
+      rss: '66.4 MiB',
+      subCpu: ['LOADER PEAK', 93],
+    },
+    grpc: {
+      sustainedRate: '153k req/s',
+      steps: [['p50', 3.32], ['p90', 4.77], ['p99', 5.37], ['p99.9', 6.47], ['max', 8.63]],
+      modes: [
+        ['Dispatcher (h2c)', 164071, '5.37 ms', '81.6 MiB', 'good'],
+        ['Dispatcher + OTel', 158911, '5.83 ms', '99.8 MiB', 'accent'],
+      ],
+      cpu: 48,
+      rss: '81.6 MiB',
+      subCpu: ['LOADER CPU', 24],
+    },
+    web: {
+      sustainedRate: '34k req/s',
+      steps: [['p50', 0.96], ['p90', 1.57], ['p99', 1.98], ['p99.9', 2.27], ['max', 5.30]],
+      modes: [
+        ['Dispatcher', 97590, '1.98 ms', '173.5 MiB', 'good'],
+        ['Dispatcher + OTel', 94617, '2.01 ms', '187.1 MiB', 'accent'],
+        ['Worker', 69540, '1.99 ms', '137.8 MiB', 'muted'],
+      ],
+      cpu: 28,
+      rss: '173.5 MiB',
+      subCpu: ['LOADER CPU', 15],
+    },
+    db: {
+      sustainedRate: '32k req/s',
+      steps: [['p50', 1.13], ['p90', 1.93], ['p99', 2.54], ['p99.9', 3.08], ['max', 10.11]],
+      modes: [
+        ['Dispatcher + Fibers', 51390, '2.54 ms', '74.7 MiB', 'good'],
+        ['Dispatcher', 42800, '2.56 ms', '86.4 MiB', 'accent'],
+        ['Worker', 41790, '2.57 ms', '87.5 MiB', 'muted'],
+      ],
+      cpu: 37,
+      rss: '74.7 MiB',
+      subCpu: ['POSTGRES CPU', 66],
+    },
+  };
+
+  function formatInt(n) {
+    return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  /* Simulation 3: Per-workload staggered-halftone latency staircase & capacity readout */
+  function createBenchTelemetrySim(fig, canvas) {
+    var ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+    if (!ctx) return null;
+
+    var W = 960;
+    var H = 236;
+    var dpr = 1;
+    var palette = readPalette();
+    var mode = BENCH_DATA[fig.dataset.mode] ? fig.dataset.mode : 'hello';
+    var time = 0;
+    var visible = true;
+
+    function rebake() {
+      palette = readPalette();
+    }
+
+    function resize() {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+
+    function drawDotMeter(x, y, label, pct, color) {
+      ctx.font = '500 10px ' + palette.mono;
+      ctx.fillStyle = palette.inkMuted;
+      ctx.fillText(label, x, y);
+      var pctTxt = pct + '%';
+      ctx.fillStyle = color;
+      ctx.fillText(pctTxt, x + 132 - pctTxt.length * 6, y);
+
+      var cells = 16;
+      var lit = Math.round((pct / 100) * cells);
+      for (var c = 0; c < cells; c += 1) {
+        var cx = x + c * 8.4;
+        if (c < lit) {
+          ctx.fillStyle = color;
+          ctx.globalAlpha = 0.85;
+        } else {
+          ctx.fillStyle = palette.outline;
+          ctx.globalAlpha = 1;
+        }
+        ctx.fillRect(cx, y + 6, 5.5, 9);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function render() {
+      var data = BENCH_DATA[mode] || BENCH_DATA.hello;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = palette.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      /* Left panel: Stepped halftone latency staircase */
+      var chartL = 20;
+      var chartR = 500;
+      var chartTop = 58;
+      var chartBot = 194;
+      var chartH = chartBot - chartTop;
+      var stepW = (chartR - chartL) / data.steps.length;
+      var maxLat = data.steps[data.steps.length - 1][1] * 1.06;
+
+      ctx.font = '500 10px ' + palette.mono;
+      ctx.fillStyle = palette.inkMuted;
+      ctx.fillText('LATENCY PROFILE · ' + data.sustainedRate.toUpperCase() + ' SUSTAINED', chartL, 22);
+
+      for (var i = 0; i < data.steps.length; i += 1) {
+        var lbl = data.steps[i][0];
+        var val = data.steps[i][1];
+        var isP99 = lbl === 'p99';
+        var sx = chartL + i * stepW;
+        var sh = Math.max(16, (val / maxLat) * chartH);
+        var sy = chartBot - sh;
+        var pitch = 3.2;
+        var rows = Math.ceil(sh / pitch);
+        var cols = Math.floor((stepW - 4) / pitch);
+        var baseCol = isP99 ? palette.accent : palette.inkStrong;
+
+        ctx.fillStyle = baseCol;
+        for (var r = 0; r < rows; r += 1) {
+          var dy = r * pitch;
+          var py = sy + dy + pitch * 0.5;
+          if (py >= chartBot - 1) continue;
+          var fracDown = dy / sh;
+          var shift = (r % 2 === 1) ? pitch * 0.5 : 0;
+          for (var col = 0; col < cols; col += 1) {
+            var px = sx + 2 + col * pitch + shift + pitch * 0.5;
+            if (px > sx + stepW - 2) continue;
+            var j = 1 + hash2(col + i * 17, r, 107) * 0.16;
+            var pulse = reducedMotion ? 1 : (1 + 0.08 * Math.sin(time * 2.2 + col * 0.4 + r * 0.3));
+            var v = Math.max(0.16, Math.min(1, (0.92 - fracDown * 0.68) * j * pulse));
+            var side = pitch * Math.min(1.0, Math.sqrt(v));
+            ctx.globalAlpha = Math.min(1, v * (isP99 ? 0.92 : (palette.isLight ? 0.72 : 0.78)));
+            ctx.fillRect(px - side * 0.5, py - side * 0.5, side, side);
+          }
+        }
+        ctx.globalAlpha = 1;
+
+        /* Crisp step top hairline */
+        ctx.fillStyle = baseCol;
+        ctx.fillRect(sx + 1, sy, stepW - 2, 2.2);
+
+        /* Value label above step & percentile label below baseline */
+        var valTxt = val.toFixed(2) + ' ms';
+        ctx.font = '500 10px ' + palette.mono;
+        ctx.fillStyle = isP99 ? palette.accent : palette.inkStrong;
+        ctx.fillText(valTxt, sx + (stepW - valTxt.length * 6) * 0.5, sy - 8);
+
+        ctx.fillStyle = isP99 ? palette.accent : palette.inkMuted;
+        ctx.fillText(lbl, sx + (stepW - lbl.length * 6) * 0.5, 212);
+      }
+
+      ctx.fillStyle = palette.outline;
+      ctx.fillRect(chartL, chartBot, chartR - chartL, 1);
+
+      /* Center divider hairline */
+      ctx.fillStyle = palette.outline;
+      ctx.fillRect(520, 16, 1, H - 32);
+
+      /* Right panel: Within-workload capacity halftone bars */
+      var rightL = 540;
+      var rightW = 400;
+      ctx.font = '500 10px ' + palette.mono;
+      ctx.fillStyle = palette.inkMuted;
+      ctx.fillText('MODE CAPACITY (WITHIN WORKLOAD)', rightL, 22);
+
+      var maxCap = data.modes[0][1];
+      for (var mi = 0; mi < data.modes.length; mi += 1) {
+        var row = data.modes[mi];
+        var mName = row[0];
+        var mCap = row[1];
+        var mLat = row[2];
+        var mTone = row[4];
+        var ry = 44 + mi * 32;
+        var barCol = mTone === 'good'
+          ? palette.good
+          : (mTone === 'accent' ? palette.accent : (mTone === 'amber' ? palette.warn : palette.inkMuted));
+
+        ctx.font = '500 11px ' + palette.mono;
+        ctx.fillStyle = palette.inkStrong;
+        ctx.fillText(mName, rightL, ry + 8);
+        var statTxt = formatInt(mCap) + ' req/s · ' + mLat;
+        ctx.fillStyle = mi === 0 ? palette.inkStrong : palette.inkMuted;
+        ctx.fillText(statTxt, rightL + rightW - statTxt.length * 6.4, ry + 8);
+
+        /* Subtle track dots */
+        ctx.fillStyle = palette.outline;
+        for (var tx = rightL; tx < rightL + rightW; tx += 8) {
+          ctx.fillRect(tx, ry + 18, 2, 2);
+        }
+
+        /* Halftone bar fill scaled to THIS workload's peak only */
+        var fillW = Math.max(12, (mCap / maxCap) * rightW);
+        var bp = 2.5;
+        var bRows = 4;
+        var bCols = Math.ceil(fillW / bp);
+        ctx.fillStyle = barCol;
+        for (var br = 0; br < bRows; br += 1) {
+          var bpy = ry + 13 + br * bp + bp * 0.5;
+          var bShift = (br % 2 === 1) ? bp * 0.5 : 0;
+          for (var bc = 0; bc < bCols; bc += 1) {
+            var bpx = rightL + bc * bp + bShift + bp * 0.5;
+            if (bpx > rightL + fillW) continue;
+            var bv = 0.85 + hash2(bc, br + mi * 7, 139) * 0.14;
+            var bs = bp * Math.min(0.95, Math.sqrt(Math.max(0.2, bv)));
+            ctx.globalAlpha = Math.min(0.95, bv * (mTone === 'muted' ? 0.65 : 0.92));
+            ctx.fillRect(bpx - bs * 0.5, bpy - bs * 0.5, bs, bs);
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      /* Bottom utilization dot-matrix meters and 0 ERRORS stamp */
+      drawDotMeter(rightL, 196, 'SERVER CPU', data.cpu, data.cpu < 60 ? palette.good : palette.accent);
+      drawDotMeter(rightL + 154, 196, data.subCpu[0], data.subCpu[1], data.subCpu[1] >= 80 ? palette.warn : palette.inkStrong);
+
+      ctx.strokeStyle = palette.good;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(850, 192, 90, 22);
+      ctx.font = '500 10px ' + palette.mono;
+      ctx.fillStyle = palette.good;
+      ctx.fillText('0 ERRORS', 870, 206);
+
+      ctx.restore();
+    }
+
+    resize();
+    rebake();
+    render();
+
+    return {
+      fig: fig,
+      setVisible: function (v) { visible = v; },
+      isVisible: function () { return visible; },
+      tick: function (dt) {
+        if (!visible || reducedMotion) return;
+        time += dt;
+        render();
+      },
+      onTheme: function () {
+        rebake();
+        render();
+      },
+      onResize: function () {
+        resize();
+        render();
+      },
+      onMode: function (nextMode) {
+        if (BENCH_DATA[nextMode]) mode = nextMode;
+        render();
+      },
+      onReplay: function () {
+        playSfx('toggle');
+        time = 0;
+        render();
+      },
+    };
+  }
+
   /* Mount simulations present on page */
   var loadFigures = doc.querySelectorAll('[data-sim="server-load"]');
   for (var li = 0; li < loadFigures.length; li += 1) {
@@ -1068,6 +1510,15 @@
     if (mc) {
       var mSim = createModeLanesSim(modeFigures[mi], mc);
       if (mSim) sims.push(mSim);
+    }
+  }
+
+  var benchFigures = doc.querySelectorAll('[data-sim="bench-telemetry"]');
+  for (var bi = 0; bi < benchFigures.length; bi += 1) {
+    var bc = benchFigures[bi].querySelector('canvas');
+    if (bc) {
+      var bSim = createBenchTelemetrySim(benchFigures[bi], bc);
+      if (bSim) sims.push(bSim);
     }
   }
 
@@ -1184,7 +1635,7 @@
 
     var figModeBtn = target.closest('[data-figure-mode]');
     if (figModeBtn) {
-      var mFig = figModeBtn.closest('[data-sim="mode-lanes"]');
+      var mFig = figModeBtn.closest('[data-sim]');
       if (mFig) {
         for (var j = 0; j < sims.length; j += 1) {
           if (sims[j].fig === mFig && typeof sims[j].onMode === 'function') {

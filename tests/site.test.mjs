@@ -130,12 +130,16 @@ test('feed.xml and sitemap.xml are valid XML and feed includes category tags', (
   assert.ok(read('feed.xml').includes('<category>'), 'feed.xml must include <category> tags');
 });
 
-test('homepage embeds server-load, mode-lanes, GCP workloads, and synchronous home-sim script', () => {
+test('homepage embeds server-load, mode-lanes, bench-telemetry, GCP workloads, and synchronous home-sim script', () => {
   const home = read('index.html');
   assert.ok(home.includes('data-sim="server-load"') || home.includes('data-sim=server-load'));
   assert.ok(home.includes('data-sim="mode-lanes"') || home.includes('data-sim=mode-lanes'));
+  assert.ok(home.includes('data-sim="bench-telemetry"') || home.includes('data-sim=bench-telemetry'));
   assert.ok(home.includes('Any other SAPI'));
   assert.ok(home.includes('c3d-highcpu-16'));
+  assert.ok(!home.includes('CALM · C ABI'));
+  assert.ok(!home.toLowerCase().includes('ipc queue'));
+  assert.ok(!home.toLowerCase().includes('frankenphp'));
   assert.ok(!home.includes('#355 regression'));
   assert.match(home, /<script src="?\/js\/home-sim\.min\.[a-f0-9]+\.js"?[^>]*><\/script>/);
   assert.ok(!/<script src="?\/js\/home-sim\.min\.[a-f0-9]+\.js"?[^>]*\bdefer\b/.test(home), 'home-sim must execute without defer');

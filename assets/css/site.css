@@ -2924,7 +2924,7 @@ h4:hover .heading-anchor,
 /* Mode visibility toggles for figure-study */
 .mode-panel { display: none; }
 .m-classic, .m-worker, .m-dispatcher,
-.m-summary, .m-http, .m-app,
+.m-hello, .m-static, .m-grpc, .m-web, .m-db,
 .m-io, .m-php,
 .m-rate, .m-cap,
 .m-sapi, .m-rapira { display: none; }
@@ -2932,9 +2932,11 @@ h4:hover .heading-anchor,
 .figure-study[data-mode="classic"] .m-classic,
 .figure-study[data-mode="worker"] .m-worker,
 .figure-study[data-mode="dispatcher"] .m-dispatcher,
-.figure-study[data-mode="summary"] .m-summary,
-.figure-study[data-mode="http"] .m-http,
-.figure-study[data-mode="app"] .m-app,
+.figure-study[data-mode="hello"] .m-hello,
+.figure-study[data-mode="static"] .m-static,
+.figure-study[data-mode="grpc"] .m-grpc,
+.figure-study[data-mode="web"] .m-web,
+.figure-study[data-mode="db"] .m-db,
 .figure-study[data-mode="io"] .m-io,
 .figure-study[data-mode="php"] .m-php,
 .figure-study[data-mode="rate"] .m-rate,
@@ -2947,9 +2949,11 @@ h4:hover .heading-anchor,
 .figure-study[data-mode="classic"] div.m-classic,
 .figure-study[data-mode="worker"] div.m-worker,
 .figure-study[data-mode="dispatcher"] div.m-dispatcher,
-.figure-study[data-mode="summary"] div.m-summary,
-.figure-study[data-mode="http"] div.m-http,
-.figure-study[data-mode="app"] div.m-app,
+.figure-study[data-mode="hello"] div.m-hello,
+.figure-study[data-mode="static"] div.m-static,
+.figure-study[data-mode="grpc"] div.m-grpc,
+.figure-study[data-mode="web"] div.m-web,
+.figure-study[data-mode="db"] div.m-db,
 .figure-study[data-mode="io"] div.m-io,
 .figure-study[data-mode="php"] div.m-php,
 .figure-study[data-mode="rate"] div.m-rate,
@@ -3034,6 +3038,10 @@ h4:hover .heading-anchor,
 
 .sim-canvas-modes {
   aspect-ratio: 960 / 228;
+}
+
+.sim-canvas-bench {
+  aspect-ratio: 960 / 236;
 }
 
 .sim-canvas-roadmap {
@@ -3206,22 +3214,27 @@ h4:hover .heading-anchor,
   background-color: var(--bg-subtle);
 }
 
-/* Benchmark bar scales (no inline style attributes) */
-.fill-b-static { transform: scaleX(1); }
-.fill-b-hello { transform: scaleX(0.993); }
-.fill-b-hwork { transform: scaleX(0.916); }
-.fill-b-hotel { transform: scaleX(0.862); }
-.fill-b-grpc { transform: scaleX(0.347); }
-.fill-b-grpco { transform: scaleX(0.336); }
-.fill-b-web { transform: scaleX(0.206); }
-.fill-b-hcls { transform: scaleX(0.18); }
-.fill-b-dbfiber { transform: scaleX(0.109); }
-.fill-b-webd { transform: scaleX(1); }
-.fill-b-webo { transform: scaleX(0.97); }
-.fill-b-webw { transform: scaleX(0.713); }
-.fill-b-dbf { transform: scaleX(0.527); }
-.fill-b-dbd { transform: scaleX(0.439); }
-.fill-b-dbw { transform: scaleX(0.428); }
+/* Per-workload benchmark KPI strip */
+.bench-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block-end: 1px solid var(--hairline);
+  padding-block-end: 0.75rem;
+  margin-block-end: 0.6rem;
+  gap: 0.75rem;
+}
+
+@media (max-width: 44rem) {
+  .bench-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 26rem) {
+  .bench-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
 /* Process diagram worker threads */
 .worker-threads {

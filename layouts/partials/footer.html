@@ -2,10 +2,8 @@
 {{- with hugo.Data.roadmap.meta -}}
   {{- $release = .current_release | default "" -}}
 {{- end -}}
-{{- $shell := "shell-wide" -}}
-{{- if eq .Section "docs" -}}{{- $shell = "shell-docs" -}}{{- else if or (eq .Section "blog") (eq .Kind "404") -}}{{- $shell = "shell-narrow" -}}{{- end -}}
 <footer class="site-footer" data-pagefind-ignore>
-  <div class="shell {{ $shell }} footer-inner">
+  <div class="shell shell-wide footer-inner">
     <div class="footer-meta">
       <span>Rapira · MIT</span>
       {{- with $release }}

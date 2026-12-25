@@ -3,6 +3,7 @@
 <meta name="color-scheme" content="light dark">
 <script>(function(){var t;try{t=localStorage.getItem('rapira-v2-theme')}catch(e){}if(t!=='light'&&t!=='dark'){t=typeof matchMedia==='function'&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content=t;})();</script>
 <link rel="preload" href="/fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/openmono-cond-500.woff2" as="font" type="font/woff2" crossorigin>
 {{- $title := cond .IsHome (printf "%s - PHP application server in Rust" .Site.Title) (printf "%s | %s" .Title .Site.Title) -}}
 {{- $desc := .Description | default .Site.Params.description -}}
 <title>{{ $title }}</title>

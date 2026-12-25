@@ -4,10 +4,8 @@
     {{- $stars = int . -}}
   {{- end -}}
 {{- end -}}
-{{- $shell := "shell-wide" -}}
-{{- if eq .Section "docs" -}}{{- $shell = "shell-docs" -}}{{- else if or (eq .Section "blog") (eq .Kind "404") -}}{{- $shell = "shell-narrow" -}}{{- end -}}
 <header class="site-header" data-pagefind-ignore>
-  <div class="shell {{ $shell }} header-inner">
+  <div class="shell shell-wide header-inner">
     <a class="brand" href="/">Rapira</a>
 
     <nav class="site-nav" aria-label="Primary navigation">
@@ -65,7 +63,7 @@
   </div>
 
   <nav id="mobile-nav" class="mobile-nav" aria-label="Mobile navigation" hidden>
-    <div class="shell {{ $shell }} mobile-nav-inner">
+    <div class="shell shell-wide mobile-nav-inner">
       <a class="mobile-nav-link"{{ if eq .Section "docs" }} aria-current="page"{{ end }} href="/docs/intro/">Docs</a>
       <a class="mobile-nav-link"{{ if eq .Section "blog" }} aria-current="page"{{ end }} href="/blog/">Blog</a>
       <a class="mobile-nav-link"{{ if eq .RelPermalink "/download/" }} aria-current="page"{{ end }} href="/download/">Download</a>

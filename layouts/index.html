@@ -5,13 +5,18 @@
   {{- with .current_release -}}{{- $release = . -}}{{- end -}}
 {{- end -}}
 {{- $staticURL := printf "https://github.com/rapira-rs/rapira/releases/download/%s/rapira-%s-php8.6-linux-x86_64-static.tar.gz" $release $release -}}
-{{- $bestPhp := -1.0 -}}
+{{- $bestMajor := -1 -}}
+{{- $bestMinor := -1 -}}
 {{- with hugo.Data.releases -}}
   {{- range .builds -}}
     {{- if and (eq .os "linux") (eq .arch "x86_64") (eq .format "static.tar.gz") .url -}}
-      {{- $pv := float (.php | default "0") -}}
-      {{- if gt $pv $bestPhp -}}
-        {{- $bestPhp = $pv -}}
+      {{- $parts := split (.php | default "0.0") "." -}}
+      {{- $maj := int (index $parts 0) -}}
+      {{- $min := 0 -}}
+      {{- if gt (len $parts) 1 -}}{{- $min = int (index $parts 1) -}}{{- end -}}
+      {{- if or (gt $maj $bestMajor) (and (eq $maj $bestMajor) (gt $min $bestMinor)) -}}
+        {{- $bestMajor = $maj -}}
+        {{- $bestMinor = $min -}}
         {{- $staticURL = .url -}}
       {{- end -}}
     {{- end -}}

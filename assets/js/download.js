@@ -77,7 +77,7 @@
       });
     } else {
       vals.sort(function (a, b) {
-        return parseFloat(b) - parseFloat(a);
+        return String(b).localeCompare(String(a), undefined, { numeric: true });
       });
     }
     return vals;
@@ -85,8 +85,8 @@
 
   function detectOs() {
     var ua = (navigator.userAgent || '').toLowerCase();
-    if (ua.indexOf('win') >= 0) return 'windows';
-    if (ua.indexOf('mac') >= 0) return 'macos';
+    if (ua.indexOf('windows') >= 0) return 'windows';
+    if (ua.indexOf('mac') >= 0 || ua.indexOf('darwin') >= 0) return 'macos';
     return 'linux';
   }
 

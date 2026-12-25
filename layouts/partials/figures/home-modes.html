@@ -8,9 +8,13 @@ while (\Rapira\handle_request(static function () use ($app): void {
     $app->run(); // Superglobals refreshed per request.
 })) {}` -}}
 {{- $dispatcher := `<?php
+use Rapira\Exception\ClosedException;
+
 $d = \Rapira\get_dispatcher();
-while ($x = $d->receive()) { // Up to 128 open Fibers/thread.
-    $x->respond(200, ['content-type' => 'text/plain'], 'ok');
+while (true) {
+    try { $x = $d->receive(); } catch (ClosedException) { break; }
+    $x->writeHead(200, ['content-type' => ['text/plain']]);
+    $x->writeBody('ok');
 }` -}}
 <figure class="figure-study figure-modes sim-figure" data-figure="home-modes" data-sim="mode-lanes" data-mode="dispatcher" aria-label="Rapira execution modes comparison">
   <div class="pin-header sim-head">

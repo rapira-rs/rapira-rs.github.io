@@ -649,7 +649,10 @@
       runSearch(searchInput.value);
     });
     searchInput.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowDown') {
+      if (e.key === 'Escape' && searchDialog && searchDialog.open) {
+        e.preventDefault();
+        searchDialog.close();
+      } else if (e.key === 'ArrowDown') {
         e.preventDefault();
         setActiveResult(activeResultIdx + 1);
       } else if (e.key === 'ArrowUp') {

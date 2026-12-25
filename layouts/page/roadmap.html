@@ -24,7 +24,7 @@
   </section>
 
   <section class="band" id="active">
-    <h2 class="band-label">{{ $rm.active_heading }} · <span class="tabular">{{ $meta.active.version }}</span></h2>
+    <h2 class="band-label band-label-stack"><span>{{ $rm.active_heading }}</span><span class="tabular">{{ $meta.active.version }}</span></h2>
     <div class="band-content">
       <ul class="rm-list">
         {{- range $meta.active.items }}
@@ -49,7 +49,7 @@
   </section>
 
   <section class="band" id="planned">
-    <h2 class="band-label">{{ $rm.planned_heading }} · <span class="tabular">{{ $meta.planned.range }}</span></h2>
+    <h2 class="band-label band-label-stack"><span>{{ $rm.planned_heading }}</span><span class="tabular">{{ $meta.planned.range }}</span></h2>
     <div class="band-content">
       <ul class="rm-list">
         {{- range $meta.planned.items }}

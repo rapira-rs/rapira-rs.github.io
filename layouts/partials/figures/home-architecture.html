@@ -55,8 +55,8 @@
         </div>
         <div class="pipe-body">
           <div class="ffi-lanes">
-            <div class="ffi-lane"><span class="ffi-lane-lbl">Rapira</span><span class="ffi-hop">hyper</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop is-fast">Rust SAPI</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop is-fast">libphp ZTS</span></div>
-            <div class="ffi-lane"><span class="ffi-lane-lbl">Socket model</span><span class="ffi-hop">Proxy</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop is-warn">Socket IPC</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop">Worker</span></div>
+            <div class="ffi-lane"><span class="ffi-lane-lbl">Rapira</span><span class="ffi-hop">hyper</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop is-fast">SAPI</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop is-fast">libphp ZTS</span></div>
+            <div class="ffi-lane"><span class="ffi-lane-lbl">Socket</span><span class="ffi-hop">Proxy</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop is-warn">IPC</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop">Worker</span></div>
           </div>
           <p class="vis-caption">Rust shares the C calling convention and fills PHP request state directly in memory.</p>
         </div>

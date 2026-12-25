@@ -69,7 +69,7 @@ Install Hugo Extended (`v0.171.0` or newer), `pagefind_extended`, `lychee`, Pyth
 ```bash
 python3 scripts/fetch-releases.py
 hugo server
-hugo --gc --minify
+hugo --gc --minify --cleanDestinationDir
 pagefind_extended --site public
 lychee --offline --root-dir "$PWD/public" public
 lychee --offline --include-fragments --index-files index.html --root-dir "$PWD/public" public

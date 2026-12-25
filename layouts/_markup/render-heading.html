@@ -24,7 +24,7 @@
   {{- with $iconLabel -}}
   <span class="heading-icon{{ if eq $icon "warning" }} is-warning{{ end }}" aria-hidden="true">{{ . }}</span>
   {{- end -}}
-  <span class="heading-text">{{ .Text }}{{- if ge .Level 2 }} <a class="heading-anchor" href="#{{ .Anchor }}" aria-label="{{ .PlainText }}">#</a>{{- end }}</span>
+  <span class="heading-text">{{ .Text }}{{- if ge .Level 2 }} <a class="heading-anchor" href="#{{ .Anchor }}" aria-label="{{ .PlainText }}" data-pagefind-ignore>#</a>{{- end }}</span>
   {{- with $badgeLabel }}
   <span class="heading-badge{{ if or (eq $badgeKind "breaking") (eq $badgeKind "major") }} is-{{ $badgeKind }}{{ end }}" data-pagefind-ignore>{{ . }}</span>
   {{- end }}

@@ -818,6 +818,7 @@
     if (handleTablistKeydown(event, '[data-figure-mode]')) return;
     if (handleTablistKeydown(event, '[data-sim-mode]')) return;
     if (handleTablistKeydown(event, '[data-tab-index]')) return;
+    if (handleTablistKeydown(event, '[data-rm-tab]')) return;
 
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();

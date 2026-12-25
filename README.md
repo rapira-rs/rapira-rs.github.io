@@ -9,8 +9,9 @@ hugo.toml                      # Site config, RSS, Chroma, mounts
 content/                       # Homepage, docs, blog posts, download, roadmap, sponsor
 data/                          # Navigation, homepage copy, download labels, roadmap, team
 layouts/                       # Hugo templates, render hooks, and figure-study shortcodes
+layouts/partials/figures/      # Homepage figure-study partials (HTML+CSS and halftone canvas)
 assets/css/                    # fonts.css and site.css (sepia light + charcoal dark)
-assets/js/                     # app.js, download.js, home-sim.js (halftone canvas animations)
+assets/js/                     # app.js, download.js, home-sim.js, roadmap-sim.js
 static/fonts/                  # Self-hosted OpenMono Kinky and OpenMono Cond WOFF2 files
 static/blog/                   # Blog cover images (OG/RSS) and inline figures
 static/{ru,es,zh,pl}/          # Static redirects to / for retired locale roots

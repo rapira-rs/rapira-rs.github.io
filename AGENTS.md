@@ -19,9 +19,9 @@ data/roadmap/meta.toml         # Shared roadmap milestone metadata
 data/roadmap/en.toml           # English roadmap titles and descriptions
 data/team.toml                 # Maintainer cards for /sponsor/
 layouts/                       # Hugo templates, render hooks, and shortcodes
-layouts/partials/figures/      # Homepage pure HTML+CSS figure-study partials
+layouts/partials/figures/      # Homepage figure-study partials (HTML+CSS and halftone canvas)
 assets/css/                    # fonts.css, site.css (sepia light + charcoal dark)
-assets/js/                     # app.js, download.js, home-sim.js (halftone canvas animations)
+assets/js/                     # app.js, download.js, home-sim.js, roadmap-sim.js
 static/fonts/                  # Self-hosted OpenMono Kinky and OpenMono Cond WOFF2 files
 static/blog/                   # Blog cover images (OG/RSS) and inline figures
 static/{ru,es,zh,pl}/          # Static redirects to / for retired locale roots
@@ -56,9 +56,9 @@ Write documentation and blog articles as if the feature is already released, unl
 
 ## Visual system and diagrams
 
-The site uses one canonical light and dark pair: warm archival paper (`#e8e7e3`) and warm charcoal ink (`#11100e`) with burnt copper accents (`#a8421a` light, `#e87344` dark), sharp `0px` corners, and `1px` hairlines. Typography uses self-hosted `OpenMono Kinky` and `OpenMono Cond`.
+The site uses one canonical theme pair: warm archival paper (`#e8e7e3`) and warm charcoal ink (`#11100e`). It uses burnt copper accents (`#a8421a` light, `#e87344` dark), sharp `0px` corners, and `1px` hairlines. Typography uses self-hosted `OpenMono Kinky` and `OpenMono Cond`.
 
-Keep diagrams as pure semantic HTML+CSS `.figure-study` components with zero inline `<svg>` and zero inline `style=""` attributes. Available shortcodes are `code-group`, `code-tab`, `process-diagram`, `build-diagram`, `static-regression-chart`, `flamegraph-diagram`, and `bench-rig-diagram`.
+Keep static and documentation diagrams as pure semantic HTML+CSS `.figure-study` components with zero inline `<svg>` and zero inline `style=""` attributes. Interactive homepage and roadmap halftone canvas animations live in `home-sim.js` and `roadmap-sim.js`. Available shortcodes are `code-group`, `code-tab`, `process-diagram`, `build-diagram`, `static-regression-chart`, `flamegraph-diagram`, and `bench-rig-diagram`.
 
 Do not include Google Analytics, third-party tracking scripts, or removed corporate sponsor logos. Do not mention competing projects such as FrankenPHP in docs or homepage copy.
 

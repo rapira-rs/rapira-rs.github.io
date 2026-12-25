@@ -563,7 +563,7 @@
       }
       ctx.globalAlpha = 1;
 
-      /* Dropped / timed-out request X markers at IPC choke wall */
+      /* Dropped and timed-out request X markers at proxy load-balancer wall */
       for (var di = 0; di < drops.length; di += 1) {
         var dr = drops[di];
         drawBurstCross(ctx, dr.x, dr.y, 4.5, palette.bad, Math.max(0, dr.life / dr.max));
@@ -1616,6 +1616,14 @@
     startLoop();
   });
 
+  function findSim(fig) {
+    if (!fig) return null;
+    for (var i = 0; i < sims.length; i += 1) {
+      if (sims[i].fig === fig) return sims[i];
+    }
+    return null;
+  }
+
   /* Delegated clicks for simulation mode tabs and replay buttons */
   doc.addEventListener('click', function (event) {
     var target = event.target instanceof Element ? event.target : null;
@@ -1623,38 +1631,27 @@
 
     var simModeBtn = target.closest('[data-sim-mode]');
     if (simModeBtn) {
-      var fig = simModeBtn.closest('[data-sim]');
-      for (var i = 0; i < sims.length; i += 1) {
-        if (sims[i].fig === fig && typeof sims[i].onMode === 'function') {
-          sims[i].onMode(simModeBtn.getAttribute('data-sim-mode'), true);
-          return;
-        }
+      var sim = findSim(simModeBtn.closest('[data-sim]'));
+      if (sim && typeof sim.onMode === 'function') {
+        sim.onMode(simModeBtn.getAttribute('data-sim-mode'), true);
       }
       return;
     }
 
     var figModeBtn = target.closest('[data-figure-mode]');
     if (figModeBtn) {
-      var mFig = figModeBtn.closest('[data-sim]');
-      if (mFig) {
-        for (var j = 0; j < sims.length; j += 1) {
-          if (sims[j].fig === mFig && typeof sims[j].onMode === 'function') {
-            sims[j].onMode(figModeBtn.getAttribute('data-figure-mode'), true);
-            return;
-          }
-        }
+      var mSim = findSim(figModeBtn.closest('[data-sim]'));
+      if (mSim && typeof mSim.onMode === 'function') {
+        mSim.onMode(figModeBtn.getAttribute('data-figure-mode'), true);
       }
       return;
     }
 
     var replayBtn = target.closest('[data-sim-replay]');
     if (replayBtn) {
-      var rFig = replayBtn.closest('[data-sim]');
-      for (var k = 0; k < sims.length; k += 1) {
-        if (sims[k].fig === rFig && typeof sims[k].onReplay === 'function') {
-          sims[k].onReplay();
-          return;
-        }
+      var rSim = findSim(replayBtn.closest('[data-sim]'));
+      if (rSim && typeof rSim.onReplay === 'function') {
+        rSim.onReplay();
       }
     }
   });

@@ -831,13 +831,6 @@ a:hover {
   color: var(--ink-muted);
 }
 
-.band-content {
-  min-inline-size: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1.15rem;
-}
-
 .section-heading {
   font-family: var(--font-cond);
   font-size: var(--text-heading);
@@ -1043,10 +1036,6 @@ a:hover {
   gap: 0.9rem;
   border-inline-start: 1px solid var(--hairline);
   padding-inline-start: clamp(1.25rem, 3vw, 2rem);
-}
-
-.home-writing-foot {
-  margin-block-start: 1.25rem;
 }
 
 /* Blog index & tags */
@@ -2193,27 +2182,6 @@ h4:hover .heading-anchor,
   color: var(--ink);
 }
 
-.rm-list {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.rm-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding-block-end: 1.15rem;
-  border-block-end: 1px solid var(--hairline);
-}
-
-.rm-item:last-child {
-  padding-block-end: 0;
-  border-block-end: 0;
-}
-
 .rm-item-head {
   display: flex;
   flex-wrap: wrap;
@@ -2692,88 +2660,6 @@ h4:hover .heading-anchor,
   color: var(--ink-muted);
 }
 
-.pin-chart-scroll {
-  overflow-x: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--rule) transparent;
-}
-
-.pin-chart {
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 28rem;
-}
-
-.pin-row {
-  display: grid;
-  grid-template-columns: 13.5rem minmax(0, 1fr) 5.5rem 5.5rem;
-  align-items: center;
-  gap: 0.75rem;
-  padding-block: 0.65rem;
-  border-block-end: 1px solid var(--hairline);
-}
-
-.pin-row.pin-head {
-  font-family: var(--font-cond);
-  font-size: 0.75rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-  border-block-end-color: var(--rule);
-  padding-block: 0.55rem;
-}
-
-.pin-row:last-child {
-  border-block-end: 0;
-}
-
-.pin-lbl {
-  color: var(--ink-strong);
-}
-
-.pin-track {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  min-inline-size: 0;
-}
-
-.pin-bar {
-  position: relative;
-  flex: 1;
-  block-size: 0.875rem;
-  overflow: hidden;
-  background-image: repeating-linear-gradient(
-    -45deg,
-    var(--diagram-void) 0 3px,
-    transparent 3px 6px
-  );
-}
-
-.pin-fill {
-  position: absolute;
-  inset: 0;
-  background-color: var(--accent);
-  background-image: repeating-linear-gradient(
-    135deg,
-    var(--hatch-ink) 0 2px,
-    transparent 2px 5px
-  );
-  transform-origin: left center;
-  transition: transform 380ms var(--ease-out);
-}
-
-.pin-fill.is-good { background-color: var(--good); }
-.pin-fill.is-warn { background-color: var(--warn); }
-.pin-fill.is-bad { background-color: var(--bad); }
-.pin-fill.is-muted { background-color: var(--ink-muted); }
-
-.pin-num {
-  min-inline-size: 5.5rem;
-  text-align: end;
-  color: var(--ink-strong);
-}
-
 .pin-bad { color: var(--bad); font-weight: 700; }
 .pin-good { color: var(--good); font-weight: 700; }
 .pin-accent { color: var(--accent); font-weight: 700; }
@@ -3171,44 +3057,6 @@ h4:hover .heading-anchor,
   font-weight: 700;
 }
 
-.mode-lane {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.mode-lane-lbl {
-  font-family: var(--font-cond);
-  font-size: 0.74rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-
-.slot-strip {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.slot-strip i {
-  display: block;
-  inline-size: 10px;
-  block-size: 10px;
-  background-color: var(--dot-off);
-  transition: background-color 220ms var(--ease-out);
-}
-
-.figure-modes[data-mode="classic"] .slot-strip i:nth-child(1),
-.figure-modes[data-mode="worker"] .slot-strip i:nth-child(1) {
-  background-color: var(--accent);
-}
-
-.figure-modes[data-mode="dispatcher"] .slot-strip i {
-  background-color: var(--accent);
-}
-
 .mode-snippet {
   border: 1px solid var(--outline);
   background-color: var(--bg-subtle);
@@ -3493,8 +3341,6 @@ h4:hover .heading-anchor,
   .pipe-step,
   .step-num,
   .pin-tab,
-  .pin-fill,
-  .slot-strip i,
   .sim-replay,
   .rm-step,
   .faq-item summary::before,
@@ -3533,9 +3379,7 @@ h4:hover .heading-anchor,
   }
 
   .pipe-step[aria-selected="true"]::before,
-  .live-dot,
-  .dot-meter i.is-on,
-  .pin-fill {
+  .live-dot {
     background-color: Highlight;
   }
 

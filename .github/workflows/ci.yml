@@ -41,10 +41,13 @@ jobs:
         run: python3 scripts/fetch-releases.py
 
       - name: Build site
-        run: hugo --gc --minify
+        run: hugo --gc --minify --cleanDestinationDir
 
       - name: Build search index
         run: pagefind_extended --site public
 
-      - name: Check internal links
-        run: lychee --offline --root-dir "$PWD/public" public
+      - name: Check internal links and fragments
+        run: lychee --offline --include-fragments --index-files index.html --root-dir "$PWD/public" public
+
+      - name: Run site tests
+        run: node --test tests/app.test.mjs tests/site.test.mjs

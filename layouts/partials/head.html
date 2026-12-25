@@ -1,37 +1,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-{{- $pageTitle := cond .IsHome .Site.Title (printf "%s | %s" .Title .Site.Title) -}}
+<meta name="color-scheme" content="light dark">
+<script>(function(){var t;try{t=localStorage.getItem('rapira-v2-theme')}catch(e){}if(t!=='light'&&t!=='dark'){t=typeof matchMedia==='function'&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content=t;})();</script>
+<link rel="preload" href="/fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/openmono-cond-500.woff2" as="font" type="font/woff2" crossorigin>
+{{- $title := cond .IsHome (printf "%s - PHP application server in Rust" .Site.Title) (printf "%s | %s" .Title .Site.Title) -}}
 {{- $desc := .Description | default .Site.Params.description -}}
-<title>{{ $pageTitle }}</title>
+<title>{{ $title }}</title>
 <meta name="description" content="{{ $desc }}">
-<meta name="theme-color" content="#ffffff" id="meta-theme-color">
 <link rel="icon" type="image/svg+xml" href="/rapira-fav.svg">
+{{- if ne .Kind "404" }}
 <link rel="canonical" href="{{ .Permalink }}">
-{{- range .AllTranslations }}
-<link rel="alternate" hreflang="{{ .Language.Lang }}" href="{{ .Permalink }}">
 {{- end }}
 {{- with site.Home.OutputFormats.Get "RSS" }}
-<link rel="alternate" type="application/rss+xml" title="{{ site.Params.blogTitle }}" href="{{ .RelPermalink }}">
+<link rel="alternate" type="application/rss+xml" title="{{ site.Params.blogTitle }}" href="{{ .Permalink }}">
 {{- end }}
-<meta property="og:type" content="{{ if and (eq .Section "blog") .IsPage }}article{{ else }}website{{ end }}">
-<meta property="og:url" content="{{ .Permalink }}">
-<meta property="og:title" content="{{ $pageTitle }}">
+<meta property="og:site_name" content="{{ .Site.Title }}">
+<meta property="og:title" content="{{ $title }}">
 <meta property="og:description" content="{{ $desc }}">
-<meta name="twitter:title" content="{{ $pageTitle }}">
-<meta name="twitter:description" content="{{ $desc }}">
+<meta property="og:url" content="{{ .Permalink }}">
+<meta property="og:type" content="{{ if eq .Section "blog" }}article{{ else }}website{{ end }}">
 {{- with .Params.image }}
-{{- $absImg := printf "%s%s" (strings.TrimSuffix "/" site.BaseURL) . }}
-<meta property="og:image" content="{{ $absImg }}">
-<meta name="twitter:image" content="{{ $absImg }}">
+<meta property="og:image" content="{{ . | absURL }}">
+<meta name="twitter:image" content="{{ . | absURL }}">
 <meta name="twitter:card" content="summary_large_image">
+{{- else }}
+<meta name="twitter:card" content="summary">
 {{- end }}
-<script>(function(){var d={"rapira-light":"light","rapira-dark":"dark","tokyo-night":"dark","catppuccin-mocha":"dark","catppuccin-latte":"light","gruvbox":"dark","nord":"dark","kanagawa":"dark","rose-pine":"dark","flexoki-light":"light"};var b={"rapira-light":"#ffffff","rapira-dark":"#141820","tokyo-night":"#1a1b26","catppuccin-mocha":"#1e1e2e","catppuccin-latte":"#eff1f5","gruvbox":"#282828","nord":"#2e3440","kanagawa":"#1f1f28","rose-pine":"#191724","flexoki-light":"#fffcf0"};var s=null;try{s=localStorage.getItem("rapira-theme");}catch(e){}var t=s&&d[s]?s:(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"rapira-dark":"rapira-light");var r=document.documentElement;r.dataset.theme=t;r.dataset.scheme=d[t];var m=document.getElementById("meta-theme-color");if(m&&b[t])m.setAttribute("content",b[t]);})();</script>
-{{- $fonts := resources.Get "css/fonts.css" -}}
-{{- $themes := resources.Get "css/themes.css" -}}
-{{- $main := resources.Get "css/main.css" -}}
-{{- $bundle := slice $fonts $themes $main | resources.Concat "css/site.css" | minify | fingerprint -}}
+<meta name="twitter:title" content="{{ $title }}">
+<meta name="twitter:description" content="{{ $desc }}">
+{{- $fontsCSS := resources.Get "css/fonts.css" -}}
+{{- $siteCSS := resources.Get "css/site.css" -}}
+{{- $bundle := slice $fontsCSS $siteCSS | resources.Concat "css/site.css" | minify | fingerprint -}}
 <link rel="stylesheet" href="{{ $bundle.RelPermalink }}" integrity="{{ $bundle.Data.Integrity }}">
-{{- with .Site.Params.gaID }}
-<script async src="https://www.googletagmanager.com/gtag/js?id={{ . }}"></script>
-<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','{{ . }}');</script>
-{{- end }}

@@ -1,20 +1,20 @@
-<!DOCTYPE html>
-<html lang="{{ .Site.Language.Lang }}" data-theme="rapira-light" data-scheme="light">
+<!doctype html>
+<html lang="en" data-theme="light">
 <head>
   {{ partial "head.html" . }}
+  {{- block "head_extra" . }}{{ end -}}
 </head>
 <body class="{{ if .IsHome }}is-home{{ else if eq .Section "docs" }}is-docs{{ else if eq .Section "blog" }}is-blog{{ else }}is-page{{ end }}">
-  <a class="skip-link" href="#main-content">{{ i18n "skip_to_content" }}</a>
+  <a href="#content" class="skip-link visually-hidden">Skip to content</a>
   {{ partial "header.html" . }}
-  <main id="main-content" class="site-main">
+  <main id="content" class="site-main" tabindex="-1">
     {{ block "main" . }}{{ end }}
   </main>
   {{ partial "footer.html" . }}
   {{ partial "search-modal.html" . }}
-  {{ $themeJS := resources.Get "js/theme.js" | minify | fingerprint }}
-  {{ $appJS := resources.Get "js/app.js" | minify | fingerprint }}
-  <script src="{{ $themeJS.RelPermalink }}" integrity="{{ $themeJS.Data.Integrity }}" defer></script>
+  <span id="live-status" class="visually-hidden" aria-live="polite"></span>
+  {{- $appJS := resources.Get "js/app.js" | minify | fingerprint -}}
   <script src="{{ $appJS.RelPermalink }}" integrity="{{ $appJS.Data.Integrity }}" defer></script>
-  {{ block "scripts" . }}{{ end }}
+  {{- block "scripts" . }}{{ end -}}
 </body>
 </html>

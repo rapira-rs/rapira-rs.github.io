@@ -1,34 +1,19 @@
 {{ define "main" }}
-{{- $blogIndex := site.GetPage "/blog" -}}
-<article class="page-wrap blog-post" data-pagefind-body>
-  <header class="blog-post-head">
-    {{- with $blogIndex }}
-    <a class="back-link" href="{{ .RelPermalink }}">← {{ i18n "blog_back" }}</a>
-    {{- end }}
+{{- $mins := int (math.Ceil (div (float .WordCount) 220.0)) -}}
+{{- if lt $mins 1 }}{{ $mins = 1 }}{{ end -}}
+<article class="shell shell-narrow article" data-pagefind-body>
+  <a class="back-link" href="/blog/">&lt;- Blog</a>
+  <header class="article-header">
     <h1>{{ .Params.heading | default .Title }}</h1>
-    <div class="post-meta">
-      {{- if not .Date.IsZero }}
-      <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time>
-      {{- end }}
-      {{- with .Params.author }}
-      <span class="sep" aria-hidden="true">·</span>
-      <span>{{ . }}</span>
-      {{- end }}
-    </div>
-    {{- with .Params.image }}
-    <figure class="blog-cover">
-      {{- if $.Params.imageDark }}
-      <img class="theme-img-light" src="{{ . }}" alt="{{ $.Title }}" decoding="async">
-      <img class="theme-img-dark" src="{{ $.Params.imageDark }}" alt="{{ $.Title }}" decoding="async">
-      {{- else }}
-      <img src="{{ . }}" alt="{{ $.Title }}" decoding="async">
-      {{- end }}
-    </figure>
-    {{- end }}
+    <p class="post-meta tabular">{{ .Date.Format "2006-01-02" }} · {{ .Params.author | default "Rapira Team" }} · {{ $mins }} min read</p>
+    {{ partial "tag-list.html" .Params.tags }}
   </header>
-
   <div class="prose">
     {{ .Content }}
   </div>
+  <footer class="article-footer" data-pagefind-ignore>
+    <a href="/blog/">&lt;- All posts</a>
+    <a href="/feed.xml">RSS feed</a>
+  </footer>
 </article>
 {{ end }}

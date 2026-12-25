@@ -1,62 +1,57 @@
-{{- $serverTitle := .Get "server_title" | default "server process" -}}
-{{- $serverSub := .Get "server_sub" | default "main thread · signals · MINIT" -}}
-{{- $ioLabel := .Get "io_label" | default "HTTP I/O shards (1..=16) / shared async I/O runtime" -}}
-{{- $queueLabel := .Get "queue_label" | default "pool queue" -}}
-{{- $workerLabel := .Get "worker_label" | default "PHP worker thread" -}}
-{{- $pullLabel := .Get "pull_label" | default "pull" -}}
-<figure class="diagram-frame">
-  <svg class="rapira-diagram" viewBox="0 0 720 344" role="img" aria-label="{{ $serverTitle }}">
-    <defs>
-      <marker id="diag-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M1 1.5L8.5 5L1 8.5Z" fill="var(--accent)"/>
-      </marker>
-      <marker id="diag-arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M1 1.5L8.5 5L1 8.5Z" fill="var(--text-muted)"/>
-      </marker>
-    </defs>
+<figure class="figure-study figure-process" data-figure="process-diagram" data-mode="dispatcher" aria-label="Rapira single-process worker architecture">
+  <div class="pin-header">
+    <div class="pin-tabs" role="tablist" aria-label="Worker mode">
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="classic" aria-selected="false">Classic</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="worker" aria-selected="false">Worker</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="dispatcher" aria-selected="true">Dispatcher</button>
+    </div>
+    <p class="pin-caption">
+      <span class="m-classic">1 request/thread · fresh script state</span>
+      <span class="m-worker">1 request/thread · persistent boot</span>
+      <span class="m-dispatcher">up to 128 Fibers/thread · Exchange API</span>
+    </p>
+  </div>
 
-    <!-- Server process -->
-    <rect x="150" y="14" width="420" height="58" rx="2" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>
-    <text x="360" y="39" text-anchor="middle" fill="var(--text)" font-size="14" font-weight="600">{{ $serverTitle }}</text>
-    <text x="360" y="59" text-anchor="middle" fill="var(--text-muted)" font-size="12">{{ $serverSub }}</text>
+  <div class="pipe-stage">
+    <div class="pipe-card">
+      <div class="pipe-head">
+        <span class="pipe-title">Server process</span>
+        <span class="pipe-status tabular">MINIT once</span>
+      </div>
+      <div class="pipe-body">
+        <div class="ffi-lanes">
+          <div class="ffi-lane"><span class="ffi-lane-lbl">Main</span><span class="ffi-hop">signals</span><span class="ffi-hop">SIGUSR2</span></div>
+          <div class="ffi-lane"><span class="ffi-lane-lbl">Shards</span><span class="ffi-hop is-accent">1..16 hyper</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop">queue</span></div>
+        </div>
+      </div>
+      <div class="pipe-foot">
+        <span>Shared async I/O</span>
+        <span class="tabular">zero sockets</span>
+      </div>
+    </div>
 
-    <!-- Server to I/O -->
-    <line x1="360" y1="72" x2="360" y2="100" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#diag-arrow)"/>
+    <div class="pipe-link" aria-hidden="true"><span class="pipe-dot"></span></div>
 
-    <!-- I/O layer -->
-    <rect x="70" y="104" width="580" height="44" rx="2" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
-    <text x="360" y="131" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="500">{{ $ioLabel }}</text>
-
-    <!-- I/O to pool queue -->
-    <line x1="360" y1="148" x2="360" y2="176" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#diag-arrow)"/>
-
-    <!-- Pool queue -->
-    <rect x="245" y="180" width="230" height="36" rx="18" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
-    <text x="360" y="203" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="500">{{ $queueLabel }}</text>
-
-    <!-- Pull paths from pool queue to 3 worker threads -->
-    <path d="M300 216 L124 270" fill="none" stroke="var(--text-muted)" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#diag-arrow-muted)"/>
-    <line x1="360" y1="216" x2="360" y2="270" stroke="var(--text-muted)" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#diag-arrow-muted)"/>
-    <path d="M420 216 L596 270" fill="none" stroke="var(--text-muted)" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#diag-arrow-muted)"/>
-
-    <!-- Edge labels with background halos -->
-    <rect x="170" y="233" width="84" height="18" rx="2" fill="var(--bg-alt)"/>
-    <text x="212" y="246" text-anchor="middle" fill="var(--text-muted)" font-size="11.5" font-family="var(--font-mono)">{{ $pullLabel }}</text>
-
-    <rect x="318" y="233" width="84" height="18" rx="2" fill="var(--bg-alt)"/>
-    <text x="360" y="246" text-anchor="middle" fill="var(--text-muted)" font-size="11.5" font-family="var(--font-mono)">{{ $pullLabel }}</text>
-
-    <rect x="466" y="233" width="84" height="18" rx="2" fill="var(--bg-alt)"/>
-    <text x="508" y="246" text-anchor="middle" fill="var(--text-muted)" font-size="11.5" font-family="var(--font-mono)">{{ $pullLabel }}</text>
-
-    <!-- Worker threads -->
-    <rect x="24" y="274" width="200" height="54" rx="2" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
-    <text x="124" y="306" text-anchor="middle" fill="var(--text)" font-size="13.5" font-weight="600">{{ $workerLabel }}</text>
-
-    <rect x="260" y="274" width="200" height="54" rx="2" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
-    <text x="360" y="306" text-anchor="middle" fill="var(--text)" font-size="13.5" font-weight="600">{{ $workerLabel }}</text>
-
-    <rect x="496" y="274" width="200" height="54" rx="2" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
-    <text x="596" y="306" text-anchor="middle" fill="var(--text)" font-size="13.5" font-weight="600">{{ $workerLabel }}</text>
-  </svg>
+    <div class="pipe-card">
+      <div class="pipe-head">
+        <span class="pipe-title">ZTS PHP worker threads</span>
+        <span class="pipe-badge badge-accent tabular">
+          <span class="m-classic">1 slot/thread</span>
+          <span class="m-worker">1 slot/thread</span>
+          <span class="m-dispatcher">128 Fibers</span>
+        </span>
+      </div>
+      <div class="pipe-body">
+        <div class="worker-threads">
+          <div class="wt-row"><span class="wt-lbl">worker-0</span><span class="wt-bar"><i></i><i></i><i></i><i></i></span><span class="wt-state tabular"><span class="m-classic">pull -&gt; reset</span><span class="m-worker">handle_request()</span><span class="m-dispatcher">tryReceive()</span></span></div>
+          <div class="wt-row"><span class="wt-lbl">worker-1</span><span class="wt-bar"><i></i><i></i><i></i><i></i></span><span class="wt-state tabular"><span class="m-classic">pull -&gt; reset</span><span class="m-worker">handle_request()</span><span class="m-dispatcher">tryReceive()</span></span></div>
+          <div class="wt-row"><span class="wt-lbl">worker-N</span><span class="wt-bar"><i></i><i></i><i></i><i></i></span><span class="wt-state tabular"><span class="m-classic">pull -&gt; reset</span><span class="m-worker">handle_request()</span><span class="m-dispatcher">tryReceive()</span></span></div>
+        </div>
+      </div>
+      <div class="pipe-foot">
+        <span>Isolated Zend executor</span>
+        <span>Pull from queue</span>
+      </div>
+    </div>
+  </div>
 </figure>

@@ -1,36 +1,39 @@
-# Rapira documentation
+# Rapira Website
 
-This repository contains the [Rapira](https://github.com/rapira-rs/rapira) documentation site. The site uses [Hugo](https://gohugo.io/) and [Pagefind](https://pagefind.app/).
-
-## Local development
-
-Install Hugo Extended (`v0.171.0` or newer) and `pagefind_extended`.
-
-```bash
-python3 scripts/fetch-releases.py   # Fetch GitHub releases and star count into data/releases.json.
-hugo server                         # Start the local development server with live reload.
-hugo --gc --minify                  # Build the static site into public/.
-pagefind_extended --site public     # Build multilingual search indexes in public/pagefind/.
-```
+This repository contains the English-only [Rapira](https://github.com/rapira-rs/rapira) website at [rapira.rs](https://rapira.rs/). The site uses [Hugo Extended](https://gohugo.io/), [Pagefind](https://pagefind.app/), and [Lychee](https://lychee.cli.rs/) with self-hosted `OpenMono Kinky` and `OpenMono Cond` fonts.
 
 ## Structure
 
 ```text
-hugo.toml             # Site config: locales, Chroma highlighting, RSS, mounts
-content/
-├── en/               # English pages, docs, and blog (served at /)
-├── ru/               # Russian locale (served at /ru/)
-├── es/               # Spanish locale (served at /es/)
-├── zh/               # Chinese locale (served at /zh/)
-└── pl/               # Polish locale (served at /pl/)
-data/                 # Shared sidebar order, team, home, and download data
-i18n/                 # Translated UI and navigation labels
-layouts/              # Hugo templates, render hooks, and shortcodes
-assets/               # CSS (fonts, 10 themes, layout) and vanilla JS
-static/               # Static files, self-hosted fonts, and blog images
-scripts/              # GitHub release metadata fetcher
+hugo.toml                      # Site config, RSS, Chroma, mounts
+content/                       # Homepage, docs, blog posts, download, roadmap, sponsor
+data/                          # Navigation, homepage copy, download labels, roadmap, team
+layouts/                       # Hugo templates, render hooks, and figure-study shortcodes
+layouts/partials/figures/      # Homepage figure-study partials (HTML+CSS and halftone canvas)
+assets/css/                    # fonts.css and site.css (sepia light + charcoal dark)
+assets/js/                     # app.js, download.js, home-sim.js, roadmap-sim.js
+static/fonts/                  # Self-hosted OpenMono Kinky and OpenMono Cond WOFF2 files
+static/blog/                   # Blog cover images (OG/RSS) and inline figures
+static/{ru,es,zh,pl}/          # Static redirects to / for retired locale roots
+scripts/fetch-releases.py      # Fetches GitHub releases and star count into data/releases.json
+tests/                         # node:test suites for JS behavior and generated public/ output
 ```
+
+## Local development
+
+Install Hugo Extended (`v0.171.0` or newer), `pagefind_extended`, `lychee`, Python 3, and Node.js.
+
+```bash
+python3 scripts/fetch-releases.py
+hugo server
+hugo --gc --minify --cleanDestinationDir
+pagefind_extended --site public
+lychee --offline --include-fragments --index-files index.html --root-dir "$PWD/public" public
+node --test tests/app.test.mjs tests/site.test.mjs
+```
+
+Set `GITHUB_TOKEN` if anonymous GitHub API requests reach the rate limit when running `scripts/fetch-releases.py`.
 
 ## Deployment
 
-The `.github/workflows/deploy.yml` workflow builds each push to `main` and deploys `public/` to GitHub Pages. Set the Pages source to **GitHub Actions** in Settings -> Pages -> Build and deployment -> Source.
+The `.github/workflows/deploy.yml` workflow builds each push to `main` and deploys `public/` to GitHub Pages.

@@ -1,0 +1,113 @@
+<figure class="figure-study figure-pipeline" data-figure="home-arch" data-step="1" aria-label="Rapira single-process request architecture">
+  <div class="pipe-stage">
+    <div class="pipe-card pipe-trace">
+      <div class="pipe-head">
+        <span class="pipe-title">Request path</span>
+        <span class="pipe-status tabular">
+          <span class="s-step s-1">01/04</span>
+          <span class="s-step s-2">02/04</span>
+          <span class="s-step s-3">03/04</span>
+          <span class="s-step s-4">04/04</span>
+        </span>
+      </div>
+      <div class="pipe-body">
+        <div class="pipe-row pipe-r1"><span class="pipe-ln">1</span><span class="pipe-code">hyper HTTP/1.1 I/O shards</span><span class="pipe-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="pipe-row pipe-r2"><span class="pipe-ln">2</span><span class="pipe-code">Direct Rust to libphp C ABI</span><span class="pipe-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="pipe-row pipe-r3"><span class="pipe-ln">3</span><span class="pipe-code">ZTS PHP worker threads</span><span class="pipe-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
+        <div class="pipe-row pipe-r4"><span class="pipe-ln">4</span><span class="pipe-code">rapira-obs &amp; OTLP export</span><span class="pipe-eq" aria-hidden="true"><i></i><i></i><i></i></span></div>
+      </div>
+      <div class="pipe-foot">
+        <span>Hops <span class="dot-meter meter-hops" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+        <span class="tabular">
+          <span class="s-step s-1">1..16 shards</span>
+          <span class="s-step s-2">0 IPC sockets</span>
+          <span class="s-step s-3">in-process</span>
+          <span class="s-step s-4">non-PHP thread</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="pipe-link" aria-hidden="true"><span class="pipe-dot"></span></div>
+
+    <div class="pipe-card pipe-visual">
+      <div class="vis-panel s-step s-1">
+        <div class="pipe-head">
+          <span class="pipe-title">Ingress</span>
+          <span class="pipe-badge badge-accent tabular">1..16 cores</span>
+        </div>
+        <div class="pipe-body">
+          <div class="ffi-lanes">
+            <div class="ffi-lane"><span class="ffi-lane-lbl">HTTP</span><span class="ffi-hop">TCP</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop is-accent">hyper shard</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop">zstd/gzip</span></div>
+            <div class="ffi-lane"><span class="ffi-lane-lbl">Static</span><span class="ffi-hop">io_uring</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop is-fast">RFC 9110</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop">ETag</span></div>
+          </div>
+          <p class="vis-caption">Each shard runs a single-threaded Tokio runtime with zero cross-shard lock contention.</p>
+        </div>
+        <div class="pipe-foot">
+          <span>HTTP/1.1 &amp; 1.0</span>
+          <span class="tabular">keep-alive 60s</span>
+        </div>
+      </div>
+
+      <div class="vis-panel s-step s-2">
+        <div class="pipe-head">
+          <span class="pipe-title">C ABI call path</span>
+          <span class="pipe-badge badge-good">Zero IPC</span>
+        </div>
+        <div class="pipe-body">
+          <div class="ffi-lanes">
+            <div class="ffi-lane"><span class="ffi-lane-lbl">Rapira</span><span class="ffi-hop">hyper</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop is-fast">SAPI</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop is-fast">libphp ZTS</span></div>
+            <div class="ffi-lane"><span class="ffi-lane-lbl">Socket</span><span class="ffi-hop">Proxy</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop is-warn">IPC</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop">Worker</span></div>
+          </div>
+          <p class="vis-caption">Rust shares the C calling convention and fills PHP request state directly in memory.</p>
+        </div>
+        <div class="pipe-foot">
+          <span>In-process embed</span>
+          <span>No serialization</span>
+        </div>
+      </div>
+
+      <div class="vis-panel s-step s-3">
+        <div class="pipe-head">
+          <span class="pipe-title">Worker pool</span>
+          <span class="pipe-badge badge-accent tabular">ZTS PHP</span>
+        </div>
+        <div class="pipe-body">
+          <div class="mode-slots" aria-hidden="true">
+            <div class="slot-row"><span class="slot-lbl">Queue</span><span class="slot-grid is-queue"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+            <div class="slot-row"><span class="slot-lbl">Workers</span><span class="slot-grid is-workers"><i></i><i></i><i></i><i></i></span></div>
+          </div>
+          <p class="vis-caption">ZTS threads pull work from the pool queue and await native memory or Redis KV futures.</p>
+        </div>
+        <div class="pipe-foot">
+          <span>PHP 8.4 / 8.5 / 8.6</span>
+          <span>SIGUSR2 reload</span>
+        </div>
+      </div>
+
+      <div class="vis-panel s-step s-4">
+        <div class="pipe-head">
+          <span class="pipe-title">Observability</span>
+          <span class="pipe-badge badge-good">Isolated</span>
+        </div>
+        <div class="pipe-body">
+          <div class="ffi-lanes">
+            <div class="ffi-lane"><span class="ffi-lane-lbl">Listener</span><span class="ffi-hop is-accent">rapira-obs</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop">/metrics</span><span class="ffi-hop">/readyz</span></div>
+            <div class="ffi-lane"><span class="ffi-lane-lbl">Traces</span><span class="ffi-hop">OTLP SDK</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop is-fast">HTTP / gRPC</span></div>
+          </div>
+          <p class="vis-caption">Health checks and Prometheus scrapes stay responsive even when PHP workers saturate.</p>
+        </div>
+        <div class="pipe-foot">
+          <span>W3C traceparent</span>
+          <span>off by default</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pipe-steps" role="tablist" aria-label="Architecture stages">
+    <button type="button" class="pipe-step" role="tab" data-figure-step="1" aria-selected="true" data-announce="Stage 1: Ingress"><span class="step-num">1</span><span>Ingress</span></button>
+    <button type="button" class="pipe-step" role="tab" data-figure-step="2" aria-selected="false" data-announce="Stage 2: C ABI"><span class="step-num">2</span><span>C ABI</span></button>
+    <button type="button" class="pipe-step" role="tab" data-figure-step="3" aria-selected="false" data-announce="Stage 3: Workers"><span class="step-num">3</span><span>Workers</span></button>
+    <button type="button" class="pipe-step" role="tab" data-figure-step="4" aria-selected="false" data-announce="Stage 4: Telemetry"><span class="step-num">4</span><span>Telemetry</span></button>
+  </div>
+</figure>

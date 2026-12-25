@@ -1,6 +1,6 @@
 {{- if and .TableOfContents (in .TableOfContents "<li") }}
-<div class="toc-inner">
-  <div class="toc-title">{{ i18n "outline_title" }}</div>
+<p class="toc-title">On this page</p>
+<nav aria-label="On this page">
   {{ .TableOfContents }}
-</div>
+</nav>
 {{- end }}

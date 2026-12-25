@@ -1,135 +1,135 @@
 [[groups]]
-key = "sidebar_group_intro"
+label = "Introduction"
 
   [[groups.items]]
   page = "/docs/intro"
-  key = "sidebar_intro"
+  label = "What is Rapira?"
 
   [[groups.items]]
   page = "/docs/intro/installation"
-  key = "sidebar_installation"
+  label = "Installation"
 
   [[groups.items]]
   page = "/docs/intro/quickstart"
-  key = "sidebar_quickstart"
+  label = "Quickstart"
 
   [[groups.items]]
   page = "/docs/php-extensions"
-  key = "sidebar_php_extensions"
+  label = "PHP extensions"
 
   [[groups.items]]
   page = "/docs/intro/build-from-source"
-  key = "sidebar_build_from_source"
+  label = "Build from source"
 
   [[groups.items]]
   page = "/docs/releases"
-  key = "sidebar_releases"
+  label = "Releases"
 
   [[groups.items]]
   page = "/roadmap"
-  key = "sidebar_roadmap"
+  label = "Roadmap"
   pager = false
 
 [[groups]]
-key = "sidebar_group_writing"
+label = "Writing apps"
 
   [[groups.items]]
   page = "/docs/execution-modes"
-  key = "sidebar_execution_modes"
+  label = "Execution modes"
 
   [[groups.items]]
   page = "/docs/classic"
-  key = "sidebar_classic"
+  label = "Classic mode"
 
   [[groups.items]]
   page = "/docs/worker"
-  key = "sidebar_worker"
+  label = "Worker mode"
 
   [[groups.items]]
   page = "/docs/dispatcher"
-  key = "sidebar_dispatcher"
+  label = "Dispatcher mode"
 
   [[groups.items]]
   page = "/docs/http"
-  key = "sidebar_http"
+  label = "HTTP requests and responses"
 
   [[groups.items]]
   page = "/docs/grpc"
-  key = "sidebar_grpc"
+  label = "gRPC"
 
   [[groups.items]]
   page = "/docs/kv"
-  key = "sidebar_kv"
+  label = "Key-value storage"
 
 [[groups]]
-key = "sidebar_group_running"
+label = "Running the server"
 
   [[groups.items]]
   page = "/docs/cli"
-  key = "sidebar_cli"
+  label = "Command line"
 
   [[groups.items]]
   page = "/docs/configuration"
-  key = "sidebar_configuration"
+  label = "Configuration"
 
   [[groups.items]]
   page = "/docs/static-files"
-  key = "sidebar_static_files"
+  label = "Static files"
 
   [[groups.items]]
   page = "/docs/process-model"
-  key = "sidebar_process_model"
+  label = "Process model"
 
   [[groups.items]]
   page = "/docs/logging"
-  key = "sidebar_logging"
+  label = "Logging"
 
   [[groups.items]]
   page = "/docs/observability"
-  key = "sidebar_observability"
+  label = "Metrics and health checks"
 
   [[groups.items]]
   page = "/docs/opentelemetry"
-  key = "sidebar_opentelemetry"
+  label = "OpenTelemetry"
 
   [[groups.items]]
   page = "/docs/packing"
-  key = "sidebar_packing"
+  label = "Packing an application"
 
   [[groups.items]]
   page = "/docs/deployment"
-  key = "sidebar_deployment"
+  label = "Running in production"
 
   [[groups.items]]
   page = "/docs/privacy"
-  key = "sidebar_privacy"
+  label = "Privacy"
 
 [[groups]]
-key = "sidebar_group_frameworks"
+label = "Frameworks"
 
   [[groups.items]]
   page = "/docs/frameworks"
-  key = "sidebar_frameworks_overview"
+  label = "Overview"
 
   [[groups.items]]
   page = "/docs/frameworks/symfony"
-  key = "sidebar_symfony"
+  label = "Symfony"
 
   [[groups.items]]
   page = "/docs/frameworks/laravel"
-  key = "sidebar_laravel"
+  label = "Laravel"
 
   [[groups.items]]
   page = "/docs/frameworks/yii3"
-  key = "sidebar_yii3"
+  label = "Yii3"
 
 [[groups]]
-key = "sidebar_group_contributing"
+label = "Contributing"
 
   [[groups.items]]
   page = "/docs/contributing"
-  key = "sidebar_contributing_docs"
+  label = "Contributing to the docs"
 
   [[groups.items]]
   external = "https://github.com/rapira-rs/rapira/blob/main/CONTRIBUTING.md"
-  key = "sidebar_contributing_rapira"
+  label = "Contributing to Rapira"

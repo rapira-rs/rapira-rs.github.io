@@ -9,10 +9,7 @@ on:
   schedule:
     - cron: '23 3,15 * * *'
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
@@ -25,6 +22,9 @@ env:
 
 jobs:
   build:
+    permissions:
+      contents: read
+      pages: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -49,13 +49,16 @@ jobs:
         run: python3 scripts/fetch-releases.py
 
       - name: Build site
-        run: hugo --gc --minify
+        run: hugo --gc --minify --cleanDestinationDir
 
       - name: Build search index
         run: pagefind_extended --site public
 
-      - name: Check internal links
-        run: lychee --offline --root-dir "$PWD/public" public
+      - name: Check internal links and fragments
+        run: lychee --offline --include-fragments --index-files index.html --root-dir "$PWD/public" public
+
+      - name: Run site tests
+        run: node --test tests/app.test.mjs tests/site.test.mjs
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
@@ -64,6 +67,9 @@ jobs:
 
   deploy:
     name: Deploy
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

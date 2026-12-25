@@ -1,61 +1,20 @@
 {{ define "main" }}
-{{- $rss := site.Home.OutputFormats.Get "RSS" -}}
-{{- $posts := .RegularPages.ByDate.Reverse -}}
-<div class="page-wrap blog-index" data-pagefind-ignore>
-  <header class="blog-index-head">
-    <h1>{{ i18n "blog_title" }}</h1>
-    {{- with $rss }}
-    <a class="rss-link" href="{{ .RelPermalink }}">
-      <svg class="icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-        <circle cx="3.2" cy="12.8" r="1.7"/>
-        <path d="M1.5 6.8a7.7 7.7 0 0 1 7.7 7.7h-2a5.7 5.7 0 0 0-5.7-5.7v-2zm0-4.3a12 12 0 0 1 12 12h-2a10 10 0 0 0-10-10v-2z"/>
-      </svg>
-      <span>{{ i18n "blog_rss" }}</span>
-    </a>
-    {{- end }}
-  </header>
-
-  <div class="blog-list">
+{{- $posts := (where site.RegularPages "Section" "blog").ByDate.Reverse -}}
+<div class="shell shell-narrow writing" data-pagefind-ignore>
+  <h1 class="section-heading">Writing</h1>
+  <ol class="post-list">
     {{- range $posts }}
-    {{- $post := . -}}
-    <article class="post-card">
-      {{- with $post.Params.image }}
-      {{- $imgSrc := . -}}
-      {{- with resources.Get (strings.TrimPrefix "/" .) -}}
-        {{- $thumb := .Resize "440x jpg q82" -}}
-        {{- $imgSrc = $thumb.RelPermalink -}}
+    {{- $mins := int (math.Ceil (div (float .WordCount) 220.0)) -}}
+    {{- if lt $mins 1 }}{{ $mins = 1 }}{{ end -}}
+    <li class="post-item">
+      <p class="post-meta tabular">{{ .Date.Format "2006-01-02" }} · {{ .Params.author | default "Rapira Team" }} · {{ $mins }} min read</p>
+      <h2 class="post-title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></h2>
+      {{- with .Description }}
+      <p class="post-summary">{{ . }}</p>
       {{- end }}
-      <a class="post-thumb-link" href="{{ $post.RelPermalink }}" tabindex="-1">
-        {{- if $post.Params.imageDark }}
-          {{- $dSrc := $post.Params.imageDark -}}
-          {{- with resources.Get (strings.TrimPrefix "/" $post.Params.imageDark) -}}
-            {{- $dThumb := .Resize "440x jpg q82" -}}
-            {{- $dSrc = $dThumb.RelPermalink -}}
-          {{- end }}
-          <img class="post-thumb theme-img-light" src="{{ $imgSrc }}" alt="" loading="lazy" decoding="async">
-          <img class="post-thumb theme-img-dark" src="{{ $dSrc }}" alt="" loading="lazy" decoding="async">
-        {{- else }}
-          <img class="post-thumb" src="{{ $imgSrc }}" alt="" loading="lazy" decoding="async">
-        {{- end }}
-      </a>
-      {{- end }}
-      <div class="post-body">
-        <h2 class="post-title"><a href="{{ $post.RelPermalink }}">{{ $post.Title }}</a></h2>
-        {{- with $post.Description }}
-        <p class="post-desc">{{ . }}</p>
-        {{- end }}
-        <div class="post-meta">
-          {{- if not $post.Date.IsZero }}
-          <time datetime="{{ $post.Date.Format "2006-01-02" }}">{{ $post.Date.Format "2006-01-02" }}</time>
-          {{- end }}
-          {{- with $post.Params.author }}
-          <span class="sep" aria-hidden="true">·</span>
-          <span>{{ . }}</span>
-          {{- end }}
-        </div>
-      </div>
-    </article>
+      {{ partial "tag-list.html" .Params.tags }}
+    </li>
     {{- end }}
-  </div>
+  </ol>
 </div>
 {{ end }}

@@ -1,8 +1,11 @@
 {{ define "main" }}
-<div class="page-wrap" data-pagefind-body>
-  <div class="prose">
+<article class="shell shell-narrow article" data-pagefind-body>
+  <header class="article-header">
     <h1>{{ .Title }}</h1>
+    {{- with .Description }}<p class="post-summary">{{ . }}</p>{{ end }}
+  </header>
+  <div class="prose">
     {{ .Content }}
   </div>
-</div>
+</article>
 {{ end }}

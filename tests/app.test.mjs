@@ -950,13 +950,14 @@ test('home-sim.js mode-lanes renders warrior trajectories, switches modes, redra
   const texts = [];
   const noop = () => {};
   const ctx = {
-    _fill: '', _stroke: '', lineWidth: 1, globalAlpha: 1, font: '',
+    _fill: '', _stroke: '', lineWidth: 1, globalAlpha: 1, font: '', lineCap: '', lineJoin: '',
     set fillStyle(v) { this._fill = v; assignedColors.push(String(v)); },
     get fillStyle() { return this._fill; },
     set strokeStyle(v) { this._stroke = v; assignedColors.push(String(v)); },
     get strokeStyle() { return this._stroke; },
-    save: noop, restore: noop, scale: noop, translate: noop, beginPath: noop, moveTo: noop,
-    lineTo: noop, stroke: noop, strokeRect: noop, fillRect: noop, drawImage: noop, setLineDash: noop,
+    save: noop, restore: noop, scale: noop, translate: noop, beginPath: noop, closePath: noop,
+    moveTo: noop, lineTo: noop, arc: noop, fill: noop, stroke: noop, strokeRect: noop,
+    fillRect: noop, drawImage: noop, setLineDash: noop,
     fillText(t) { texts.push(t); },
   };
   const h = createHarness({ reducedMotion: true });
@@ -1020,13 +1021,14 @@ test('roadmap-sim.js switches milestone panels, handles hashes, resolves light-d
   let csReads = 0;
   const noop = () => {};
   const ctx = {
-    _fill: '', _stroke: '', lineWidth: 1, globalAlpha: 1, font: '',
+    _fill: '', _stroke: '', lineWidth: 1, globalAlpha: 1, font: '', lineCap: '', lineJoin: '',
     set fillStyle(v) { this._fill = v; assignedColors.push(String(v)); },
     get fillStyle() { return this._fill; },
     set strokeStyle(v) { this._stroke = v; assignedColors.push(String(v)); },
     get strokeStyle() { return this._stroke; },
-    save: noop, restore: noop, scale: noop, translate: noop, beginPath: noop, moveTo: noop,
-    lineTo: noop, stroke: noop, strokeRect: noop, fillRect: noop, drawImage: noop, setLineDash: noop,
+    save: noop, restore: noop, scale: noop, translate: noop, beginPath: noop, closePath: noop,
+    moveTo: noop, lineTo: noop, arc: noop, fill: noop, stroke: noop, strokeRect: noop,
+    fillRect: noop, drawImage: noop, setLineDash: noop,
     fillText(t) { texts.push(t); },
   };
 
@@ -1107,7 +1109,7 @@ test('roadmap-sim.js switches milestone panels, handles hashes, resolves light-d
   assert.equal(r1.panelMap['v0-14-0'].hidden, false);
   assert.equal(r1.panelMap['v0-12-0'].hidden, true);
   assert.equal(r1.tabMap['v0-14-0'].getAttribute('aria-selected'), 'true');
-  assert.match(r1.hudP.textContent, /blueprint scaffolding/);
+  assert.match(r1.hudP.textContent, /bulldozer/);
   assert.equal(sfx.at(-1), 'toggle');
 
   r1.tabMap['v0-13-0'].click();
@@ -1127,4 +1129,51 @@ test('roadmap-sim.js switches milestone panels, handles hashes, resolves light-d
 
   const rNoCtx = buildRoadmapHarness('', false);
   assert.doesNotThrow(() => rNoCtx.h.run(ROADMAP_SIM_JS));
+
+  // Verify live animation loop advances articulated walkers, climbers, cars, bulldozer, and crane cleanly
+  let rafCb = null;
+  const hAnim = createHarness({ reducedMotion: false });
+  hAnim.win.location = { hash: '' };
+  hAnim.win.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
+  hAnim.win.cancelAnimationFrame = () => { rafCb = null; };
+  const animColors = [];
+  let drawOps = 0;
+  const animCtx = {
+    _fill: '', _stroke: '', lineWidth: 1, globalAlpha: 1, font: '', lineCap: '', lineJoin: '',
+    set fillStyle(v) { this._fill = v; animColors.push(String(v)); },
+    get fillStyle() { return this._fill; },
+    set strokeStyle(v) { this._stroke = v; animColors.push(String(v)); },
+    get strokeStyle() { return this._stroke; },
+    save: noop, restore: noop, scale: noop, translate: noop, beginPath: noop, closePath: noop,
+    moveTo: noop, lineTo: noop, arc: noop, fill() { drawOps += 1; }, stroke() { drawOps += 1; },
+    strokeRect: noop, fillRect() { drawOps += 1; }, drawImage: noop, setLineDash: noop, fillText: noop,
+  };
+  hAnim.win.getComputedStyle = () => ({
+    getPropertyValue(name) {
+      if (name === '--bg-subtle') return 'light-dark(#dedcd6, #181714)';
+      if (name === '--accent') return 'light-dark(#a8421a, #e87344)';
+      if (name === '--ink-strong') return 'light-dark(#141311, #f5f3ef)';
+      return '';
+    },
+  });
+  const wsA = hAnim.doc.createElement('section');
+  wsA.setAttribute('data-roadmap', '');
+  const figA = hAnim.doc.createElement('figure');
+  figA.setAttribute('data-sim', 'roadmap-builders');
+  figA.setAttribute('data-milestone', 'v0-13-0');
+  const cA = hAnim.doc.createElement('canvas');
+  cA.getContext = () => animCtx;
+  figA.appendChild(cA);
+  wsA.appendChild(figA);
+  hAnim.body.appendChild(wsA);
+  assert.doesNotThrow(() => hAnim.run(ROADMAP_SIM_JS));
+  assert.equal(typeof rafCb, 'function', 'active motion registers requestAnimationFrame');
+  for (let i = 1; i <= 12; i += 1) {
+    const next = rafCb;
+    rafCb = null;
+    assert.ok(next, 'frame loop keeps scheduling');
+    next(i * 40);
+  }
+  assert.ok(drawOps > 500, 'multi-frame animation draws articulated scene elements');
+  assert.ok(animColors.every((c) => !c.includes('light-dark(')), 'animation never assigns raw light-dark() strings');
 });

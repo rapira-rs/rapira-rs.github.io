@@ -1153,6 +1153,10 @@ test('roadmap-sim.js switches milestone panels, handles hashes, resolves light-d
       if (name === '--bg-subtle') return 'light-dark(#dedcd6, #181714)';
       if (name === '--accent') return 'light-dark(#a8421a, #e87344)';
       if (name === '--ink-strong') return 'light-dark(#141311, #f5f3ef)';
+      if (name === '--warn') return 'light-dark(#8c500c, #e5a349)';
+      if (name === '--flame-1') return 'light-dark(#d4b886, #6b5230)';
+      if (name === '--tag-release-fg') return 'light-dark(#455c1c, #a5cc66)';
+      if (name === '--tag-grpc-fg') return 'light-dark(#0d5c75, #66c9e8)';
       return '';
     },
   });
@@ -1179,8 +1183,26 @@ test('roadmap-sim.js switches milestone panels, handles hashes, resolves light-d
   const allowedPalette = new Set([
     '#dedcd6', '#181714', '#e8e7e3', '#11100e', '#26251f', '#d4cec4',
     '#141311', '#f5f3ef', '#5c5850', '#989288', '#a8421a', '#e87344',
+    '#8c500c', '#e5a349', '#d4b886', '#6b5230', '#455c1c', '#a5cc66',
+    '#0d5c75', '#66c9e8',
     'rgba(20,19,17,0.16)', 'rgba(245,243,239,0.16)',
   ]);
   const offPalette = animColors.filter((c) => !allowedPalette.has(c));
   assert.deepEqual(offPalette, [], `roadmap-sim must stay strictly within canonical theme tokens, found: ${offPalette.join(', ')}`);
+
+  // Switch to light mode and verify zero raw light-dark() strings and canonical colors only
+  const beforeLightIdx = animColors.length;
+  hAnim.doc.documentElement.dataset.theme = 'light';
+  hAnim.win.dispatchEvent({ type: 'rapira:theme-change' });
+  for (let i = 121; i <= 130; i += 1) {
+    const next = rafCb;
+    rafCb = null;
+    assert.ok(next, 'frame loop keeps scheduling after theme change');
+    next(i * 40);
+  }
+  const lightColors = animColors.slice(beforeLightIdx);
+  assert.ok(lightColors.length > 0, 'light mode renders colors');
+  assert.ok(lightColors.every((c) => !c.includes('light-dark(')), 'light mode never assigns raw light-dark() strings');
+  const offLightPalette = lightColors.filter((c) => !allowedPalette.has(c));
+  assert.deepEqual(offLightPalette, [], `roadmap-sim light mode must stay strictly within canonical theme tokens, found: ${offLightPalette.join(', ')}`);
 });

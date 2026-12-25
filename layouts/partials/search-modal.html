@@ -4,9 +4,9 @@
       <h2 id="search-dialog-title" class="search-dialog-title">Search</h2>
       <button type="button" class="inline-action" data-action="close-search" aria-label="Close search">Esc</button>
     </div>
-    <form class="search-form" role="search" action="#">
+    <form class="search-form" role="search">
       <label class="visually-hidden" for="search-input">Search documentation and blog</label>
-      <input id="search-input" class="search-input" type="search" placeholder="Search documentation and blog..." autocomplete="off" spellcheck="false" autofocus>
+      <input id="search-input" class="search-input" type="search" placeholder="Search documentation and blog..." autocomplete="off" spellcheck="false" aria-controls="search-results" autofocus>
     </form>
     <p id="search-status" class="search-status" role="status"></p>
     <ul id="search-results" class="search-results" role="listbox" aria-label="Search results"></ul>

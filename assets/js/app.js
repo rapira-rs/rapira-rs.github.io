@@ -539,17 +539,24 @@
 
   /* Native <dialog closedby="any"> Pagefind search modal */
   var searchDialog = doc.getElementById('search-modal');
+  var searchForm = searchDialog ? searchDialog.querySelector('.search-form') : null;
   var searchInput = doc.getElementById('search-input');
   var searchStatus = doc.getElementById('search-status');
   var searchResults = doc.getElementById('search-results');
   var pagefind = null;
-  var pagefindLoading = false;
+  var pagefindPromise = null;
   var activeResultIdx = -1;
   var searchSeq = 0;
   var pointerStartedOutside = false;
 
   function isPointOutsideRect(x, y, rect) {
     return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom;
+  }
+
+  if (searchForm) {
+    searchForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+    });
   }
 
   if (searchDialog && typeof window.HTMLDialogElement === 'function' && !('closedBy' in window.HTMLDialogElement.prototype)) {
@@ -565,39 +572,63 @@
   }
 
   function loadPagefind() {
-    if (pagefind || pagefindLoading) return Promise.resolve(pagefind);
-    pagefindLoading = true;
+    if (pagefind) return Promise.resolve(pagefind);
+    if (pagefindPromise) return pagefindPromise;
     if (searchStatus) searchStatus.textContent = 'Loading search index...';
-    return import('/pagefind/pagefind.js').then(function (mod) {
+    pagefindPromise = import('/pagefind/pagefind.js').then(function (mod) {
       pagefind = mod;
-      if (searchStatus) searchStatus.textContent = '';
+      pagefindPromise = null;
+      if (searchStatus && (!searchInput || !searchInput.value.trim())) {
+        searchStatus.textContent = '';
+      }
       return pagefind;
     }).catch(function () {
+      pagefindPromise = null;
       if (searchStatus) searchStatus.textContent = 'Search index is built during production builds.';
       return null;
     });
+    return pagefindPromise;
+  }
+
+  function clearActiveDescendant() {
+    if (searchInput && typeof searchInput.removeAttribute === 'function') {
+      searchInput.removeAttribute('aria-activedescendant');
+    }
   }
 
   function setActiveResult(idx) {
     if (!searchResults) return;
     var links = searchResults.querySelectorAll('.search-result-link');
-    if (!links.length) { activeResultIdx = -1; return; }
+    if (!links.length) {
+      activeResultIdx = -1;
+      clearActiveDescendant();
+      return;
+    }
     activeResultIdx = (idx + links.length) % links.length;
     for (var i = 0; i < links.length; i += 1) {
-      links[i].setAttribute('aria-selected', i === activeResultIdx ? 'true' : 'false');
+      var selected = i === activeResultIdx;
+      links[i].setAttribute('aria-selected', selected ? 'true' : 'false');
+    }
+    var active = links[activeResultIdx];
+    if (searchInput && active && active.id) {
+      searchInput.setAttribute('aria-activedescendant', active.id);
+    }
+    if (active && typeof active.scrollIntoView === 'function') {
+      active.scrollIntoView({ block: 'nearest' });
     }
   }
 
   function runSearch(query) {
     if (!searchResults || !searchStatus) return;
+    var seq = ++searchSeq;
     var q = query.trim();
+    searchResults.replaceChildren();
+    activeResultIdx = -1;
+    clearActiveDescendant();
     if (!q) {
-      searchResults.replaceChildren();
       searchStatus.textContent = '';
-      activeResultIdx = -1;
       return;
     }
-    var seq = ++searchSeq;
     loadPagefind().then(function (pf) {
       if (!pf || seq !== searchSeq) return;
       pf.search(q).then(function (res) {
@@ -607,9 +638,10 @@
           searchResults.replaceChildren();
           searchStatus.textContent = 'No matching pages.';
           activeResultIdx = -1;
+          clearActiveDescendant();
           return;
         }
-        Promise.all(items.map(function (it) { return it.data(); })).then(function (docs) {
+        return Promise.all(items.map(function (it) { return it.data(); })).then(function (docs) {
           if (seq !== searchSeq) return;
           var frag = doc.createDocumentFragment();
           for (var i = 0; i < docs.length; i += 1) {
@@ -617,6 +649,7 @@
             var li = doc.createElement('li');
             li.className = 'search-result-item';
             var a = doc.createElement('a');
+            a.id = 'search-opt-' + i;
             a.className = 'search-result-link';
             a.setAttribute('role', 'option');
             a.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
@@ -635,7 +668,16 @@
           searchResults.replaceChildren(frag);
           searchStatus.textContent = docs.length + ' result' + (docs.length === 1 ? '' : 's') + '.';
           activeResultIdx = 0;
+          if (searchInput) {
+            searchInput.setAttribute('aria-activedescendant', 'search-opt-0');
+          }
         });
+      }).catch(function () {
+        if (seq !== searchSeq) return;
+        searchResults.replaceChildren();
+        activeResultIdx = -1;
+        clearActiveDescendant();
+        searchStatus.textContent = 'Search failed. Try again.';
       });
     });
   }
@@ -663,11 +705,13 @@
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         setActiveResult(activeResultIdx - 1);
-      } else if (e.key === 'Enter' && activeResultIdx >= 0 && searchResults) {
-        var links = searchResults.querySelectorAll('.search-result-link');
-        if (links[activeResultIdx]) {
-          e.preventDefault();
-          window.location.href = links[activeResultIdx].href;
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (activeResultIdx >= 0 && searchResults) {
+          var links = searchResults.querySelectorAll('.search-result-link');
+          if (links[activeResultIdx]) {
+            window.location.href = links[activeResultIdx].href;
+          }
         }
       }
     });

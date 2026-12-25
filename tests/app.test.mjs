@@ -7,6 +7,7 @@ const HEAD_HTML = readFileSync(new URL('../layouts/partials/head.html', import.m
 const APP_JS = readFileSync(new URL('../assets/js/app.js', import.meta.url), 'utf8');
 const DOWNLOAD_JS = readFileSync(new URL('../assets/js/download.js', import.meta.url), 'utf8');
 const HOME_SIM_JS = readFileSync(new URL('../assets/js/home-sim.js', import.meta.url), 'utf8');
+const ROADMAP_SIM_JS = readFileSync(new URL('../assets/js/roadmap-sim.js', import.meta.url), 'utf8');
 
 function extractInlineThemeScript() {
   const m = HEAD_HTML.match(/<script>([\s\S]*?)<\/script>/);
@@ -823,8 +824,8 @@ function createCanvasStub(record) {
   const noop = () => {};
   const ctx = {
     fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1, font: '',
-    save: noop, restore: noop, scale: noop, beginPath: noop, moveTo: noop,
-    lineTo: noop, stroke: noop, fillRect: noop, drawImage: noop, setLineDash: noop,
+    save: noop, restore: noop, scale: noop, translate: noop, beginPath: noop, moveTo: noop,
+    lineTo: noop, stroke: noop, strokeRect: noop, fillRect: noop, drawImage: noop, setLineDash: noop,
     fillText(t) { record.texts.push(t); },
   };
   return ctx;
@@ -942,4 +943,188 @@ test('home-sim.js resolves light-dark() tokens before assigning Canvas 2D colors
   h.win.dispatchEvent({ type: 'rapira:theme-change', detail: { theme: 'dark' } });
   assert.ok(assignedColors.every((c) => !c.includes('light-dark(')));
   assert.ok(assignedColors.includes('#181714'), 'dark mode background resolves to charcoal #181714');
+});
+
+test('home-sim.js mode-lanes renders warrior trajectories, switches modes, redraws on pageshow, and resolves light-dark()', () => {
+  const assignedColors = [];
+  const texts = [];
+  const noop = () => {};
+  const ctx = {
+    _fill: '', _stroke: '', lineWidth: 1, globalAlpha: 1, font: '',
+    set fillStyle(v) { this._fill = v; assignedColors.push(String(v)); },
+    get fillStyle() { return this._fill; },
+    set strokeStyle(v) { this._stroke = v; assignedColors.push(String(v)); },
+    get strokeStyle() { return this._stroke; },
+    save: noop, restore: noop, scale: noop, translate: noop, beginPath: noop, moveTo: noop,
+    lineTo: noop, stroke: noop, strokeRect: noop, fillRect: noop, drawImage: noop, setLineDash: noop,
+    fillText(t) { texts.push(t); },
+  };
+  const h = createHarness({ reducedMotion: true });
+  let csReads = 0;
+  h.win.getComputedStyle = () => {
+    csReads += 1;
+    return {
+      getPropertyValue(name) {
+        if (name === '--bg-subtle') return 'light-dark(#dedcd6, #181714)';
+        if (name === '--accent') return 'light-dark(#a8421a, #e87344)';
+        if (name === '--ink-strong') return 'light-dark(#141311, #f5f3ef)';
+        return '';
+      },
+    };
+  };
+
+  const fig = h.doc.createElement('figure');
+  fig.setAttribute('data-figure', 'home-modes');
+  fig.setAttribute('data-sim', 'mode-lanes');
+  fig.setAttribute('data-mode', 'dispatcher');
+  const tabs = h.doc.createElement('div');
+  tabs.setAttribute('role', 'tablist');
+  const classicBtn = h.doc.createElement('button');
+  classicBtn.setAttribute('data-figure-mode', 'classic');
+  const workerBtn = h.doc.createElement('button');
+  workerBtn.setAttribute('data-figure-mode', 'worker');
+  const dispBtn = h.doc.createElement('button');
+  dispBtn.setAttribute('data-figure-mode', 'dispatcher');
+  const canvas = h.doc.createElement('canvas');
+  canvas.getContext = () => ctx;
+  tabs.appendChild(classicBtn);
+  tabs.appendChild(workerBtn);
+  tabs.appendChild(dispBtn);
+  fig.appendChild(tabs);
+  fig.appendChild(canvas);
+  h.body.appendChild(fig);
+
+  h.run(APP_JS);
+  h.run(HOME_SIM_JS);
+  assert.ok(assignedColors.every((c) => !c.includes('light-dark(')));
+  assert.ok(texts.some((t) => t.includes('MULTI-RAPIER')));
+
+  classicBtn.click();
+  assert.equal(fig.dataset.mode, 'classic');
+  assert.ok(texts.some((t) => t.includes('FORGE/BOOT EVERY REQUEST')));
+
+  workerBtn.click();
+  assert.equal(fig.dataset.mode, 'worker');
+  assert.ok(texts.some((t) => t.includes('SINGLE-RAPIER')));
+
+  const beforePageshow = csReads;
+  h.win.dispatchEvent({ type: 'pageshow' });
+  assert.ok(csReads > beforePageshow, 'pageshow redraws mode-lanes canvas');
+});
+
+test('roadmap-sim.js switches milestone panels, handles hashes, resolves light-dark(), respects reduced motion, and degrades without canvas 2d', () => {
+  const assignedColors = [];
+  const texts = [];
+  const sfx = [];
+  let rafCalls = 0;
+  let csReads = 0;
+  const noop = () => {};
+  const ctx = {
+    _fill: '', _stroke: '', lineWidth: 1, globalAlpha: 1, font: '',
+    set fillStyle(v) { this._fill = v; assignedColors.push(String(v)); },
+    get fillStyle() { return this._fill; },
+    set strokeStyle(v) { this._stroke = v; assignedColors.push(String(v)); },
+    get strokeStyle() { return this._stroke; },
+    save: noop, restore: noop, scale: noop, translate: noop, beginPath: noop, moveTo: noop,
+    lineTo: noop, stroke: noop, strokeRect: noop, fillRect: noop, drawImage: noop, setLineDash: noop,
+    fillText(t) { texts.push(t); },
+  };
+
+  function buildRoadmapHarness(hash, hasCtx = true) {
+    const h = createHarness({ reducedMotion: true });
+    h.win.location = { hash };
+    h.win.requestAnimationFrame = () => { rafCalls += 1; return 1; };
+    h.win.rapiraSfx = { play(name) { sfx.push(name); } };
+    h.win.getComputedStyle = () => {
+      csReads += 1;
+      return {
+        getPropertyValue(name) {
+          if (name === '--bg-subtle') return 'light-dark(#dedcd6, #181714)';
+          if (name === '--accent') return 'light-dark(#a8421a, #e87344)';
+          if (name === '--ink-strong') return 'light-dark(#141311, #f5f3ef)';
+          return '';
+        },
+      };
+    };
+    const ws = h.doc.createElement('section');
+    ws.setAttribute('data-roadmap', '');
+    const rail = h.doc.createElement('div');
+    rail.setAttribute('role', 'tablist');
+    const items = [
+      { id: 'v0-12-0', label: 'v0.12.0', status: 'shipped' },
+      { id: 'v0-13-0', label: 'v0.13.0', status: 'in_progress' },
+      { id: 'v0-14-0', label: 'v0.14.0', status: 'planned' },
+      { id: 'future', label: 'Future', status: 'future' },
+    ];
+    const tabMap = {};
+    const panelMap = {};
+    for (const it of items) {
+      const btn = h.doc.createElement('button');
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('data-rm-tab', it.id);
+      btn.setAttribute('data-rm-status', it.status);
+      btn.setAttribute('data-rm-label', it.label);
+      btn.setAttribute('aria-selected', it.id === 'v0-13-0' ? 'true' : 'false');
+      rail.appendChild(btn);
+      tabMap[it.id] = btn;
+      const p = h.doc.createElement('section');
+      p.setAttribute('role', 'tabpanel');
+      p.setAttribute('data-rm-panel', it.id);
+      if (it.id !== 'v0-13-0') p.setAttribute('hidden', '');
+      panelMap[it.id] = p;
+    }
+    const fig = h.doc.createElement('figure');
+    fig.setAttribute('data-sim', 'roadmap-builders');
+    fig.setAttribute('data-milestone', 'v0-13-0');
+    fig.setAttribute('data-status', 'in_progress');
+    const hudV = h.doc.createElement('strong');
+    hudV.setAttribute('data-rm-hud-version', '');
+    const hudP = h.doc.createElement('span');
+    hudP.setAttribute('data-rm-hud-phase', '');
+    const canvas = h.doc.createElement('canvas');
+    canvas.getContext = () => (hasCtx ? ctx : null);
+    fig.appendChild(hudV);
+    fig.appendChild(hudP);
+    fig.appendChild(canvas);
+    ws.appendChild(rail);
+    ws.appendChild(fig);
+    for (const p of Object.values(panelMap)) ws.appendChild(p);
+    h.body.appendChild(ws);
+    return { h, ws, fig, hudV, hudP, tabMap, panelMap };
+  }
+
+  const r1 = buildRoadmapHarness('#v0-12-0', true);
+  r1.h.run(ROADMAP_SIM_JS);
+  assert.equal(rafCalls, 0, 'reduced motion must not start rAF loop');
+  assert.equal(r1.fig.dataset.milestone, 'v0-12-0', 'initial hash selects v0-12-0');
+  assert.equal(r1.panelMap['v0-12-0'].hidden, false);
+  assert.equal(r1.panelMap['v0-13-0'].hidden, true);
+  assert.equal(r1.hudV.textContent, 'v0.12.0');
+  assert.ok(assignedColors.every((c) => !c.includes('light-dark(')));
+
+  r1.tabMap['v0-14-0'].click();
+  assert.equal(r1.fig.dataset.milestone, 'v0-14-0');
+  assert.equal(r1.panelMap['v0-14-0'].hidden, false);
+  assert.equal(r1.panelMap['v0-12-0'].hidden, true);
+  assert.equal(r1.tabMap['v0-14-0'].getAttribute('aria-selected'), 'true');
+  assert.match(r1.hudP.textContent, /blueprint scaffolding/);
+  assert.equal(sfx.at(-1), 'toggle');
+
+  r1.tabMap['v0-13-0'].click();
+  assert.equal(sfx.at(-1), 'rise');
+
+  const beforePs = csReads;
+  r1.h.win.dispatchEvent({ type: 'pageshow' });
+  assert.ok(csReads > beforePs, 'pageshow redraws roadmap canvas');
+
+  const rLegacy = buildRoadmapHarness('#planned', true);
+  rLegacy.h.run(ROADMAP_SIM_JS);
+  assert.equal(rLegacy.fig.dataset.milestone, 'v0-14-0', 'legacy #planned hash maps to v0-14-0');
+
+  const rShipped = buildRoadmapHarness('#shipped', true);
+  rShipped.h.run(ROADMAP_SIM_JS);
+  assert.equal(rShipped.fig.dataset.milestone, 'v0-12-0', 'legacy #shipped hash maps to v0-12-0');
+
+  const rNoCtx = buildRoadmapHarness('', false);
+  assert.doesNotThrow(() => rNoCtx.h.run(ROADMAP_SIM_JS));
 });

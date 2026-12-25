@@ -130,10 +130,40 @@ test('feed.xml and sitemap.xml are valid XML and feed includes category tags', (
   assert.ok(read('feed.xml').includes('<category>'), 'feed.xml must include <category> tags');
 });
 
-test('homepage embeds server-load and mode-lanes halftone canvas simulations', () => {
+test('homepage embeds server-load, mode-lanes, GCP workloads, and synchronous home-sim script', () => {
   const home = read('index.html');
   assert.ok(home.includes('data-sim="server-load"') || home.includes('data-sim=server-load'));
   assert.ok(home.includes('data-sim="mode-lanes"') || home.includes('data-sim=mode-lanes'));
   assert.ok(home.includes('Any other SAPI'));
-  assert.match(home, /\/js\/home-sim\.min\.[a-f0-9]+\.js/);
+  assert.ok(home.includes('c3d-highcpu-16'));
+  assert.ok(!home.includes('#355 regression'));
+  assert.match(home, /<script src="?\/js\/home-sim\.min\.[a-f0-9]+\.js"?[^>]*><\/script>/);
+  assert.ok(!/<script src="?\/js\/home-sim\.min\.[a-f0-9]+\.js"?[^>]*\bdefer\b/.test(home), 'home-sim must execute without defer');
+});
+
+test('roadmap embeds compact builder canvas switcher and synchronous roadmap-sim script', () => {
+  const roadmap = read('roadmap/index.html');
+  assert.ok(roadmap.includes('data-sim="roadmap-builders"') || roadmap.includes('data-sim=roadmap-builders'));
+  assert.ok(roadmap.includes('data-rm-tab='));
+  assert.match(roadmap, /<script src="?\/js\/roadmap-sim\.min\.[a-f0-9]+\.js"?[^>]*><\/script>/);
+  assert.ok(!/<script src="?\/js\/roadmap-sim\.min\.[a-f0-9]+\.js"?[^>]*\bdefer\b/.test(roadmap), 'roadmap-sim must execute without defer');
+});
+
+test('compiled CSS omits cross-document view transitions and active font-weight shifts', () => {
+  const cssFiles = walkFiles(join(PUBLIC, 'css'), (f) => f.endsWith('.css'));
+  const css = readFileSync(cssFiles[0], 'utf8');
+  assert.ok(!css.includes('@view-transition'), 'cross-document @view-transition must be removed');
+  for (const sel of [
+    '.nav-link[aria-current=page]',
+    '.nav-link[aria-current="page"]',
+    '.sidebar-link[aria-current=page]',
+    '.sidebar-link[aria-current="page"]',
+    '.db-opt.is-active',
+  ]) {
+    const idx = css.indexOf(sel);
+    if (idx < 0) continue;
+    const end = css.indexOf('}', idx);
+    const block = css.slice(idx, end);
+    assert.ok(!block.includes('font-weight'), `active selector ${sel} must not change font-weight: ${block}`);
+  }
 });

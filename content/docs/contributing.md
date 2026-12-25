@@ -150,7 +150,6 @@ python3 scripts/fetch-releases.py
 hugo server
 hugo --gc --minify --cleanDestinationDir
 pagefind_extended --site public
-lychee --offline --root-dir "$PWD/public" public
 lychee --offline --include-fragments --index-files index.html --root-dir "$PWD/public" public
 node --test tests/app.test.mjs tests/site.test.mjs
 ```

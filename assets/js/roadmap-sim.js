@@ -415,12 +415,12 @@
     } else if (pose === 'climb') {
       var clS = Math.sin(ph);
       var clC = Math.cos(ph);
-      bob = -Math.abs(clS) * 1.0;
-      lean = 0.26;
-      fFoot = [x + clS * 4.2 + 1.2, footY - Math.max(0, clC) * 5.0];
-      bFoot = [x - clS * 4.2 - 1.2, footY - Math.max(0, -clC) * 5.0];
-      fHand = [x + 6.8, footY - (24.8 + clS * 4.2)];
-      bHand = [x + 5.2, footY - (24.8 - clS * 4.2)];
+      bob = -Math.abs(clS) * 1.1;
+      lean = 0.17;
+      fFoot = [x + clS * 5.0, footY - 2.2 - clC * 2.2];
+      bFoot = [x - clS * 5.0, footY - 2.2 + clC * 2.2];
+      fHand = [x + 5.8 + clS * 2.0, footY - 19.6 - clS * 1.4];
+      bHand = [x - clS * 4.0, footY - 15.8];
     } else if (pose === 'flail') {
       var wv = Math.sin(ph);
       lean = 0.1 * wv;
@@ -754,8 +754,12 @@
     var sidewalkY = 242;
     var roadY = 266;
     var pitLeft = 428;
-    var pitRight = 482;
+    var pitRight = 484;
     var pitBottom = 294;
+    var pitStairs = [[478, 304], [430, 242]];
+    var pitStairLen = Math.hypot(430 - 478, 242 - 304);
+    var MIN_ROAD_GAP = 42;
+    var MIN_SPAWN_GAP = 56;
     var dpr = 1;
     var palette = readPalette();
     var activeId = (fig && fig.dataset.milestone) || 'v0-13-0';
@@ -799,12 +803,12 @@
     ];
 
     var cars = [
-      { x: 46, startX: -52, speed: 38, kind: 'coupe', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 0 },
-      { x: 196, startX: -56, speed: 33, kind: 'sedan', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 1.4 },
-      { x: 334, startX: -64, speed: 29, kind: 'van', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 2.8 },
+      { x: 18, startX: -52, speed: 34, kind: 'coupe', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 0 },
+      { x: 222, startX: -56, speed: 34, kind: 'sedan', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 1.4 },
+      { x: 342, startX: -64, speed: 34, kind: 'van', state: 'drive', vy: 0, angle: 0, yOff: 0, wait: 0, wheelPh: 2.8 },
     ];
 
-    var cyclist = { x: 124, startX: -30, speed: 46, state: 'ride', vy: 0, angle: 0, yOff: 0, wait: 0, phase: 0 };
+    var cyclist = { x: 152, startX: -30, speed: 34, state: 'ride', vy: 0, angle: 0, yOff: 0, wait: 0, phase: 0 };
     var birds = [
       { x: 82, y: 48, speed: 12, phase: 0.3 },
       { x: 210, y: 34, speed: 9.5, phase: 1.9 },
@@ -817,7 +821,11 @@
       { x: 274, minX: 242, maxX: 322, dir: -1, speed: 15, bank: 'walkCopper', phase: 3.3 },
       { x: 342, minX: 342, maxX: 342, dir: 1, speed: 0, bank: 'cafe', phase: 0.8 },
     ];
-    var pitWalker = { x: 372, y: sidewalkY, dir: 1, speed: 22, state: 'walk', vy: 0, wait: 0, phase: 0 };
+    var pitInit1 = samplePolyline(pitStairs, 0.35);
+    var pitWalkers = [
+      { x: 347, y: sidewalkY, dir: 1, speed: 22, state: 'walk', vy: 0, wait: 0, u: 0, phase: 0, walkBank: 'walkPit', climbBank: 'climbPit', flailBank: 'flail' },
+      { x: pitInit1.x, y: pitInit1.y, dir: -1, speed: 22, state: 'pitClimb', vy: 0, wait: 0, u: 0.35, phase: pitInit1.dist * 0.42, walkBank: 'walkPit2', climbBank: 'climbPit2', flailBank: 'flail2' },
+    ];
     var climbers = [
       { path: towerStairs, u: 0.16, dir: 1, speed: 0.14 },
       { path: towerStairs, u: 0.72, dir: -1, speed: 0.12 },
@@ -835,9 +843,9 @@
       return arr;
     }
 
-    /* Bake beveled subterranean pit cutaway with continuous walls so dark and light modes stay clean. */
+    /* Bake beveled subterranean pit cutaway with diagonal steel stairs and continuous walls. */
     function bakePitPlate() {
-      var w = 96;
+      var w = 98;
       var h = 76;
       var offX = pitLeft - 21;
       var offY = sidewalkY - 12;
@@ -901,10 +909,10 @@
         fillGrayRect(s, lx + 3, bry, rx - lx - 6, 1.2, bi === 0 ? 195 : 145);
       }
 
-      /* Oxidized copper broken utility pipe with flanged collar */
-      fillColorRect(s, rx - 15, ty + 24, 13, 5, copperMark(195));
-      fillGrayRect(s, rx - 15, ty + 24, 13, 1.4, 225);
-      fillGrayRect(s, rx - 17, ty + 23, 2, 7, 232);
+      /* Oxidized copper broken utility pipe tucked beneath stairs on left shoring wall */
+      fillColorRect(s, lx + 2, ty + 40, 12, 5, copperMark(195));
+      fillGrayRect(s, lx + 2, ty + 40, 12, 1.4, 225);
+      fillGrayRect(s, lx + 14, ty + 39, 2, 7, 232);
 
       /* Halftone warning sawhorse barricade with copper/ivory stripes */
       fillGrayRect(s, lx - 19, ty - 11, 13, 3.2, 232);
@@ -912,13 +920,6 @@
       fillColorRect(s, lx - 11, ty - 11, 3, 3.2, copperMark(235));
       fillGrayRect(s, lx - 17, ty - 8, 2, 8, 165);
       fillGrayRect(s, lx - 10, ty - 8, 2, 8, 165);
-
-      /* Heavy steel escape ladder bolted to left shoring wall */
-      fillGrayRect(s, lx + 6, ty - 2, 2, by - ty + 2, 212);
-      fillGrayRect(s, lx + 12, ty - 2, 2, by - ty + 2, 182);
-      for (var lg = ty + 4; lg < by - 2; lg += 6) {
-        fillGrayRect(s, lx + 8, lg, 4, 1.6, 204);
-      }
 
       var out = screenBufferToHalftone(src, w, h, 1.45, palette, 201, { jitter: 0.05 });
       if (out && typeof out.getContext === 'function') {
@@ -1178,6 +1179,9 @@
       plates.walkPit = bakeBank(8, function (i) { return { pose: 'walk', phase: (i / 8) * Math.PI * 2, coat: 'slate', pants: 'mono', hat: 'beanie' }; }, 470);
       plates.climbPit = bakeBank(6, function (i) { return { pose: 'climb', phase: (i / 6) * Math.PI * 2, coat: 'slate', pants: 'mono', hat: 'beanie' }; }, 476);
       plates.flail = bakeBank(4, function (i) { return { pose: 'flail', phase: (i / 4) * Math.PI * 2, coat: 'slate', pants: 'mono', hat: 'beanie' }; }, 580);
+      plates.walkPit2 = bakeBank(8, function (i) { return { pose: 'walk', phase: (i / 8) * Math.PI * 2, coat: 'sage', pants: 'slate', hat: 'cap' }; }, 490);
+      plates.climbPit2 = bakeBank(6, function (i) { return { pose: 'climb', phase: (i / 6) * Math.PI * 2, coat: 'sage', pants: 'slate', hat: 'cap' }; }, 496);
+      plates.flail2 = bakeBank(4, function (i) { return { pose: 'flail', phase: (i / 4) * Math.PI * 2, coat: 'sage', pants: 'slate', hat: 'cap' }; }, 590);
       plates.climb = bakeBank(6, function (i) { return { pose: 'climb', phase: (i / 6) * Math.PI * 2, coat: 'amber', pants: 'slate', hardHat: true }; }, 480);
       plates.hammer = bakeBank(6, function (i) { return { pose: 'hammer', phase: (i / 6) * Math.PI * 2, coat: 'amber', pants: 'slate', hardHat: true }; }, 500);
       plates.weld = bakeBank(4, function (i) { return { pose: 'weld', phase: (i / 4) * Math.PI * 2, coat: 'amber', pants: 'slate', hardHat: true }; }, 520);
@@ -1285,9 +1289,9 @@
         if (birds[bi].x > 460) birds[bi].x = 12;
       }
 
-      /* Dripping water dot from broken pipe inside pit cutaway */
+      /* Dripping water dot from broken pipe under stairs on left shoring wall */
       if (Math.random() < dt * 1.4) {
-        drips.push({ x: pitRight - 16, y: sidewalkY + 29, vy: 28, life: 0.7 });
+        drips.push({ x: pitLeft + 15, y: sidewalkY + 45, vy: 28, life: 0.7 });
       }
       for (var dr = drips.length - 1; dr >= 0; dr -= 1) {
         drips[dr].y += drips[dr].vy * dt;
@@ -1296,64 +1300,122 @@
         if (drips[dr].y >= pitBottom - 2 || drips[dr].life <= 0) drips.splice(dr, 1);
       }
 
-      for (var ci = 0; ci < cars.length; ci += 1) {
-        var car = cars[ci];
-        var bodyW = car.kind === 'van' ? 50 : (car.kind === 'sedan' ? 44 : 38);
-        if (car.state === 'drive') {
-          car.x += car.speed * dt;
-          car.wheelPh += car.speed * dt * 0.28;
-          if (car.x + bodyW * 0.6 > pitLeft + 6) {
-            car.state = 'falling';
-            car.vy = 24;
+      /* Unified car-following and spawn-clearance update across cars and cyclist */
+      var roadEntries = [
+        { item: cars[0], isCar: true },
+        { item: cars[1], isCar: true },
+        { item: cars[2], isCar: true },
+        { item: cyclist, isCar: false },
+      ];
+      function roadEntityBounds(entry) {
+        var it = entry.item;
+        if (entry.isCar) {
+          var bw = it.kind === 'van' ? 50 : (it.kind === 'sedan' ? 44 : 38);
+          return { left: it.x, right: it.x + bw, width: bw, active: it.state === 'drive' };
+        }
+        return { left: it.x - 12, right: it.x + 12, width: 24, active: it.state === 'ride' };
+      }
+
+      var activeRoad = [];
+      for (var re = 0; re < roadEntries.length; re += 1) {
+        var rb = roadEntityBounds(roadEntries[re]);
+        if (rb.active) activeRoad.push({ entry: roadEntries[re], left: rb.left, right: rb.right, width: rb.width });
+      }
+      activeRoad.sort(function (a, b) { return b.left - a.left; });
+
+      var aheadLeft = Infinity;
+      for (var ai = 0; ai < activeRoad.length; ai += 1) {
+        var ar = activeRoad[ai];
+        var item = ar.entry.item;
+        var dx = item.speed * dt;
+        if (aheadLeft < Infinity) {
+          dx = Math.max(0, Math.min(dx, aheadLeft - MIN_ROAD_GAP - ar.right));
+        }
+        item.x += dx;
+        if (ar.entry.isCar) {
+          item.wheelPh += dx * 0.28;
+          if (item.x + ar.width * 0.6 > pitLeft + 6) {
+            item.state = 'falling';
+            item.vy = 24;
             emitPitDust(pitLeft + 24);
-          }
-        } else if (car.state === 'falling') {
-          car.x += 12 * dt;
-          car.vy += 280 * dt;
-          car.yOff += car.vy * dt;
-          car.angle = Math.min(1.18, car.angle + dt * 3.4);
-          car.wheelPh += dt * 14;
-          if (car.yOff > 74) {
-            car.state = 'wait';
-            car.wait = 0.65;
+          } else {
+            aheadLeft = item.x;
           }
         } else {
-          car.wait -= dt;
-          if (car.wait <= 0) {
-            car.x = car.startX;
-            car.yOff = 0;
-            car.vy = 0;
-            car.angle = 0;
-            car.state = 'drive';
+          item.phase += dx * 0.24;
+          if (item.x > pitLeft + 6) {
+            item.state = 'falling';
+            item.vy = 28;
+            emitPitDust(pitLeft + 22);
+          } else {
+            aheadLeft = item.x - 12;
           }
         }
       }
 
-      if (cyclist.state === 'ride') {
-        cyclist.x += cyclist.speed * dt;
-        cyclist.phase += cyclist.speed * dt * 0.24;
-        if (cyclist.x > pitLeft + 6) {
-          cyclist.state = 'falling';
-          cyclist.vy = 28;
-          emitPitDust(pitLeft + 22);
-        }
-      } else if (cyclist.state === 'falling') {
-        cyclist.x += 16 * dt;
-        cyclist.vy += 260 * dt;
-        cyclist.yOff += cyclist.vy * dt;
-        cyclist.angle = Math.min(1.1, cyclist.angle + dt * 3.8);
-        if (cyclist.yOff > 76) {
-          cyclist.state = 'wait';
-          cyclist.wait = 1.6;
-        }
-      } else {
-        cyclist.wait -= dt;
-        if (cyclist.wait <= 0) {
-          cyclist.x = cyclist.startX;
-          cyclist.yOff = 0;
-          cyclist.vy = 0;
-          cyclist.angle = 0;
-          cyclist.state = 'ride';
+      for (var re2 = 0; re2 < roadEntries.length; re2 += 1) {
+        var ent = roadEntries[re2];
+        var obj = ent.item;
+        if (ent.isCar) {
+          if (obj.state === 'falling') {
+            obj.x += 12 * dt;
+            obj.vy += 280 * dt;
+            obj.yOff += obj.vy * dt;
+            obj.angle = Math.min(1.18, obj.angle + dt * 3.4);
+            obj.wheelPh += dt * 14;
+            if (obj.yOff > 74) {
+              obj.state = 'wait';
+              obj.wait = 0.65;
+            }
+          } else if (obj.state === 'wait') {
+            obj.wait -= dt;
+            if (obj.wait <= 0) {
+              var cBodyW = obj.kind === 'van' ? 50 : (obj.kind === 'sedan' ? 44 : 38);
+              var cSpawnRight = obj.startX + cBodyW;
+              var cClear = true;
+              for (var ck = 0; ck < roadEntries.length; ck += 1) {
+                if (roadEntries[ck] === ent) continue;
+                var ob = roadEntityBounds(roadEntries[ck]);
+                if (ob.active && ob.left < cSpawnRight + MIN_SPAWN_GAP) { cClear = false; break; }
+              }
+              if (cClear) {
+                obj.x = obj.startX;
+                obj.yOff = 0;
+                obj.vy = 0;
+                obj.angle = 0;
+                obj.state = 'drive';
+              }
+            }
+          }
+        } else {
+          if (obj.state === 'falling') {
+            obj.x += 16 * dt;
+            obj.vy += 260 * dt;
+            obj.yOff += obj.vy * dt;
+            obj.angle = Math.min(1.1, obj.angle + dt * 3.8);
+            if (obj.yOff > 76) {
+              obj.state = 'wait';
+              obj.wait = 1.6;
+            }
+          } else if (obj.state === 'wait') {
+            obj.wait -= dt;
+            if (obj.wait <= 0) {
+              var bSpawnRight = obj.startX + 12;
+              var bClear = true;
+              for (var bk = 0; bk < roadEntries.length; bk += 1) {
+                if (roadEntries[bk] === ent) continue;
+                var ob2 = roadEntityBounds(roadEntries[bk]);
+                if (ob2.active && ob2.left < bSpawnRight + MIN_SPAWN_GAP) { bClear = false; break; }
+              }
+              if (bClear) {
+                obj.x = obj.startX;
+                obj.yOff = 0;
+                obj.vy = 0;
+                obj.angle = 0;
+                obj.state = 'ride';
+              }
+            }
+          }
         }
       }
 
@@ -1376,39 +1438,60 @@
         if (cv.x <= cv.minX) { cv.x = cv.minX; cv.dir = 1; }
       }
 
-      if (pitWalker.state === 'walk') {
-        pitWalker.x += pitWalker.dir * pitWalker.speed * dt;
-        pitWalker.phase += pitWalker.speed * dt * 0.36;
-        if (pitWalker.dir > 0 && pitWalker.x >= pitLeft + 14) {
-          pitWalker.state = 'pitFall';
-          pitWalker.vy = 22;
-          emitPitDust(pitLeft + 24);
-        } else if (pitWalker.dir < 0 && pitWalker.x <= 324) {
-          pitWalker.dir = 1;
-        }
-      } else if (pitWalker.state === 'pitFall') {
-        pitWalker.vy += 240 * dt;
-        pitWalker.y += pitWalker.vy * dt;
-        pitWalker.phase += dt * 6;
-        if (pitWalker.y >= pitBottom + 32) {
-          pitWalker.state = 'pitWait';
-          pitWalker.wait = 0.65;
-        }
-      } else if (pitWalker.state === 'pitWait') {
-        pitWalker.wait -= dt;
-        if (pitWalker.wait <= 0) {
-          pitWalker.state = 'pitClimb';
-          pitWalker.x = pitLeft + 10;
-          pitWalker.y = pitBottom + 2;
-        }
-      } else if (pitWalker.state === 'pitClimb') {
-        pitWalker.y -= 26 * dt;
-        pitWalker.phase += dt * 7;
-        if (pitWalker.y <= sidewalkY) {
-          pitWalker.y = sidewalkY;
-          pitWalker.x = pitLeft - 6;
-          pitWalker.dir = -1;
-          pitWalker.state = 'walk';
+      for (var pwi = 0; pwi < pitWalkers.length; pwi += 1) {
+        var pw = pitWalkers[pwi];
+        if (pw.state === 'walk') {
+          pw.x += pw.dir * pw.speed * dt;
+          pw.phase += pw.speed * dt * 0.36;
+          if (pw.dir > 0 && pw.x >= pitLeft + 8) {
+            pw.state = 'pitFall';
+            pw.vy = 18;
+            emitPitDust(pitLeft + 24);
+          } else if (pw.dir < 0 && pw.x <= 324) {
+            pw.x = 324;
+            pw.dir = 1;
+          }
+        } else if (pw.state === 'pitFall') {
+          pw.x = Math.min(pitRight - 14, pw.x + 18 * dt);
+          pw.vy += 240 * dt;
+          pw.y += pw.vy * dt;
+          pw.phase += dt * 6;
+          if (pw.y >= pitBottom + 32) {
+            pw.state = 'pitWait';
+            pw.wait = 0.55;
+          }
+        } else if (pw.state === 'pitWait') {
+          pw.wait -= dt;
+          if (pw.wait <= 0) {
+            var stairBusy = false;
+            for (var oj = 0; oj < pitWalkers.length; oj += 1) {
+              if (oj !== pwi && pitWalkers[oj].state === 'pitClimb' && pitWalkers[oj].u < 0.35) {
+                stairBusy = true;
+                break;
+              }
+            }
+            if (!stairBusy) {
+              pw.state = 'pitClimb';
+              pw.u = 0;
+              pw.dir = -1;
+              pw.x = pitStairs[0][0];
+              pw.y = pitStairs[0][1];
+            }
+          }
+        } else if (pw.state === 'pitClimb') {
+          pw.u += (22 / pitStairLen) * dt;
+          if (pw.u >= 1) {
+            pw.u = 1;
+            pw.x = pitStairs[1][0];
+            pw.y = sidewalkY;
+            pw.dir = -1;
+            pw.state = 'walk';
+          } else {
+            var sPt = samplePolyline(pitStairs, pw.u);
+            pw.x = sPt.x;
+            pw.y = sPt.y;
+            pw.phase = sPt.dist * 0.42;
+          }
         }
       }
 
@@ -1939,6 +2022,51 @@
         ctx.drawImage(plates.pit.plate, plates.pit.offX, plates.pit.offY, plates.pit.w, plates.pit.h);
       }
 
+      /* Crisp architectural steel pit stairs matching v0.13.0/v0.14.0 stairways */
+      ctx.strokeStyle = palette.inkStrong;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(470, 294);
+      ctx.lineTo(430, 242);
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.inkMuted;
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(472.2, 295.2);
+      ctx.lineTo(432.2, 243.2);
+      ctx.stroke();
+
+      for (var ptIdx = 0; ptIdx < 9; ptIdx += 1) {
+        var ptFrac = ptIdx / 8;
+        var trX = 430 + (468 - 430) * ptFrac;
+        var trY = 244 + (292 - 244) * ptFrac;
+        ctx.fillStyle = palette.inkStrong;
+        ctx.fillRect(trX, trY, 7, 1.6);
+        ctx.fillStyle = palette.inkMuted;
+        ctx.fillRect(trX, trY + 1.6, 1.0, 3.0);
+      }
+
+      ctx.strokeStyle = palette.inkMuted;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(430, 232);
+      ctx.lineTo(470, 284);
+      ctx.stroke();
+
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      for (var stIdx = 0; stIdx < 4; stIdx += 1) {
+        var stFrac = stIdx / 3;
+        var spX = 430 + (470 - 430) * stFrac;
+        var spTopY = 232 + (284 - 232) * stFrac;
+        ctx.moveTo(spX, spTopY);
+        ctx.lineTo(spX, spTopY + 10);
+      }
+      ctx.stroke();
+      ctx.fillStyle = palette.accent;
+      ctx.fillRect(428.8, 231, 2.5, 2.0);
+
       /* Blinking amber/copper beacon on sawhorse beside pit */
       if (Math.sin(time * 6) > 0) {
         strokeDisc(ctx, pitLeft - 13, sidewalkY - 12, 2.2, Math.sin(time * 3) > 0 ? palette.amber : palette.accent);
@@ -2008,10 +2136,14 @@
         ctx.rect(0, 0, W, pitBottom);
         ctx.clip();
       }
-      if (pitWalker.state !== 'pitWait') {
-        var pBank = pitWalker.state === 'pitFall' ? plates.flail : (pitWalker.state === 'pitClimb' ? plates.climbPit : plates.walkPit);
-        var pf = Math.floor((pitWalker.phase / (Math.PI * 2)) * (pBank ? pBank.length : 1) + 40) % (pBank ? pBank.length : 1);
-        drawSprite(pBank, pf, pitWalker.x, pitWalker.y, pitWalker.state === 'pitClimb' ? -1 : pitWalker.dir, 33);
+      for (var pwr = 0; pwr < pitWalkers.length; pwr += 1) {
+        var pItem = pitWalkers[pwr];
+        if (pItem.state === 'pitWait') continue;
+        var pBank = pItem.state === 'pitFall'
+          ? plates[pItem.flailBank]
+          : (pItem.state === 'pitClimb' ? plates[pItem.climbBank] : plates[pItem.walkBank]);
+        var pf = Math.floor((pItem.phase / (Math.PI * 2)) * (pBank ? pBank.length : 1) + 40) % (pBank ? pBank.length : 1);
+        drawSprite(pBank, pf, pItem.x, pItem.y, pItem.state === 'pitClimb' ? -1 : pItem.dir, 33);
       }
       drawCyclistLive();
       for (var ca = 0; ca < cars.length; ca += 1) drawCarLive(cars[ca]);

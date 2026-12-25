@@ -1206,3 +1206,125 @@ test('roadmap-sim.js switches milestone panels, handles hashes, resolves light-d
   const offLightPalette = lightColors.filter((c) => !allowedPalette.has(c));
   assert.deepEqual(offLightPalette, [], `roadmap-sim light mode must stay strictly within canonical theme tokens, found: ${offLightPalette.join(', ')}`);
 });
+
+test('roadmap-sim keeps road traffic non-overlapping and climbs pit stairs smoothly without teleporting', () => {
+  const noop = () => {};
+  let rafCb = null;
+  const h = createHarness({ reducedMotion: false });
+  h.win.location = { hash: '' };
+  h.win.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
+  h.win.cancelAnimationFrame = () => { rafCb = null; };
+  h.win.getComputedStyle = () => ({ getPropertyValue: () => '' });
+
+  const stack = [];
+  let state = { tx: 0, ty: 0, rotated: false };
+  let roadIntervals = [];
+  let pitPositions = [];
+
+  const ctx = {
+    _fill: '', _stroke: '', lineWidth: 1, globalAlpha: 1, font: '', lineCap: '', lineJoin: '', imageSmoothingEnabled: true,
+    set fillStyle(v) { this._fill = v; },
+    get fillStyle() { return this._fill; },
+    set strokeStyle(v) { this._stroke = v; },
+    get strokeStyle() { return this._stroke; },
+    save() { stack.push({ tx: state.tx, ty: state.ty, rotated: state.rotated }); },
+    restore() { if (stack.length > 0) state = stack.pop(); },
+    scale: noop,
+    translate(dx, dy) { state.tx += dx; state.ty += dy; },
+    rotate(a) { if (Math.abs(a) > 1e-4) state.rotated = true; },
+    beginPath: noop, closePath: noop, rect: noop, clip: noop, moveTo: noop, lineTo: noop, arc: noop,
+    fill: noop, stroke: noop, strokeRect: noop, drawImage: noop, setLineDash: noop, fillText: noop,
+    fillRect(x, y, w, ht) {
+      if (!state.rotated && ht === 10 && (w === 38 || w === 44 || w === 50)) {
+        roadIntervals.push({ left: state.tx + x, right: state.tx + x + w });
+      } else if (!state.rotated && w === 12 && ht === 16) {
+        roadIntervals.push({ left: state.tx + x, right: state.tx + x + 12 });
+      } else if (x === -3 && y === -20 && w === 6 && ht === 20) {
+        if (state.tx >= 420 && state.tx <= 486 && state.ty >= 242 && state.ty <= 306) {
+          pitPositions.push({ tx: state.tx, ty: state.ty });
+        }
+      }
+    },
+  };
+
+  const ws = h.doc.createElement('section');
+  ws.setAttribute('data-roadmap', '');
+  const fig = h.doc.createElement('figure');
+  fig.setAttribute('data-sim', 'roadmap-builders');
+  fig.setAttribute('data-milestone', 'v0-13-0');
+  const canvas = h.doc.createElement('canvas');
+  canvas.getContext = () => ctx;
+  fig.appendChild(canvas);
+  ws.appendChild(fig);
+  h.body.appendChild(ws);
+  h.run(ROADMAP_SIM_JS);
+
+  let multiVehicleFrames = 0;
+  let prevPit = [];
+  const risingXs = [];
+  let risingFrames = 0;
+  let exitCount = 0;
+
+  for (let i = 1; i <= 800; i += 1) {
+    stack.length = 0;
+    state = { tx: 0, ty: 0, rotated: false };
+    roadIntervals = [];
+    pitPositions = [];
+    const next = rafCb;
+    rafCb = null;
+    assert.ok(next, `frame ${i} keeps scheduling`);
+    next(i * 40);
+
+    if (roadIntervals.length >= 2) multiVehicleFrames += 1;
+    roadIntervals.sort((a, b) => a.left - b.left);
+    for (let k = 0; k < roadIntervals.length - 1; k += 1) {
+      assert.ok(
+        roadIntervals[k].right + 12 <= roadIntervals[k + 1].left,
+        `frame ${i}: road vehicles overlapped or lacked clearance (${roadIntervals[k].left.toFixed(1)}..${roadIntervals[k].right.toFixed(1)} vs ${roadIntervals[k + 1].left.toFixed(1)}..${roadIntervals[k + 1].right.toFixed(1)})`,
+      );
+    }
+
+    const usedPrev = new Set();
+    for (const cur of pitPositions) {
+      let bestIdx = -1;
+      let bestDist = Infinity;
+      for (let p = 0; p < prevPit.length; p += 1) {
+        if (usedPrev.has(p)) continue;
+        const dx = Math.abs(cur.tx - prevPit[p].tx);
+        const dy = Math.abs(cur.ty - prevPit[p].ty);
+        if (dx < 25 && dy < 25) {
+          const d = Math.hypot(dx, dy);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = p;
+          }
+        }
+      }
+      if (bestIdx >= 0) {
+        usedPrev.add(bestIdx);
+        const prev = prevPit[bestIdx];
+        if (cur.ty < prev.ty && cur.ty > 242) {
+          risingFrames += 1;
+          risingXs.push(cur.tx);
+          assert.ok(
+            cur.tx < prev.tx,
+            `frame ${i}: pit climber must ascend diagonally left (prev x=${prev.tx.toFixed(2)}, cur x=${cur.tx.toFixed(2)})`,
+          );
+        } else if (prev.ty > 242 && cur.ty === 242) {
+          exitCount += 1;
+          assert.ok(
+            Math.abs(cur.tx - prev.tx) <= 4.5,
+            `frame ${i}: pit climber teleported at exit (prev x=${prev.tx.toFixed(2)}, cur x=${cur.tx.toFixed(2)})`,
+          );
+        }
+      }
+    }
+    prevPit = pitPositions.slice();
+  }
+
+  assert.ok(multiVehicleFrames > 500, `expected >500 frames with >=2 road vehicles, got ${multiVehicleFrames}`);
+  assert.ok(risingFrames > 40, `expected >40 rising pit climber frames, got ${risingFrames}`);
+  const xSpan = Math.max(...risingXs) - Math.min(...risingXs);
+  assert.ok(xSpan >= 25, `expected diagonal pit stair climb x-span >= 25px, got ${xSpan.toFixed(2)}px`);
+  assert.ok(exitCount >= 1, `expected at least 1 smooth pit stair exit, got ${exitCount}`);
+});

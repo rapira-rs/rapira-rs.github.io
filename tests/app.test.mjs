@@ -1,0 +1,819 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import vm from 'node:vm';
+
+const HEAD_HTML = readFileSync(new URL('../layouts/partials/head.html', import.meta.url), 'utf8');
+const APP_JS = readFileSync(new URL('../assets/js/app.js', import.meta.url), 'utf8');
+const DOWNLOAD_JS = readFileSync(new URL('../assets/js/download.js', import.meta.url), 'utf8');
+
+function extractInlineThemeScript() {
+  const m = HEAD_HTML.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(m, 'inline theme script must exist in head.html');
+  return m[1];
+}
+
+function createFakeElement(tag, attrs = {}) {
+  const listeners = new Map();
+  const children = [];
+  const classSet = new Set((attrs.class || '').split(/\s+/).filter(Boolean));
+  const dataset = {};
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('data-')) {
+      const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      dataset[camel] = String(v);
+    }
+  }
+  const el = {
+    tagName: tag.toUpperCase(),
+    attributes: new Map(Object.entries(attrs).map(([k, v]) => [k, String(v)])),
+    dataset,
+    children,
+    parentNode: null,
+    hidden: Object.hasOwn(attrs, 'hidden'),
+    textContent: attrs.textContent || '',
+    innerHTML: '',
+    value: attrs.value || '',
+    isContentEditable: Boolean(attrs.contentEditable),
+    open: false,
+    classList: {
+      add(...cs) { cs.forEach((c) => classSet.add(c)); },
+      remove(...cs) { cs.forEach((c) => classSet.delete(c)); },
+      toggle(c, force) {
+        if (force === undefined) {
+          if (classSet.has(c)) { classSet.delete(c); return false; }
+          classSet.add(c); return true;
+        }
+        if (force) classSet.add(c); else classSet.delete(c);
+        return Boolean(force);
+      },
+      contains(c) { return classSet.has(c); },
+    },
+    setAttribute(k, v) {
+      this.attributes.set(k, String(v));
+      if (k === 'hidden') this.hidden = true;
+      if (k === 'id') this.id = String(v);
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        dataset[camel] = String(v);
+      }
+      if (k === 'class') {
+        classSet.clear();
+        String(v).split(/\s+/).filter(Boolean).forEach((c) => classSet.add(c));
+      }
+    },
+    set className(v) {
+      classSet.clear();
+      String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classSet.add(c));
+    },
+    get className() { return Array.from(classSet).join(' '); },
+    getAttribute(k) {
+      if (this.attributes.has(k)) return this.attributes.get(k);
+      if (k === 'href' && this.href !== undefined) return String(this.href);
+      return null;
+    },
+    hasAttribute(k) { return this.attributes.has(k); },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (typeof n === 'string') {
+          this.textContent += n;
+        } else if (n && n.nodeType === 3) {
+          this.textContent += n.textContent;
+        } else if (n) {
+          this.appendChild(n);
+        }
+      }
+    },
+    removeAttribute(k) {
+      this.attributes.delete(k);
+      if (k === 'hidden') this.hidden = false;
+    },
+    appendChild(child) {
+      if (child.isFragment) {
+        for (const c of child.children.slice()) {
+          this.appendChild(c);
+        }
+        return child;
+      }
+      child.parentNode = this;
+      children.push(child);
+      return child;
+    },
+    replaceChildren(...nodes) {
+      children.length = 0;
+      for (const n of nodes) this.appendChild(n);
+    },
+    remove() {
+      if (!this.parentNode) return;
+      const idx = this.parentNode.children.indexOf(this);
+      if (idx >= 0) this.parentNode.children.splice(idx, 1);
+      this.parentNode = null;
+    },
+    contains(other) {
+      let cur = other;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = listeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+    dispatchEvent(event) {
+      event.target = event.target || this;
+      event.currentTarget = this;
+      if (event.defaultPrevented === undefined) event.defaultPrevented = false;
+      event.preventDefault = () => { event.defaultPrevented = true; };
+      event.stopPropagation = () => { event._stopped = true; };
+      let cur = this;
+      while (cur) {
+        event.currentTarget = cur;
+        const list = cur._listeners?.get(event.type) || [];
+        for (const fn of list.slice()) {
+          fn(event);
+        }
+        if (event._stopped || event.bubbles === false) break;
+        if (!cur.parentNode && cur._doc && cur !== cur._doc) {
+          cur = cur._doc;
+          continue;
+        }
+        cur = cur.parentNode;
+      }
+      return !event.defaultPrevented;
+    },
+    _listeners: listeners,
+    matches(sel) {
+      let rest = sel.trim();
+      const attrMatch = rest.match(/\[([a-z-]+)(?:="([^"]*)")?\]/i);
+      if (attrMatch) {
+        if (!this.attributes.has(attrMatch[1])) return false;
+        if (attrMatch[2] !== undefined && this.attributes.get(attrMatch[1]) !== attrMatch[2]) return false;
+        rest = rest.replace(attrMatch[0], '');
+      }
+      if (!rest) return true;
+      if (rest.startsWith('#')) return this.id === rest.slice(1);
+      if (rest.startsWith('.')) return this.classList.contains(rest.slice(1));
+      return this.tagName === rest.toUpperCase();
+    },
+    closest(sel) {
+      const parts = sel.split(',').map((s) => s.trim()).filter(Boolean);
+      let cur = this;
+      while (cur) {
+        if (parts.some((p) => cur.matches(p))) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    querySelectorAll(sel) {
+      const parts = sel.split(',').map((s) => s.trim()).filter(Boolean);
+      const out = [];
+      const walk = (node) => {
+        for (const c of node.children) {
+          if (parts.some((p) => c.matches(p))) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    getBoundingClientRect() {
+      return this._rect || { left: 100, top: 100, right: 200, bottom: 200, width: 100, height: 100 };
+    },
+    focus() { if (this._doc) this._doc.activeElement = this; },
+    click() { this.dispatchEvent({ type: 'click', bubbles: true }); },
+    animate(keyframes, opts) {
+      const anim = { keyframes, opts, cancelled: false, cancel() { this.cancelled = true; } };
+      this._animations = this._animations || [];
+      this._animations.push(anim);
+      return anim;
+    },
+    showModal() { this.open = true; },
+    close() {
+      this.open = false;
+      this.dispatchEvent({ type: 'close', bubbles: false });
+    },
+  };
+  if (attrs.id) el.id = attrs.id;
+  return el;
+}
+
+function createHarness({
+  stored = {},
+  throwingStorage = false,
+  darkOS = false,
+  reducedMotion = false,
+  hasMatchMedia = true,
+  hasAudio = true,
+  hasViewTransition = true,
+  hasClosedBy = true,
+  clipboardReject = false,
+  userAgent = 'Mozilla/5.0 (X11; Linux x86_64)',
+} = {}) {
+  const storageMap = new Map(Object.entries(stored));
+  const localStorage = {
+    getItem(k) {
+      if (throwingStorage) throw new Error('blocked');
+      return storageMap.has(k) ? storageMap.get(k) : null;
+    },
+    setItem(k, v) {
+      if (throwingStorage) throw new Error('blocked');
+      storageMap.set(k, String(v));
+    },
+    removeItem(k) {
+      if (throwingStorage) throw new Error('blocked');
+      storageMap.delete(k);
+    },
+  };
+
+  let now = 1000;
+  let timerId = 1;
+  const timers = new Map();
+  const intervals = new Map();
+  const windowListeners = new Map();
+  const mediaListeners = new Map();
+  const observers = [];
+  const audioEvents = [];
+  const vtRuns = [];
+  const clipboardWrites = [];
+  let audioCtxInstance = null;
+
+  const root = createFakeElement('html', { 'data-theme': 'light' });
+  const head = createFakeElement('head');
+  const body = createFakeElement('body');
+  root.appendChild(head);
+  root.appendChild(body);
+  const metaColorScheme = createFakeElement('meta', { name: 'color-scheme', content: 'light dark' });
+  Object.defineProperty(metaColorScheme, 'content', {
+    get() { return this.getAttribute('content'); },
+    set(v) { this.setAttribute('content', v); },
+  });
+  head.appendChild(metaColorScheme);
+
+  const liveStatus = createFakeElement('span', { id: 'live-status' });
+  const themeBtn = createFakeElement('button', { type: 'button', 'data-action': 'toggle-theme', 'data-sfx': 'none' });
+  const soundBtn = createFakeElement('button', { type: 'button', 'data-action': 'toggle-sound', 'aria-pressed': 'false', 'data-sfx': 'none' });
+  const openSearchBtn = createFakeElement('button', { type: 'button', 'data-action': 'open-search' });
+  const closeSearchBtn = createFakeElement('button', { type: 'button', 'data-action': 'close-search' });
+  const searchDialog = createFakeElement('dialog', { id: 'search-modal', closedby: 'any' });
+  searchDialog._rect = { left: 200, top: 100, right: 600, bottom: 400, width: 400, height: 300 };
+  const searchInput = createFakeElement('input', { id: 'search-input', type: 'search' });
+  const searchStatus = createFakeElement('p', { id: 'search-status' });
+  const searchResults = createFakeElement('ul', { id: 'search-results' });
+  searchDialog.appendChild(closeSearchBtn);
+  searchDialog.appendChild(searchInput);
+  searchDialog.appendChild(searchStatus);
+  searchDialog.appendChild(searchResults);
+  body.appendChild(liveStatus);
+  body.appendChild(themeBtn);
+  body.appendChild(soundBtn);
+  body.appendChild(openSearchBtn);
+  body.appendChild(searchDialog);
+
+  const doc = {
+    documentElement: root,
+    head,
+    body,
+    hidden: false,
+    activeElement: body,
+    _listeners: new Map(),
+    createElement(tag) {
+      const el = createFakeElement(tag);
+      el._doc = doc;
+      return el;
+    },
+    createDocumentFragment() {
+      return { isFragment: true, children: [], appendChild(c) { this.children.push(c); return c; } };
+    },
+    createTextNode(text) {
+      return { nodeType: 3, textContent: String(text) };
+    },
+    getElementById(id) { return root.querySelector(`#${id}`); },
+    querySelector(sel) { return root.querySelector(sel); },
+    querySelectorAll(sel) { return root.querySelectorAll(sel); },
+    addEventListener(type, fn) {
+      if (!this._listeners.has(type)) this._listeners.set(type, []);
+      this._listeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = this._listeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+    dispatchEvent(event) {
+      event.target = event.target || doc;
+      event.preventDefault = () => { event.defaultPrevented = true; };
+      const list = this._listeners.get(event.type) || [];
+      for (const fn of list.slice()) fn(event);
+    },
+  };
+  root._doc = doc;
+  head._doc = doc;
+  body._doc = doc;
+  searchInput._doc = doc;
+
+  const makeMql = (query) => {
+    const mql = {
+      media: query,
+      matches: query.includes('dark') ? darkOS : (query.includes('reduced-motion') ? reducedMotion : false),
+      addEventListener(type, fn) {
+        if (!mediaListeners.has(query)) mediaListeners.set(query, []);
+        mediaListeners.get(query).push(fn);
+      },
+      removeEventListener() {},
+    };
+    return mql;
+  };
+
+  class FakeAudioContext {
+    constructor() {
+      this.state = 'suspended';
+      this.currentTime = 0;
+      this.sampleRate = 48000;
+      this.destination = {};
+      audioCtxInstance = this;
+    }
+    resume() { this.state = 'running'; return Promise.resolve(); }
+    createGain() {
+      return {
+        gain: { value: 0, setValueAtTime(v) { this.value = v; }, exponentialRampToValueAtTime() {} },
+        connect() {},
+      };
+    }
+    createDynamicsCompressor() {
+      return {
+        threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 0 },
+        attack: { value: 0 }, release: { value: 0 }, connect() {},
+      };
+    }
+    createBuffer(ch, len) {
+      return { getChannelData() { return new Float32Array(len); } };
+    }
+    createBufferSource() {
+      return {
+        buffer: null, connect() {}, start() { audioEvents.push({ type: 'noise' }); }, stop() {},
+      };
+    }
+    createBiquadFilter() {
+      return { type: '', frequency: { value: 0 }, Q: { value: 0 }, connect() {} };
+    }
+    createOscillator() {
+      const ev = { type: 'osc', freqs: [] };
+      return {
+        type: 'sine',
+        frequency: {
+          setValueAtTime(v) { ev.freqs.push(v); },
+          exponentialRampToValueAtTime(v) { ev.freqs.push(v); },
+        },
+        connect() {},
+        start() { audioEvents.push(ev); },
+        stop() {},
+      };
+    }
+  }
+
+  class FakeIntersectionObserver {
+    constructor(cb) {
+      this.cb = cb;
+      this.observed = [];
+      observers.push(this);
+    }
+    observe(el) { this.observed.push(el); }
+    disconnect() {}
+    trigger(el, isIntersecting) {
+      this.cb([{ target: el, isIntersecting }]);
+    }
+  }
+
+  function FakeHTMLDialogElement() {}
+  if (hasClosedBy) FakeHTMLDialogElement.prototype.closedBy = '';
+
+  const win = {
+    document: doc,
+    localStorage,
+    innerWidth: 1000,
+    innerHeight: 800,
+    navigator: {
+      userAgent,
+      clipboard: {
+        writeText(text) {
+          clipboardWrites.push(text);
+          return clipboardReject ? Promise.reject(new Error('denied')) : Promise.resolve();
+        },
+      },
+    },
+    Element: Object,
+    HTMLDialogElement: FakeHTMLDialogElement,
+    IntersectionObserver: FakeIntersectionObserver,
+    matchMedia: hasMatchMedia ? makeMql : undefined,
+    AudioContext: hasAudio ? FakeAudioContext : undefined,
+    performance: { now: () => now },
+    setTimeout(fn, ms) {
+      const id = timerId++;
+      timers.set(id, { fn, ms });
+      return id;
+    },
+    clearTimeout(id) { timers.delete(id); },
+    setInterval(fn, ms) {
+      const id = timerId++;
+      intervals.set(id, { fn, ms });
+      return id;
+    },
+    clearInterval(id) { intervals.delete(id); },
+    addEventListener(type, fn) {
+      if (!windowListeners.has(type)) windowListeners.set(type, []);
+      windowListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = windowListeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+    dispatchEvent(event) {
+      const list = windowListeners.get(event.type) || [];
+      for (const fn of list.slice()) fn(event);
+    },
+    startViewTransition: undefined,
+  };
+  win.window = win;
+  win.Element = createFakeElement('div').constructor;
+  // Make instanceof Element work for our fake elements
+  const FakeElement = function FakeElement() {};
+  Object.setPrototypeOf(root, FakeElement.prototype);
+  const attachProto = (node) => {
+    Object.setPrototypeOf(node, FakeElement.prototype);
+    for (const c of node.children || []) attachProto(c);
+  };
+  attachProto(root);
+  win.Element = FakeElement;
+  const origCreate = doc.createElement.bind(doc);
+  doc.createElement = (tag) => {
+    const el = origCreate(tag);
+    Object.setPrototypeOf(el, FakeElement.prototype);
+    return el;
+  };
+
+  if (hasViewTransition) {
+    doc.startViewTransition = (cb) => {
+      cb();
+      let resolveReady;
+      let resolveFinished;
+      const ready = new Promise((r) => { resolveReady = r; });
+      const finished = new Promise((r) => { resolveFinished = r; });
+      const run = { ready, finished, resolveReady, resolveFinished };
+      vtRuns.push(run);
+      return run;
+    };
+  }
+
+  return {
+    win, doc, root, body, metaColorScheme, liveStatus, themeBtn, soundBtn,
+    openSearchBtn, closeSearchBtn, searchDialog, searchInput, searchStatus, searchResults,
+    storageMap, timers, intervals, observers, audioEvents, vtRuns, clipboardWrites,
+    windowListeners, mediaListeners,
+    advanceTime(ms) { now += ms; },
+    flushTimers() {
+      for (const [id, t] of Array.from(timers.entries())) {
+        timers.delete(id);
+        t.fn();
+      }
+    },
+    runIntervals() {
+      for (const t of Array.from(intervals.values())) t.fn();
+    },
+    triggerMedia(query, matches) {
+      for (const fn of mediaListeners.get(query) || []) fn({ matches, media: query });
+    },
+    getAudioCtx() { return audioCtxInstance; },
+    attachElementProto(el) { attachProto(el); },
+    run(code) { vm.runInNewContext(code, win); },
+  };
+}
+
+test('inline theme init handles storage, stale key, errors, and matchMedia', () => {
+  const script = extractInlineThemeScript();
+  const cases = [
+    { name: 'unset dark OS', stored: {}, darkOS: true, expected: 'dark' },
+    { name: 'unset light OS', stored: {}, darkOS: false, expected: 'light' },
+    { name: 'stored light overrides dark OS', stored: { 'rapira-v2-theme': 'light' }, darkOS: true, expected: 'light' },
+    { name: 'stored dark overrides light OS', stored: { 'rapira-v2-theme': 'dark' }, darkOS: false, expected: 'dark' },
+    { name: 'stale rapira-theme ignored', stored: { 'rapira-theme': 'tokyo-night' }, darkOS: false, expected: 'light' },
+    { name: 'throwing storage dark OS', throwingStorage: true, darkOS: true, expected: 'dark' },
+    { name: 'throwing storage light OS', throwingStorage: true, darkOS: false, expected: 'light' },
+    { name: 'missing matchMedia defaults light', stored: {}, hasMatchMedia: false, expected: 'light' },
+  ];
+  for (const tc of cases) {
+    const h = createHarness(tc);
+    h.run(script);
+    assert.equal(h.root.dataset.theme, tc.expected, tc.name);
+    assert.equal(h.metaColorScheme.getAttribute('content'), tc.expected, tc.name);
+  }
+});
+
+test('theme toggle is silent, syncs storage/meta/cross-tab, and guards overlapping View Transitions', async () => {
+  const h = createHarness({ darkOS: false, hasViewTransition: true });
+  h.run(extractInlineThemeScript());
+  h.run(APP_JS);
+
+  // First click with pointer coords
+  h.themeBtn.dispatchEvent({ type: 'click', bubbles: true, detail: 1, clientX: 50, clientY: 60 });
+  assert.equal(h.root.dataset.theme, 'dark');
+  assert.equal(h.metaColorScheme.getAttribute('content'), 'dark');
+  assert.equal(h.storageMap.get('rapira-v2-theme'), 'dark');
+  assert.equal(h.audioEvents.length, 0, 'theme toggle must stay silent');
+  assert.ok('themeWash' in h.root.dataset);
+
+  // Rapid second click before first transition finishes (keyboard origin)
+  h.themeBtn.dispatchEvent({ type: 'click', bubbles: true, detail: 0 });
+  assert.equal(h.root.dataset.theme, 'light');
+  assert.equal(h.vtRuns.length, 2);
+
+  // Resolving stale first transition must not animate or clear themeWash
+  h.vtRuns[0].resolveReady();
+  await Promise.resolve();
+  assert.equal((h.root._animations || []).length, 0, 'stale vt.ready must not animate');
+  h.vtRuns[0].resolveFinished();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.ok('themeWash' in h.root.dataset, 'stale vt.finished must not clear themeWash');
+
+  // Latest transition animates and cleans up
+  h.vtRuns[1].resolveReady();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(h.root._animations.length, 1);
+  assert.match(h.root._animations[0].keyframes.clipPath[0], /circle\(0px at 150px 150px\)/);
+  h.vtRuns[1].resolveFinished();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.ok(!('themeWash' in h.root.dataset), 'latest vt.finished clears themeWash');
+
+  // OS change ignored while stored override exists
+  h.triggerMedia('(prefers-color-scheme: dark)', true);
+  assert.equal(h.root.dataset.theme, 'light');
+
+  // Cross-tab storage sync updates theme
+  h.storageMap.set('rapira-v2-theme', 'dark');
+  h.win.dispatchEvent({ type: 'storage', key: 'rapira-v2-theme', newValue: 'dark' });
+  assert.equal(h.root.dataset.theme, 'dark');
+});
+
+test('SFX defaults, cooldown, opt-out, and unlock listener cleanup', () => {
+  const h = createHarness({ reducedMotion: false });
+  h.run(APP_JS);
+  assert.equal(h.soundBtn.getAttribute('aria-pressed'), 'true');
+  assert.equal(h.getAudioCtx(), null, 'AudioContext must be lazy');
+
+  // First pointerdown unlocks AudioContext and removes listener
+  const before = (h.doc._listeners.get('pointerdown') || []).length;
+  assert.ok(before >= 1);
+  h.doc.dispatchEvent({ type: 'pointerdown' });
+  assert.equal(h.getAudioCtx().state, 'running');
+  assert.equal((h.doc._listeners.get('pointerdown') || []).length, 0, 'unlock listeners removed once running');
+
+  // Tick cooldown (45ms)
+  const link = h.doc.createElement('a');
+  h.body.appendChild(link);
+  link.dispatchEvent({ type: 'click', bubbles: true });
+  const count1 = h.audioEvents.length;
+  assert.ok(count1 > 0);
+  h.advanceTime(40);
+  link.dispatchEvent({ type: 'click', bubbles: true });
+  assert.equal(h.audioEvents.length, count1, 'cooldown suppresses rapid tick');
+  h.advanceTime(10);
+  link.dispatchEvent({ type: 'click', bubbles: true });
+  assert.ok(h.audioEvents.length > count1);
+
+  // data-sfx="none" opts out
+  const silentBtn = h.doc.createElement('button');
+  silentBtn.setAttribute('data-sfx', 'none');
+  h.body.appendChild(silentBtn);
+  const count2 = h.audioEvents.length;
+  h.advanceTime(100);
+  silentBtn.dispatchEvent({ type: 'click', bubbles: true });
+  assert.equal(h.audioEvents.length, count2);
+
+  // Mute persists
+  h.soundBtn.dispatchEvent({ type: 'click', bubbles: true });
+  assert.equal(h.soundBtn.getAttribute('aria-pressed'), 'false');
+  assert.equal(h.storageMap.get('rapira-sfx'), 'off');
+
+  // Reduced motion defaults SFX to off
+  const h2 = createHarness({ reducedMotion: true });
+  h2.run(APP_JS);
+  assert.equal(h2.soundBtn.getAttribute('aria-pressed'), 'false');
+});
+
+test('figure controller handles visibility, focus containment, reduced motion, and arrow keys', () => {
+  const h = createHarness({ reducedMotion: false });
+  const fig = h.doc.createElement('figure');
+  fig.setAttribute('data-figure', 'home-arch');
+  fig.setAttribute('data-step', '1');
+  const s1 = h.doc.createElement('button');
+  s1.setAttribute('role', 'tab');
+  s1.setAttribute('data-figure-step', '1');
+  s1.setAttribute('aria-selected', 'true');
+  s1.textContent = '1 Ingress';
+  const s2 = h.doc.createElement('button');
+  s2.setAttribute('role', 'tab');
+  s2.setAttribute('data-figure-step', '2');
+  s2.setAttribute('aria-selected', 'false');
+  s2.textContent = '2 C ABI';
+  const tablist = h.doc.createElement('div');
+  tablist.setAttribute('role', 'tablist');
+  tablist.appendChild(s1);
+  tablist.appendChild(s2);
+  fig.appendChild(tablist);
+  h.body.appendChild(fig);
+
+  h.run(APP_JS);
+  assert.equal(h.observers.length >= 1, true);
+
+  // Off-screen: interval does not advance
+  h.runIntervals();
+  assert.equal(fig.dataset.step, '1');
+
+  // Become visible: advances to 2
+  h.observers[0].trigger(fig, true);
+  h.runIntervals();
+  assert.equal(fig.dataset.step, '2');
+
+  // document.hidden pauses advance
+  h.doc.hidden = true;
+  h.runIntervals();
+  assert.equal(fig.dataset.step, '2');
+  h.doc.hidden = false;
+
+  // Focus inside pauses, focusout to sibling inside stays paused, focusout outside resumes
+  fig.dispatchEvent({ type: 'focusin', bubbles: true });
+  h.runIntervals();
+  assert.equal(fig.dataset.step, '2');
+  fig.dispatchEvent({ type: 'focusout', bubbles: true, relatedTarget: s1 });
+  h.runIntervals();
+  assert.equal(fig.dataset.step, '2');
+  fig.dispatchEvent({ type: 'focusout', bubbles: true, relatedTarget: h.body });
+  h.runIntervals();
+  assert.equal(fig.dataset.step, '1');
+
+  // ArrowRight keyboard navigation selects step 2 and pauses permanently
+  s1.dispatchEvent({ type: 'keydown', key: 'ArrowRight', bubbles: true });
+  assert.equal(fig.dataset.step, '2');
+  assert.equal(fig.dataset.paused, 'true');
+  assert.match(h.liveStatus.textContent, /2 C ABI/);
+
+  // Dynamic reduced-motion change pauses any active stepper
+  const fig2 = h.doc.createElement('figure');
+  fig2.setAttribute('data-figure', 'other');
+  fig2.setAttribute('data-step', '1');
+  const t1 = h.doc.createElement('button');
+  t1.setAttribute('data-figure-step', '1');
+  t1.setAttribute('aria-selected', 'true');
+  fig2.appendChild(t1);
+  h.body.appendChild(fig2);
+  h.triggerMedia('(prefers-reduced-motion: reduce)', true);
+  assert.equal(fig.dataset.paused, 'true');
+});
+
+test('independent WeakMap copy timers do not collide across buttons', async () => {
+  const h = createHarness();
+  const b1 = h.doc.createElement('button');
+  b1.setAttribute('data-copy-text', 'one');
+  b1.setAttribute('data-label', 'Copy');
+  b1.setAttribute('data-copied', 'Copied');
+  b1.textContent = 'Copy';
+  const b2 = h.doc.createElement('button');
+  b2.setAttribute('data-copy-text', 'two');
+  b2.setAttribute('data-label', 'Copy');
+  b2.setAttribute('data-copied', 'Copied');
+  b2.textContent = 'Copy';
+  h.body.appendChild(b1);
+  h.body.appendChild(b2);
+
+  h.run(APP_JS);
+  b1.dispatchEvent({ type: 'click', bubbles: true });
+  b2.dispatchEvent({ type: 'click', bubbles: true });
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(h.clipboardWrites, ['one', 'two']);
+  assert.equal(b1.textContent, 'Copied');
+  assert.equal(b2.textContent, 'Copied');
+  assert.equal(h.timers.size, 2, 'each button owns an independent timer');
+  h.flushTimers();
+  assert.equal(b1.textContent, 'Copy');
+  assert.equal(b2.textContent, 'Copy');
+});
+
+test('search dialog supports /, Cmd+K, input guard, and Safari pointer fallback', () => {
+  const h = createHarness({ hasClosedBy: false });
+  h.run(APP_JS);
+
+  // Typing / inside an input must not open search
+  h.doc.activeElement = h.searchInput;
+  h.doc.dispatchEvent({ type: 'keydown', key: '/', target: h.searchInput });
+  assert.equal(h.searchDialog.open, false);
+
+  // Typing / on body opens search
+  h.doc.activeElement = h.body;
+  h.doc.dispatchEvent({ type: 'keydown', key: '/', target: h.body });
+  assert.equal(h.searchDialog.open, true);
+
+  // Drag starting inside dialog and releasing outside must NOT close
+  h.searchDialog.dispatchEvent({ type: 'pointerdown', clientX: 300, clientY: 200 });
+  h.searchDialog.dispatchEvent({ type: 'pointerup', clientX: 50, clientY: 50 });
+  assert.equal(h.searchDialog.open, true);
+
+  // Pointerdown and pointerup both outside rect DO close dialog
+  h.searchDialog.dispatchEvent({ type: 'pointerdown', clientX: 50, clientY: 50 });
+  h.searchDialog.dispatchEvent({ type: 'pointerup', clientX: 50, clientY: 50 });
+  assert.equal(h.searchDialog.open, false);
+
+  // Cmd+K opens dialog
+  h.doc.dispatchEvent({ type: 'keydown', key: 'k', metaKey: true, target: h.body });
+  assert.equal(h.searchDialog.open, true);
+});
+
+test('download.js handles empty builds, OS detection, dev note, Windows nightly URL, and SHA-256 copy', async () => {
+  // Empty builds fallback
+  const hEmpty = createHarness();
+  const rootEmpty = hEmpty.doc.createElement('div');
+  rootEmpty.id = 'download-builds';
+  const dataEmpty = hEmpty.doc.createElement('script');
+  dataEmpty.id = 'rapira-releases-data';
+  dataEmpty.textContent = JSON.stringify({ builds: [], nightly: [] });
+  const labels = hEmpty.doc.createElement('script');
+  labels.id = 'rapira-download-labels';
+  labels.textContent = JSON.stringify({
+    os: 'Operating system', arch: 'Architecture', php: 'PHP version', format: 'Format',
+    download: 'Download Rapira', error: 'No release data', releases: 'Open GitHub Releases',
+    nightly: 'Nightly', nightlyPage: 'Nightly page', copySha: 'Copy', copied: 'Copied',
+  });
+  hEmpty.body.appendChild(rootEmpty);
+  hEmpty.body.appendChild(dataEmpty);
+  hEmpty.body.appendChild(labels);
+  hEmpty.run(DOWNLOAD_JS);
+  assert.match(rootEmpty.children[0].textContent, /No release data/);
+
+  // Full Windows matrix with nightly + SHA-256 copy + SFX
+  const h = createHarness({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' });
+  const dbRoot = h.doc.createElement('div');
+  dbRoot.id = 'download-builds';
+  const tpl = h.doc.createElement('template');
+  tpl.id = 'tpl-dev-note';
+  const tplNote = h.doc.createElement('p');
+  tplNote.textContent = 'Dev only';
+  tpl.content = { cloneNode: () => tplNote };
+  const dataEl = h.doc.createElement('script');
+  dataEl.id = 'rapira-releases-data';
+  dataEl.textContent = JSON.stringify({
+    builds: [
+      { version: '0.12.0', os: 'linux', arch: 'x86_64', php: '8.6', format: 'static.tar.gz', name: 'rapira-linux.tar.gz', url: 'https://example.com/linux', size: 1048576, sha256: 'aaa' },
+      { version: '0.12.0', os: 'windows', arch: 'x86_64', php: '8.6', format: 'zip', name: 'rapira-win.zip', url: 'https://example.com/win', size: 2097152, sha256: 'deadbeef' },
+    ],
+    nightly: [
+      { version: '0.12.0-nightly.abc', os: 'windows', arch: 'x86_64', php: '8.6', format: 'zip', name: 'rapira-win-nightly.zip', url: 'https://example.com/win-n', size: 2097152, sha256: 'beef' },
+    ],
+  });
+  const lblEl = h.doc.createElement('script');
+  lblEl.id = 'rapira-download-labels';
+  lblEl.textContent = labels.textContent;
+  h.body.appendChild(dbRoot);
+  h.body.appendChild(tpl);
+  h.body.appendChild(dataEl);
+  h.body.appendChild(lblEl);
+
+  const sfxPlayed = [];
+  h.run(APP_JS);
+  h.doc.dispatchEvent({ type: 'pointerdown' });
+  h.win.rapiraSfx = { play(name) { sfxPlayed.push(name); } };
+  h.run(DOWNLOAD_JS);
+
+  const nightlyPageLink = dbRoot.querySelector('.db-nightly-page');
+  assert.ok(nightlyPageLink);
+  assert.match(nightlyPageLink.getAttribute('href'), /rapira-windows\/releases\/tag\/nightly/);
+
+  const shaCopy = dbRoot.querySelector('[data-copy-text]');
+  assert.ok(shaCopy, 'SHA-256 copy button must render');
+  assert.equal(shaCopy.getAttribute('data-copy-text'), 'deadbeef');
+  const beforeCopyAudio = h.audioEvents.length;
+  shaCopy.click();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(h.clipboardWrites, ['deadbeef']);
+  assert.ok(h.audioEvents.length > beforeCopyAudio, 'SHA-256 copy triggers release SFX');
+
+  // Clicking Linux radio emits toggle SFX
+  const linuxBtn = dbRoot.querySelectorAll('.db-opt').find((b) => b.textContent === 'Linux');
+  assert.ok(linuxBtn);
+  linuxBtn.dispatchEvent({ type: 'click', bubbles: true });
+  assert.ok(sfxPlayed.includes('toggle'), 'radio switch triggers toggle SFX');
+});

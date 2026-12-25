@@ -311,7 +311,7 @@
     var W = 960;
     var H = 296;
     var ARRIVAL_RATE = 28;
-    var MAX_PARTICLES = 160;
+    var MAX_PARTICLES = 260;
     var INCOMING_VX = 185;
     var dpr = 1;
     var palette = readPalette();

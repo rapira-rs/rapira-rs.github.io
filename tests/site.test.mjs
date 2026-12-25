@@ -6,21 +6,33 @@ import { test } from 'node:test';
 
 const PUBLIC = resolve('public');
 
-function runPython(args) {
+let cachedPython = null;
+
+function resolvePython() {
+  if (cachedPython) return cachedPython;
   const candidates = [
     ['python3', []],
     ['python', []],
     ['py', ['-3']],
   ];
-  let lastErr = null;
   for (const [cmd, prefix] of candidates) {
     try {
-      return execFileSync(cmd, [...prefix, ...args], { encoding: 'utf8' });
+      execFileSync(cmd, [...prefix, '-c', 'import sys; assert sys.version_info[0] == 3'], { stdio: 'ignore' });
+      cachedPython = [cmd, prefix];
+      return cachedPython;
     } catch (err) {
-      lastErr = err;
+      if (err && (err.code === 'ENOENT' || err.status === 9009 || err.status === 1)) {
+        continue;
+      }
+      throw err;
     }
   }
-  throw lastErr;
+  throw new Error('Python 3 interpreter not found (checked python3, python, py -3)');
+}
+
+function runPython(args) {
+  const [cmd, prefix] = resolvePython();
+  return execFileSync(cmd, [...prefix, ...args], { encoding: 'utf8' });
 }
 
 function normRel(file) {
@@ -235,29 +247,57 @@ test('homepage embeds server-load, mode-lanes, bench-telemetry, GCP workloads, a
   assert.ok(!home.toLowerCase().includes('ipc queue'));
   assert.ok(!home.toLowerCase().includes('frankenphp'));
   assert.ok(!home.includes('#355 regression'));
-  assert.ok(home.includes('writeHead') && home.includes('writeBody') && home.includes('ClosedException'));
-  assert.ok(!home.includes('-&gt;respond(') && !home.includes('->respond('));
-  assert.ok(home.includes('-v "$PWD:/app"') || home.includes('-v \\"$PWD:/app\\"') || home.includes('/app'));
+  const pyHome = `
+import json, sys
+from html.parser import HTMLParser
+
+class HomeParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.div_stack = []
+        self.in_docker_code = False
+        self.dispatcher_chunks = []
+        self.docker_chunks = []
+        self.scripts = []
+    def handle_starttag(self, tag, attrs):
+        m = {k.lower(): (v or '') for k, v in attrs}
+        classes = set(m.get('class', '').split())
+        if tag == 'div':
+            parent_disp = self.div_stack[-1][0] if self.div_stack else False
+            parent_dock = self.div_stack[-1][1] if self.div_stack else False
+            self.div_stack.append((parent_disp or ('m-dispatcher' in classes), parent_dock or (m.get('data-tab-label') == 'Docker')))
+        elif tag == 'code' and self.div_stack and self.div_stack[-1][1]:
+            self.in_docker_code = True
+        elif tag == 'script' and (m.get('src') or '').startswith('/js/home-sim.min.'):
+            self.scripts.append({k.lower(): v for k, v in attrs})
+    def handle_endtag(self, tag):
+        if tag == 'code':
+            self.in_docker_code = False
+        elif tag == 'div' and self.div_stack:
+            self.div_stack.pop()
+    def handle_data(self, data):
+        if self.div_stack and self.div_stack[-1][0]:
+            self.dispatcher_chunks.append(data)
+        if self.in_docker_code:
+            self.docker_chunks.append(data)
+
+p = HomeParser()
+with open(sys.argv[1], 'r', encoding='utf-8') as fh:
+    p.feed(fh.read())
+print(json.dumps({
+    'dispatcher': ''.join(p.dispatcher_chunks),
+    'docker': ''.join(p.docker_chunks).strip(),
+    'scripts': p.scripts,
+}))
+`;
+  const parsedHome = JSON.parse(runPython(['-c', pyHome, join(PUBLIC, 'index.html')]));
+  assert.ok(parsedHome.dispatcher.includes('writeHead') && parsedHome.dispatcher.includes('writeBody') && parsedHome.dispatcher.includes('ClosedException'), `invalid Dispatcher snippet: ${parsedHome.dispatcher}`);
+  assert.ok(!parsedHome.dispatcher.includes('->respond('), `Dispatcher snippet still calls ->respond(): ${parsedHome.dispatcher}`);
+  assert.ok(parsedHome.docker.includes('-v "$PWD:/app"'), `Docker command must mount /app: ${parsedHome.docker}`);
   for (const val of ['2.00 ms', '2.98 ms', '5.69 ms', '8.88 ms', '433,460 req/s', '84,976 req/s', '148,219 req/s', '158,911 req/s', '69,540 req/s', '41,790 req/s']) {
     assert.ok(home.includes(val), `missing accessible benchmark metric "${val}" in index.html`);
   }
-  const pyScript = `
-import json, os, sys
-from html.parser import HTMLParser
-path, prefix, pub = sys.argv[1], sys.argv[2], sys.argv[3]
-hits = []
-class P(HTMLParser):
-    def handle_starttag(self, tag, attrs):
-        if tag != 'script': return
-        m = {k.lower(): v for k, v in attrs}
-        src = m.get('src') or ''
-        if src.startswith(prefix):
-            hits.append(m)
-with open(path, 'r', encoding='utf-8') as fh:
-    P().feed(fh.read())
-print(json.dumps(hits))
-`;
-  const scripts = JSON.parse(runPython(['-c', pyScript, join(PUBLIC, 'index.html'), '/js/home-sim.min.', PUBLIC]));
+  const scripts = parsedHome.scripts;
   assert.equal(scripts.length, 1, 'expected one home-sim script tag');
   assert.ok(!Object.hasOwn(scripts[0], 'defer'), 'home-sim must execute without defer');
   assert.ok(!Object.hasOwn(scripts[0], 'async'), 'home-sim must execute without async');
@@ -267,17 +307,31 @@ print(json.dumps(hits))
 
 test('roadmap embeds compact builder canvas switcher, ARIA wiring, and synchronous roadmap-sim script', () => {
   const py = `
-import json, os, sys
+import json, sys
 from html.parser import HTMLParser
 
-path, pub = sys.argv[1], sys.argv[2]
 tabs, panels, scripts = [], [], []
-has_hud_ver = has_hud_phase = has_canvas = False
+has_hud_ver = has_hud_phase = has_workspace = has_sim = has_canvas_in_sim = False
 
 class P(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ws_stack = []
+        self.fig_stack = []
     def handle_starttag(self, tag, attrs):
-        global has_hud_ver, has_hud_phase, has_canvas
+        global has_hud_ver, has_hud_phase, has_workspace, has_sim, has_canvas_in_sim
         m = {k.lower(): v for k, v in attrs}
+        if tag == 'section':
+            is_ws = 'data-roadmap' in m or (self.ws_stack[-1] if self.ws_stack else False)
+            self.ws_stack.append(is_ws)
+            if 'data-roadmap' in m:
+                has_workspace = True
+        if tag == 'figure':
+            in_ws = bool(self.ws_stack and self.ws_stack[-1])
+            is_sim = in_ws and m.get('data-sim') == 'roadmap-builders'
+            self.fig_stack.append(is_sim)
+            if is_sim:
+                has_sim = True
         if 'data-rm-tab' in m:
             tabs.append(m)
         if 'data-rm-panel' in m:
@@ -286,20 +340,26 @@ class P(HTMLParser):
             has_hud_ver = True
         if 'data-rm-hud-phase' in m:
             has_hud_phase = True
-        if tag == 'canvas':
-            has_canvas = True
+        if tag == 'canvas' and self.fig_stack and self.fig_stack[-1]:
+            has_canvas_in_sim = True
         if tag == 'script' and (m.get('src') or '').startswith('/js/roadmap-sim.min.'):
             scripts.append(m)
+    def handle_endtag(self, tag):
+        if tag == 'section' and self.ws_stack:
+            self.ws_stack.pop()
+        if tag == 'figure' and self.fig_stack:
+            self.fig_stack.pop()
 
-with open(path, 'r', encoding='utf-8') as fh:
+with open(sys.argv[1], 'r', encoding='utf-8') as fh:
     P().feed(fh.read())
 
 print(json.dumps({
     'tabs': tabs, 'panels': panels, 'scripts': scripts,
-    'hasHudVer': has_hud_ver, 'hasHudPhase': has_hud_phase, 'hasCanvas': has_canvas,
+    'hasHudVer': has_hud_ver, 'hasHudPhase': has_hud_phase,
+    'hasWorkspace': has_workspace, 'hasSim': has_sim, 'hasCanvas': has_canvas_in_sim,
 }))
 `;
-  const r = JSON.parse(runPython(['-c', py, join(PUBLIC, 'roadmap/index.html'), PUBLIC]));
+  const r = JSON.parse(runPython(['-c', py, join(PUBLIC, 'roadmap/index.html')]));
   assert.ok(r.tabs.length >= 4, 'expected roadmap tabs');
   assert.equal(r.tabs.length, r.panels.length, 'each roadmap tab matches one panel');
   const selectedTabs = r.tabs.filter((t) => t['aria-selected'] === 'true');
@@ -314,7 +374,7 @@ print(json.dumps({
     const isHidden = Object.hasOwn(p, 'hidden');
     assert.equal(isHidden, t['aria-selected'] !== 'true', `hidden state mismatch for panel ${id}`);
   }
-  assert.ok(r.hasHudVer && r.hasHudPhase && r.hasCanvas, 'roadmap HUD and canvas must exist');
+  assert.ok(r.hasWorkspace && r.hasSim && r.hasHudVer && r.hasHudPhase && r.hasCanvas, 'roadmap workspace, data-sim="roadmap-builders", HUD, and nested canvas must exist');
   assert.equal(r.scripts.length, 1, 'expected one roadmap-sim script tag');
   assert.ok(!Object.hasOwn(r.scripts[0], 'defer'), 'roadmap-sim must execute without defer');
   assert.ok(!Object.hasOwn(r.scripts[0], 'async'), 'roadmap-sim must execute without async');
@@ -328,12 +388,17 @@ test('compiled CSS omits cross-document view transitions and active font-weight 
   assert.ok(!css.includes('@view-transition'), 'cross-document @view-transition must be removed');
   const groups = [
     ['.nav-link[aria-current=page]', '.nav-link[aria-current="page"]'],
+    ['.mobile-nav-link[aria-current=page]', '.mobile-nav-link[aria-current="page"]'],
     ['.sidebar-link[aria-current=page]', '.sidebar-link[aria-current="page"]'],
+    ['.docs-toc a.is-active'],
     ['.db-opt.is-active'],
     ['.install-tab[aria-selected=true]', '.install-tab[aria-selected="true"]'],
     ['.code-group-tab[aria-selected=true]', '.code-group-tab[aria-selected="true"]'],
     ['.pin-tab[aria-selected=true]', '.pin-tab[aria-selected="true"]'],
+    ['.search-result-link[aria-selected=true]', '.search-result-link[aria-selected="true"]'],
     ['.rm-step[aria-selected=true]', '.rm-step[aria-selected="true"]'],
+    ['.rm-step.is-shipped[aria-selected=true]', '.rm-step.is-shipped[aria-selected="true"]'],
+    ['.pipe-step[aria-selected=true]', '.pipe-step[aria-selected="true"]'],
   ];
   for (const variants of groups) {
     let matches = 0;

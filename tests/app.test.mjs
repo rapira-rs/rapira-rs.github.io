@@ -1465,10 +1465,9 @@ test('download.js detects Darwin as macos and sorts PHP 8.10 above 8.6', () => {
   const labels = h.doc.createElement('script');
   labels.id = 'rapira-download-labels';
   labels.textContent = JSON.stringify({
-    os: 'OS', arch: 'Arch', php: 'PHP', format: 'Format', version: 'Version',
-    download: 'Download', copy_sha: 'Copy SHA-256', copied: 'Copied',
-    nightly_title: 'Nightly', nightly_note: 'Nightly build', nightly_page: 'Nightly releases',
-    os_macos: 'macOS', os_windows: 'Windows', os_linux: 'Linux',
+    os: 'Operating system', arch: 'Architecture', php: 'PHP version', format: 'Format',
+    download: 'Download Rapira', error: 'No release data', releases: 'Open GitHub Releases',
+    nightly: 'Nightly', nightlyPage: 'Nightly page', copySha: 'Copy', copied: 'Copied',
   });
   const dataEl = h.doc.createElement('script');
   dataEl.id = 'rapira-releases-data';
@@ -1562,10 +1561,28 @@ test('search handles loading races, retries, stale clearing, form submit, and sc
   assert.equal(links.length, 2);
   let scrolled = null;
   links[1].scrollIntoView = (opts) => { scrolled = opts; };
+  assert.equal(h.searchInput.getAttribute('aria-expanded'), 'true');
   assert.equal(h.searchInput.getAttribute('aria-activedescendant'), 'search-opt-0');
   h.searchInput.dispatchEvent({ type: 'keydown', key: 'ArrowDown' });
   assert.equal(h.searchInput.getAttribute('aria-activedescendant'), 'search-opt-1');
-  assert.equal(scrolled && scrolled.block, 'nearest');
+  assert.deepEqual(scrolled && scrolled.block, 'nearest');
+
+  // Reopening search with pre-filled input runs the query instead of sticking on loading
+  const hPrefill = createHarness();
+  let prefillSearched = '';
+  hPrefill.win.__importPagefind = () => Promise.resolve({
+    search(q) {
+      prefillSearched = q;
+      return Promise.resolve({ results: [] });
+    },
+  });
+  hPrefill.searchInput.value = 'worker';
+  hPrefill.run(APP_JS.replace(importExpr, 'window.__importPagefind()'));
+  hPrefill.openSearchBtn.dispatchEvent({ type: 'click', bubbles: true });
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  assert.equal(prefillSearched, 'worker', 'openSearch runs query when input already has text');
+  assert.equal(hPrefill.searchStatus.textContent, 'No matching pages.');
+  assert.equal(hPrefill.searchInput.getAttribute('aria-expanded'), 'false');
 });
 
 test('home-sim uses identical pre-proxy arrivals, pauses offscreen loop, and keeps tabs working without canvas 2d', () => {
@@ -1655,6 +1672,32 @@ test('home-sim uses identical pre-proxy arrivals, pauses offscreen loop, and kee
   assert.equal(nFig.dataset.mode, 'rapira');
   assert.equal(bRap.getAttribute('aria-selected'), 'true');
   assert.equal(bSapi.getAttribute('aria-selected'), 'false');
+
+  // Reduced-motion mode switch advances in small sub-steps (no single-column stacking)
+  const hRed = createHarness({ reducedMotion: true });
+  hRed.win.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  const redXs = [];
+  const redCtx = {
+    _fill: '', lineWidth: 1, globalAlpha: 1, font: '',
+    set fillStyle(v) { this._fill = v; }, get fillStyle() { return this._fill; },
+    save: noop, restore: noop, scale: noop, beginPath: noop, moveTo: noop, lineTo: noop, stroke: noop,
+    fillRect(x, y, w, ht) { if (x < 258 && y >= 55 && y <= 245 && w === 3 && ht === 3) redXs.push(Math.round(x)); },
+    drawImage: noop, setLineDash: noop, fillText: noop,
+  };
+  const rFig = hRed.doc.createElement('figure');
+  rFig.setAttribute('data-sim', 'server-load');
+  rFig.setAttribute('data-mode', 'sapi');
+  const rBtn = hRed.doc.createElement('button');
+  rBtn.setAttribute('data-sim-mode', 'rapira');
+  const rCanvas = hRed.doc.createElement('canvas');
+  rCanvas.getContext = () => redCtx;
+  rFig.appendChild(rBtn);
+  rFig.appendChild(rCanvas);
+  hRed.body.appendChild(rFig);
+  hRed.run(HOME_SIM_JS);
+  redXs.length = 0;
+  rBtn.dispatchEvent({ type: 'click', bubbles: true });
+  assert.ok(new Set(redXs).size >= 8, `reduced-motion mode switch must distribute requests horizontally, got distinct x=${new Set(redXs).size}`);
 });
 
 test('roadmap-sim derives milestones from tabs, caches unchanged rebakes, and resets entities on replay', () => {
@@ -1682,7 +1725,33 @@ test('roadmap-sim derives milestones from tabs, caches unchanged rebakes, and re
   h.win.location = { hash: '#active' };
   h.win.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
   h.win.cancelAnimationFrame = () => { rafCb = null; };
-  h.win.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  const origStrokeRect = ctx.strokeRect;
+  const origStroke = ctx.stroke;
+  const origFillRect = ctx.fillRect;
+  let sawJibMove = false;
+  let jibStroke = '';
+  let scaffoldStroke = '';
+  let futureScan = false;
+  ctx.beginPath = () => { sawJibMove = false; };
+  ctx.moveTo = (x, y) => { if (x === 486 && y === 38) sawJibMove = true; };
+  ctx.stroke = () => {
+    if (sawJibMove) { jibStroke = ctx._stroke; sawJibMove = false; }
+    origStroke();
+  };
+  ctx.strokeRect = (x, y, w, ht) => {
+    if (x === 682 && y === 110 && w === 116 && ht === 120) scaffoldStroke = ctx._stroke;
+    origStrokeRect(x, y, w, ht);
+  };
+  ctx.fillRect = (x, y, w, ht) => {
+    if (ctx._fill === '#e87344' && x === 832 && w === 102 && ht === 1.5) futureScan = true;
+    origFillRect(x, y, w, ht);
+  };
+  h.win.getComputedStyle = () => ({
+    getPropertyValue(name) {
+      if (name === '--accent') return '#e87344';
+      return '';
+    },
+  });
   const origCreate = h.doc.createElement.bind(h.doc);
   h.doc.createElement = (tag) => {
     const el = origCreate(tag);
@@ -1734,6 +1803,18 @@ test('roadmap-sim derives milestones from tabs, caches unchanged rebakes, and re
   h.run(ROADMAP_SIM_JS);
   assert.equal(fig.dataset.milestone, 'v0-14-0', 'dynamic #active resolves to v0-14-0 tab');
   assert.equal(hudVer.textContent, 'v0.14.0');
+  assert.equal(jibStroke, '#e87344', 'dynamic active v0-14-0 highlights tower crane jib');
+  assert.notEqual(scaffoldStroke, '#e87344', 'planned scaffold stays unaccented when active is selected');
+  assert.equal(futureScan, false, 'future scan line stays hidden when active is selected');
+  jibStroke = '';
+  scaffoldStroke = '';
+  futureScan = false;
+  ws.querySelectorAll('[data-rm-tab]').find((b) => b.getAttribute('data-rm-tab') === 'v0-15-0').dispatchEvent({ type: 'click', bubbles: true });
+  assert.equal(scaffoldStroke, '#e87344', 'dynamic planned v0-15-0 highlights scaffold');
+  assert.notEqual(jibStroke, '#e87344', 'tower crane jib stays unaccented when planned is selected');
+  ws.querySelectorAll('[data-rm-tab]').find((b) => b.getAttribute('data-rm-tab') === 'future').dispatchEvent({ type: 'click', bubbles: true });
+  assert.equal(futureScan, true, 'future tab draws scan line');
+  ws.querySelectorAll('[data-rm-tab]').find((b) => b.getAttribute('data-rm-tab') === 'v0-14-0').dispatchEvent({ type: 'click', bubbles: true });
   const afterInit = canvasCreated;
   assert.ok(afterInit > 0, 'initial rebake creates offscreen canvases');
 

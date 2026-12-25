@@ -1,0 +1,116 @@
+<figure class="figure-study figure-telemetry" data-figure="home-telemetry" data-mode="static" aria-label="Verified Rapira benchmark measurements">
+  <div class="pin-header">
+    <div class="pin-tabs" role="tablist" aria-label="Benchmark dataset">
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="static" aria-selected="true">Static file fix</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="otel" aria-selected="false">OTel pinning</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="pgo" aria-selected="false">PGO &amp; pack</button>
+    </div>
+    <p class="pin-caption tabular">
+      <span class="m-static">Local pinned · cores 0-7 vs 8-15 · GET /?name=you</span>
+      <span class="m-otel">32-vCPU KVM · cores 0-7 vs 19,20,25-30</span>
+      <span class="m-pgo">Paired GCE A/B x86_64 · Chirper VFS build</span>
+    </p>
+  </div>
+
+  <div class="mode-panel m-static">
+    <div class="pin-chart-scroll">
+      <div class="pin-chart" role="table" aria-label="Static file middleware fix benchmark">
+        <div class="pin-row pin-head" role="row">
+          <span role="columnheader">Build</span>
+          <span role="columnheader">Throughput (req/s)</span>
+          <span role="columnheader" class="col-right">Delta</span>
+          <span role="columnheader" class="col-right">Baseline</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">#354 baseline</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-muted fill-s-base"></span></span><span class="pin-num tabular">578,608</span></span>
+          <span class="tabular col-right" role="cell">0.00%</span>
+          <span class="tabular col-right" role="cell">#354</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">#355 regression</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-bad fill-s-reg"></span></span><span class="pin-num tabular">316,165</span></span>
+          <span class="pin-bad tabular col-right" role="cell">-45.4%</span>
+          <span class="tabular col-right" role="cell">#354</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">#415 fix</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-s-fix"></span></span><span class="pin-num tabular">720,869</span></span>
+          <span class="pin-good tabular col-right" role="cell">+24.6%</span>
+          <span class="tabular col-right" role="cell">#354</span>
+        </div>
+      </div>
+    </div>
+    <p class="vis-caption tabular">Separate paired GCE CI run (PR #415): 451,472 req/s (+22.44% vs 2aa0751, p99 2.80 ms).</p>
+  </div>
+
+  <div class="mode-panel m-otel">
+    <div class="pin-chart-scroll">
+      <div class="pin-chart" role="table" aria-label="OpenTelemetry pinned core overhead">
+        <div class="pin-row pin-head" role="row">
+          <span role="columnheader">Mode</span>
+          <span role="columnheader">Throughput (req/s)</span>
+          <span role="columnheader" class="col-right">Delta</span>
+          <span role="columnheader" class="col-right">p99</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">OTel disabled</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-muted fill-o-off"></span></span><span class="pin-num tabular">575,417</span></span>
+          <span class="tabular col-right" role="cell">0.00%</span>
+          <span class="tabular col-right" role="cell">484 us</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">always_off</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-o-aoff"></span></span><span class="pin-num tabular">560,268</span></span>
+          <span class="tabular col-right" role="cell">-2.63%</span>
+          <span class="tabular col-right" role="cell">699 us</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">always_on</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-o-aon"></span></span><span class="pin-num tabular">516,811</span></span>
+          <span class="pin-accent tabular col-right" role="cell">-10.18%</span>
+          <span class="tabular col-right" role="cell">1.01 ms</span>
+        </div>
+      </div>
+    </div>
+    <p class="vis-caption tabular">4-worker HTTP dispatcher, wrk -t4 -c64, 5 s warmup, 10 s run. Disjoint cores eliminate cross-CCD inversion.</p>
+  </div>
+
+  <div class="mode-panel m-pgo">
+    <div class="pin-chart-scroll">
+      <div class="pin-chart" role="table" aria-label="PGO and rapira pack metrics">
+        <div class="pin-row pin-head" role="row">
+          <span role="columnheader">Metric</span>
+          <span role="columnheader">Measured result</span>
+          <span role="columnheader" class="col-right">Value</span>
+          <span role="columnheader" class="col-right">Scope</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">PGO capacity</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-p-cap"></span></span><span class="pin-num tabular">+1.3..+7.2%</span></span>
+          <span class="pin-good tabular col-right" role="cell">12/13</span>
+          <span class="tabular col-right" role="cell">targets</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">PGO p99 latency</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-good fill-p-p99"></span></span><span class="pin-num tabular">up to -9.4%</span></span>
+          <span class="pin-good tabular col-right" role="cell">0 regr</span>
+          <span class="tabular col-right" role="cell">GCE x86_64</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">PGO binary size</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill is-muted fill-p-size"></span></span><span class="pin-num tabular">-4.4%</span></span>
+          <span class="tabular col-right" role="cell">smaller</span>
+          <span class="tabular col-right" role="cell">GCE x86_64</span>
+        </div>
+        <div class="pin-row" role="row">
+          <span class="pin-lbl" role="cell">VFS pack binary</span>
+          <span class="pin-track" role="cell"><span class="pin-bar"><span class="pin-fill fill-p-vfs"></span></span><span class="pin-num tabular">14.94 MiB</span></span>
+          <span class="tabular col-right" role="cell">192 MB</span>
+          <span class="tabular col-right" role="cell">image</span>
+        </div>
+      </div>
+    </div>
+    <p class="vis-caption tabular">Linux x86_64 and arm64 releases use PGO. Alpine, macOS, and Windows builds do not use PGO.</p>
+  </div>
+</figure>

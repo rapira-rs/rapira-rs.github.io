@@ -1,30 +1,39 @@
-{{- $write := .Get "write" | default "Write Markdown" -}}
-{{- $build := .Get "build" | default "Hugo + Pagefind" -}}
-{{- $site := .Get "site" | default "Static site" -}}
-{{- $rss := .Get "rss" | default "RSS feed" -}}
-<figure class="diagram-frame">
-  <svg class="rapira-diagram" viewBox="0 0 640 144" role="img" aria-label="{{ $write }} -> {{ $build }}">
-    <defs>
-      <marker id="build-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-        <path d="M1 1.5L8.5 5L1 8.5Z" fill="var(--accent)"/>
-      </marker>
-    </defs>
+<figure class="figure-study figure-build" data-figure="build-diagram" aria-label="Documentation build pipeline">
+  <div class="pipe-stage">
+    <div class="pipe-card">
+      <div class="pipe-head">
+        <span class="pipe-title">Source</span>
+        <span class="pipe-status">Git</span>
+      </div>
+      <div class="pipe-body">
+        <div class="ffi-lanes">
+          <div class="ffi-lane"><span class="ffi-hop">content/*.md</span><span class="ffi-hop">data/*.toml</span></div>
+          <div class="ffi-lane"><span class="ffi-hop is-accent">Hugo Extended</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop">Pagefind</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop">Lychee</span></div>
+        </div>
+      </div>
+      <div class="pipe-foot">
+        <span>English canonical</span>
+        <span>OpenMono self-hosted</span>
+      </div>
+    </div>
 
-    <rect x="16" y="48" width="160" height="48" rx="2" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
-    <text x="96" y="77" text-anchor="middle" fill="var(--text)" font-size="13.5" font-weight="500">{{ $write }}</text>
+    <div class="pipe-link" aria-hidden="true"><span class="pipe-dot"></span></div>
 
-    <line x1="176" y1="72" x2="232" y2="72" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#build-arrow)"/>
-
-    <rect x="236" y="48" width="168" height="48" rx="2" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>
-    <text x="320" y="77" text-anchor="middle" fill="var(--text)" font-size="13.5" font-weight="600">{{ $build }}</text>
-
-    <path d="M404 60 L460 36" fill="none" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#build-arrow)"/>
-    <path d="M404 84 L460 108" fill="none" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#build-arrow)"/>
-
-    <rect x="464" y="14" width="160" height="44" rx="2" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
-    <text x="544" y="41" text-anchor="middle" fill="var(--text)" font-size="13.5" font-weight="500">{{ $site }}</text>
-
-    <rect x="464" y="86" width="160" height="44" rx="2" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
-    <text x="544" y="113" text-anchor="middle" fill="var(--text)" font-size="13.5" font-weight="500">{{ $rss }}</text>
-  </svg>
+    <div class="pipe-card">
+      <div class="pipe-head">
+        <span class="pipe-title">Output</span>
+        <span class="pipe-badge badge-good">public/</span>
+      </div>
+      <div class="pipe-body">
+        <div class="ffi-lanes">
+          <div class="ffi-lane"><span class="ffi-hop is-fast">Static HTML</span><span class="ffi-hop">CSS + JS + SRI</span></div>
+          <div class="ffi-lane"><span class="ffi-hop">feed.xml</span><span class="ffi-hop">pagefind/</span><span class="ffi-hop">sitemap.xml</span></div>
+        </div>
+      </div>
+      <div class="pipe-foot">
+        <span>GitHub Pages</span>
+        <span>Zero bundler</span>
+      </div>
+    </div>
+  </div>
 </figure>

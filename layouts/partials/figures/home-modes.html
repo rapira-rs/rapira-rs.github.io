@@ -1,0 +1,69 @@
+{{- $classic := `<?php
+// Runs fresh on every request.
+header('Content-Type: text/plain');
+echo 'Hello, ' . ($_GET['name'] ?? 'world');` -}}
+{{- $worker := `<?php
+$app = require __DIR__ . '/boot.php';
+while (\Rapira\handle_request(static function () use ($app): void {
+    $app->run(); // Superglobals refreshed per request.
+})) {}` -}}
+{{- $dispatcher := `<?php
+$d = \Rapira\get_dispatcher();
+while ($x = $d->receive()) { // Up to 128 open Fibers/thread.
+    $x->respond(200, ['content-type' => 'text/plain'], 'ok');
+}` -}}
+<figure class="figure-study figure-modes" data-figure="home-modes" data-mode="dispatcher" aria-label="Rapira execution modes comparison">
+  <div class="pin-header">
+    <div class="pin-tabs" role="tablist" aria-label="Execution mode">
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="classic" aria-selected="false">Classic</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="worker" aria-selected="false">Worker</button>
+      <button type="button" class="pin-tab" role="tab" data-figure-mode="dispatcher" aria-selected="true">Dispatcher</button>
+    </div>
+    <p class="pin-caption">
+      <span class="m-classic">Fresh script state per request</span>
+      <span class="m-worker">Persistent boot with superglobals</span>
+      <span class="m-dispatcher">Default mode · Fiber concurrency &amp; streaming</span>
+    </p>
+  </div>
+
+  <div class="mode-stats">
+    <div class="mode-stat">
+      <span class="mode-stat-k">Concurrency</span>
+      <span class="mode-stat-v tabular">
+        <span class="m-classic">1 req / worker</span>
+        <span class="m-worker">1 req / worker</span>
+        <span class="m-dispatcher">128 Fibers / worker</span>
+      </span>
+    </div>
+    <div class="mode-stat">
+      <span class="mode-stat-k">App boot</span>
+      <span class="mode-stat-v">
+        <span class="m-classic">Per request</span>
+        <span class="m-worker">Once</span>
+        <span class="m-dispatcher">Once</span>
+      </span>
+    </div>
+    <div class="mode-stat">
+      <span class="mode-stat-k">Request API</span>
+      <span class="mode-stat-v">
+        <span class="m-classic">Superglobals</span>
+        <span class="m-worker">Superglobals</span>
+        <span class="m-dispatcher">Exchange object</span>
+      </span>
+    </div>
+  </div>
+
+  <div class="mode-lane" aria-hidden="true">
+    <span class="mode-lane-lbl">Active slots</span>
+    <span class="slot-strip">
+      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    </span>
+  </div>
+
+  <div class="mode-snippet">
+    <div class="m-classic">{{ transform.Highlight $classic "php" "" }}</div>
+    <div class="m-worker">{{ transform.Highlight $worker "php" "" }}</div>
+    <div class="m-dispatcher">{{ transform.Highlight $dispatcher "php" "" }}</div>
+  </div>
+</figure>

@@ -267,11 +267,13 @@ function createHarness({
   const closeSearchBtn = createFakeElement('button', { type: 'button', 'data-action': 'close-search' });
   const searchDialog = createFakeElement('dialog', { id: 'search-modal', closedby: 'any' });
   searchDialog._rect = { left: 200, top: 100, right: 600, bottom: 400, width: 400, height: 300 };
-  const searchInput = createFakeElement('input', { id: 'search-input', type: 'search' });
+  const searchForm = createFakeElement('form', { class: 'search-form', role: 'search' });
+  const searchInput = createFakeElement('input', { id: 'search-input', type: 'search', 'aria-controls': 'search-results' });
   const searchStatus = createFakeElement('p', { id: 'search-status' });
   const searchResults = createFakeElement('ul', { id: 'search-results' });
+  searchForm.appendChild(searchInput);
   searchDialog.appendChild(closeSearchBtn);
-  searchDialog.appendChild(searchInput);
+  searchDialog.appendChild(searchForm);
   searchDialog.appendChild(searchStatus);
   searchDialog.appendChild(searchResults);
   body.appendChild(liveStatus);
@@ -480,7 +482,7 @@ function createHarness({
 
   return {
     win, doc, root, body, metaColorScheme, liveStatus, themeBtn, soundBtn,
-    openSearchBtn, closeSearchBtn, searchDialog, searchInput, searchStatus, searchResults,
+    openSearchBtn, closeSearchBtn, searchDialog, searchForm, searchInput, searchStatus, searchResults,
     storageMap, timers, intervals, observers, audioEvents, vtRuns, clipboardWrites,
     windowListeners, mediaListeners,
     advanceTime(ms) { now += ms; },
@@ -638,17 +640,38 @@ test('figure controller handles visibility, focus containment, reduced motion, a
   fig.appendChild(tablist);
   h.body.appendChild(fig);
 
+  const fig2 = h.doc.createElement('figure');
+  fig2.setAttribute('data-figure', 'other');
+  fig2.setAttribute('data-step', '1');
+  const t1 = h.doc.createElement('button');
+  t1.setAttribute('role', 'tab');
+  t1.setAttribute('data-figure-step', '1');
+  t1.setAttribute('aria-selected', 'true');
+  const t2 = h.doc.createElement('button');
+  t2.setAttribute('role', 'tab');
+  t2.setAttribute('data-figure-step', '2');
+  t2.setAttribute('aria-selected', 'false');
+  const tl2 = h.doc.createElement('div');
+  tl2.setAttribute('role', 'tablist');
+  tl2.appendChild(t1);
+  tl2.appendChild(t2);
+  fig2.appendChild(tl2);
+  h.body.appendChild(fig2);
+
   h.run(APP_JS);
   assert.equal(h.observers.length >= 1, true);
 
   // Off-screen: interval does not advance
   h.runIntervals();
   assert.equal(fig.dataset.step, '1');
+  assert.equal(fig2.dataset.step, '1');
 
   // Become visible: advances to 2
   h.observers[0].trigger(fig, true);
+  h.observers[0].trigger(fig2, true);
   h.runIntervals();
   assert.equal(fig.dataset.step, '2');
+  assert.equal(fig2.dataset.step, '2');
 
   // document.hidden pauses advance
   h.doc.hidden = true;
@@ -673,17 +696,13 @@ test('figure controller handles visibility, focus containment, reduced motion, a
   assert.equal(fig.dataset.paused, 'true');
   assert.match(h.liveStatus.textContent, /2 C ABI/);
 
-  // Dynamic reduced-motion change pauses any active stepper
-  const fig2 = h.doc.createElement('figure');
-  fig2.setAttribute('data-figure', 'other');
-  fig2.setAttribute('data-step', '1');
-  const t1 = h.doc.createElement('button');
-  t1.setAttribute('data-figure-step', '1');
-  t1.setAttribute('aria-selected', 'true');
-  fig2.appendChild(t1);
-  h.body.appendChild(fig2);
+  // Dynamic reduced-motion change pauses the unpaused registered stepper fig2
+  assert.notEqual(fig2.dataset.paused, 'true');
+  const stepBeforeReduce = fig2.dataset.step;
   h.triggerMedia('(prefers-reduced-motion: reduce)', true);
-  assert.equal(fig.dataset.paused, 'true');
+  assert.equal(fig2.dataset.paused, 'true');
+  h.runIntervals();
+  assert.equal(fig2.dataset.step, stepBeforeReduce);
 });
 
 test('independent WeakMap copy timers do not collide across buttons', async () => {
@@ -1222,24 +1241,33 @@ test('roadmap-sim.js switches milestone panels, handles hashes, resolves light-d
   // Verify live animation loop advances articulated walkers, climbers, cars, bulldozer, and crane cleanly
   let rafCb = null;
   const hAnim = createHarness({ reducedMotion: false });
+  hAnim.doc.documentElement.dataset.theme = 'dark';
   hAnim.win.location = { hash: '' };
   hAnim.win.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
   hAnim.win.cancelAnimationFrame = () => { rafCb = null; };
   const animColors = [];
-  let drawOps = 0;
+  const txSamples = [];
+  let curTx = 0;
+  let curTy = 0;
+  const tStack = [];
   const animCtx = {
     _fill: '', _stroke: '', lineWidth: 1, globalAlpha: 1, font: '', lineCap: '', lineJoin: '', imageSmoothingEnabled: true,
     set fillStyle(v) { this._fill = v; animColors.push(String(v)); },
     get fillStyle() { return this._fill; },
     set strokeStyle(v) { this._stroke = v; animColors.push(String(v)); },
     get strokeStyle() { return this._stroke; },
-    save: noop, restore: noop, scale: noop, translate: noop, rotate: noop, beginPath: noop, closePath: noop,
-    rect: noop, clip: noop, moveTo: noop, lineTo: noop, arc: noop, fill() { drawOps += 1; }, stroke() { drawOps += 1; },
-    strokeRect: noop, fillRect() { drawOps += 1; }, drawImage: noop, setLineDash: noop, fillText: noop,
+    save() { tStack.push([curTx, curTy]); },
+    restore() { const p = tStack.pop(); if (p) { curTx = p[0]; curTy = p[1]; } },
+    scale: noop,
+    translate(x, y) { curTx += x; curTy += y; txSamples.push(`${Math.round(curTx)}:${Math.round(curTy)}`); },
+    rotate: noop, beginPath: noop, closePath: noop,
+    rect: noop, clip: noop, moveTo: noop, lineTo: noop, arc: noop, fill: noop, stroke: noop,
+    strokeRect: noop, fillRect: noop, drawImage: noop, setLineDash: noop, fillText: noop,
   };
   hAnim.win.getComputedStyle = () => ({
     getPropertyValue(name) {
       if (name === '--bg-subtle') return 'light-dark(#dedcd6, #181714)';
+      if (name === '--bg') return 'light-dark(#e8e7e3, #11100e)';
       if (name === '--accent') return 'light-dark(#a8421a, #e87344)';
       if (name === '--ink-strong') return 'light-dark(#141311, #f5f3ef)';
       if (name === '--warn') return 'light-dark(#8c500c, #e5a349)';
@@ -1261,25 +1289,33 @@ test('roadmap-sim.js switches milestone panels, handles hashes, resolves light-d
   hAnim.body.appendChild(wsA);
   assert.doesNotThrow(() => hAnim.run(ROADMAP_SIM_JS));
   assert.equal(typeof rafCb, 'function', 'active motion registers requestAnimationFrame');
+  let frame1Coords = null;
+  let frame60Coords = null;
   for (let i = 1; i <= 120; i += 1) {
+    txSamples.length = 0;
     const next = rafCb;
     rafCb = null;
     assert.ok(next, 'frame loop keeps scheduling');
     next(i * 40);
+    if (i === 1) frame1Coords = txSamples.join(',');
+    if (i === 60) frame60Coords = txSamples.join(',');
   }
-  assert.ok(drawOps > 5000, 'multi-frame animation draws articulated scene elements across pit falls and cycles');
+  assert.ok(frame1Coords && frame60Coords && frame1Coords !== frame60Coords, 'moving roadmap entities advance positions between frame 1 and frame 60');
   assert.ok(animColors.every((c) => !c.includes('light-dark(')), 'animation never assigns raw light-dark() strings');
-  const allowedPalette = new Set([
-    '#dedcd6', '#181714', '#e8e7e3', '#11100e', '#26251f', '#d4cec4',
-    '#141311', '#f5f3ef', '#5c5850', '#989288', '#a8421a', '#e87344',
-    '#8c500c', '#e5a349', '#d4b886', '#6b5230', '#455c1c', '#a5cc66',
-    '#0d5c75', '#66c9e8',
-    'rgba(20,19,17,0.16)', 'rgba(245,243,239,0.16)',
+  const darkPalette = new Set([
+    '#181714', '#11100e', '#d4cec4', '#f5f3ef', '#989288', '#e87344',
+    '#e5a349', '#6b5230', '#a5cc66', '#66c9e8', 'rgba(245,243,239,0.16)',
   ]);
-  const offPalette = animColors.filter((c) => !allowedPalette.has(c));
-  assert.deepEqual(offPalette, [], `roadmap-sim must stay strictly within canonical theme tokens, found: ${offPalette.join(', ')}`);
+  const lightPalette = new Set([
+    '#dedcd6', '#e8e7e3', '#26251f', '#141311', '#5c5850', '#a8421a',
+    '#8c500c', '#d4b886', '#455c1c', '#0d5c75', 'rgba(20,19,17,0.16)',
+  ]);
+  assert.ok(animColors.includes('#181714'), 'dark phase uses dark background token');
+  assert.ok(animColors.includes('#e87344'), 'dark phase uses dark copper accent token');
+  const offDarkPalette = animColors.filter((c) => !darkPalette.has(c));
+  assert.deepEqual(offDarkPalette, [], `roadmap-sim dark mode must stay within dark tokens, found: ${offDarkPalette.join(', ')}`);
 
-  // Switch to light mode and verify zero raw light-dark() strings and canonical colors only
+  // Switch to light mode and verify separate light-only token set
   const beforeLightIdx = animColors.length;
   hAnim.doc.documentElement.dataset.theme = 'light';
   hAnim.win.dispatchEvent({ type: 'rapira:theme-change' });
@@ -1291,9 +1327,11 @@ test('roadmap-sim.js switches milestone panels, handles hashes, resolves light-d
   }
   const lightColors = animColors.slice(beforeLightIdx);
   assert.ok(lightColors.length > 0, 'light mode renders colors');
+  assert.ok(lightColors.includes('#dedcd6'), 'light phase uses light background token');
+  assert.ok(lightColors.includes('#a8421a'), 'light phase uses light copper accent token');
   assert.ok(lightColors.every((c) => !c.includes('light-dark(')), 'light mode never assigns raw light-dark() strings');
-  const offLightPalette = lightColors.filter((c) => !allowedPalette.has(c));
-  assert.deepEqual(offLightPalette, [], `roadmap-sim light mode must stay strictly within canonical theme tokens, found: ${offLightPalette.join(', ')}`);
+  const offLightPalette = lightColors.filter((c) => !lightPalette.has(c));
+  assert.deepEqual(offLightPalette, [], `roadmap-sim light mode must stay within light tokens, found: ${offLightPalette.join(', ')}`);
 });
 
 test('roadmap-sim keeps road traffic non-overlapping and climbs pit stairs smoothly without teleporting', () => {
@@ -1416,4 +1454,308 @@ test('roadmap-sim keeps road traffic non-overlapping and climbs pit stairs smoot
   const xSpan = Math.max(...risingXs) - Math.min(...risingXs);
   assert.ok(xSpan >= 25, `expected diagonal pit stair climb x-span >= 25px, got ${xSpan.toFixed(2)}px`);
   assert.ok(exitCount >= 1, `expected at least 1 smooth pit stair exit, got ${exitCount}`);
+});
+
+test('download.js detects Darwin as macos and sorts PHP 8.10 above 8.6', () => {
+  const h = createHarness({ userAgent: 'Mozilla/5.0 (Darwin; arm64) AppleWebKit/605.1.15' });
+  const dbRoot = h.doc.createElement('div');
+  dbRoot.id = 'download-builds';
+  const tpl = h.doc.createElement('template');
+  tpl.id = 'tpl-dev-note';
+  const labels = h.doc.createElement('script');
+  labels.id = 'rapira-download-labels';
+  labels.textContent = JSON.stringify({
+    os: 'OS', arch: 'Arch', php: 'PHP', format: 'Format', version: 'Version',
+    download: 'Download', copy_sha: 'Copy SHA-256', copied: 'Copied',
+    nightly_title: 'Nightly', nightly_note: 'Nightly build', nightly_page: 'Nightly releases',
+    os_macos: 'macOS', os_windows: 'Windows', os_linux: 'Linux',
+  });
+  const dataEl = h.doc.createElement('script');
+  dataEl.id = 'rapira-releases-data';
+  dataEl.textContent = JSON.stringify({
+    builds: [
+      { version: '0.12.0', os: 'windows', arch: 'x86_64', php: '8.6', format: 'zip', name: 'w.zip', url: 'https://example.com/w', size: 1, sha256: 'a' },
+      { version: '0.12.0', os: 'macos', arch: 'arm64', php: '8.4', format: 'tar.gz', name: 'm84.tar.gz', url: 'https://example.com/m84', size: 1, sha256: 'b' },
+      { version: '0.12.0', os: 'macos', arch: 'arm64', php: '8.6', format: 'tar.gz', name: 'm86.tar.gz', url: 'https://example.com/m86', size: 1, sha256: 'c' },
+      { version: '0.12.0', os: 'macos', arch: 'arm64', php: '8.10', format: 'tar.gz', name: 'm810.tar.gz', url: 'https://example.com/m810', size: 1, sha256: 'd' },
+    ],
+  });
+  h.body.appendChild(dbRoot);
+  h.body.appendChild(tpl);
+  h.body.appendChild(labels);
+  h.body.appendChild(dataEl);
+  h.run(DOWNLOAD_JS);
+  const activeBtns = dbRoot.querySelectorAll('.db-opt').filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.textContent);
+  assert.equal(activeBtns[0], 'macOS', 'Darwin UA selects macOS instead of Windows');
+  assert.equal(activeBtns[2], '8.10', 'PHP 8.10 sorts above 8.6 and 8.4');
+});
+
+test('search handles loading races, retries, stale clearing, form submit, and scrollIntoView', async () => {
+  const h = createHarness();
+  let importCalls = 0;
+  let resolveImport = null;
+  let pendingFail = true;
+  const searchResolvers = {};
+  const fakeModule = {
+    search(q) {
+      return new Promise((resolve) => {
+        searchResolvers[q] = resolve;
+      });
+    },
+  };
+  const makeModule = () => {
+    importCalls += 1;
+    if (pendingFail) {
+      pendingFail = false;
+      return Promise.reject(new Error('network error'));
+    }
+    return new Promise((resolve) => {
+      resolveImport = () => resolve(fakeModule);
+    });
+  };
+  const importExpr = "import('/pagefind/pagefind.js')";
+  assert.ok(APP_JS.includes(importExpr), 'expected Pagefind dynamic import expression in app.js');
+  h.win.__importPagefind = makeModule;
+  h.run(APP_JS.replace(importExpr, 'window.__importPagefind()'));
+
+  const submitEv = { type: 'submit', defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  h.searchForm.dispatchEvent(submitEv);
+  assert.equal(submitEv.defaultPrevented, true, 'form submit calls preventDefault');
+
+  const enterEv = { type: 'keydown', key: 'Enter', defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  h.searchInput.dispatchEvent(enterEv);
+  assert.equal(enterEv.defaultPrevented, true, 'Enter prevents default with no selection');
+
+  h.openSearchBtn.dispatchEvent({ type: 'click', bubbles: true });
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(importCalls, 1);
+
+  h.searchInput.value = 'first';
+  h.searchInput.dispatchEvent({ type: 'input' });
+  h.searchInput.value = 'second';
+  h.searchInput.dispatchEvent({ type: 'input' });
+  assert.equal(importCalls, 2, 'concurrent input shares one retry import promise');
+  resolveImport();
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  assert.equal(searchResolvers.first, undefined, 'superseded query skipped');
+  assert.equal(typeof searchResolvers.second, 'function', 'latest query ran after load');
+
+  h.searchInput.value = '';
+  h.searchInput.dispatchEvent({ type: 'input' });
+  searchResolvers.second({ results: [{ async data() { return { url: '/stale/', meta: { title: 'Stale' }, excerpt: 'old' }; } }] });
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  assert.equal(h.searchResults.querySelectorAll('.search-result-link').length, 0, 'cleared query ignores stale response');
+
+  h.searchInput.value = 'ok';
+  h.searchInput.dispatchEvent({ type: 'input' });
+  for (let i = 0; i < 4; i += 1) await Promise.resolve();
+  searchResolvers.ok({
+    results: [
+      { async data() { return { url: '/a/', meta: { title: 'A' }, excerpt: 'ea' }; } },
+      { async data() { return { url: '/b/', meta: { title: 'B' }, excerpt: 'eb' }; } },
+    ],
+  });
+  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  const links = h.searchResults.querySelectorAll('.search-result-link');
+  assert.equal(links.length, 2);
+  let scrolled = null;
+  links[1].scrollIntoView = (opts) => { scrolled = opts; };
+  assert.equal(h.searchInput.getAttribute('aria-activedescendant'), 'search-opt-0');
+  h.searchInput.dispatchEvent({ type: 'keydown', key: 'ArrowDown' });
+  assert.equal(h.searchInput.getAttribute('aria-activedescendant'), 'search-opt-1');
+  assert.equal(scrolled && scrolled.block, 'nearest');
+});
+
+test('home-sim uses identical pre-proxy arrivals, pauses offscreen loop, and keeps tabs working without canvas 2d', () => {
+  const noop = () => {};
+  function collectPreProxy(mode) {
+    let rafCb = null;
+    const rects = [];
+    const ctx = {
+      _fill: '', lineWidth: 1, globalAlpha: 1, font: '',
+      set fillStyle(v) { this._fill = v; }, get fillStyle() { return this._fill; },
+      save: noop, restore: noop, scale: noop, beginPath: noop, moveTo: noop, lineTo: noop, stroke: noop,
+      fillRect(x, y, w, ht) { if (x < 258 && y >= 55 && y <= 245 && w === 3 && ht === 3) rects.push(`${x.toFixed(1)}:${y.toFixed(1)}`); },
+      drawImage: noop, setLineDash: noop, fillText: noop,
+    };
+    const h = createHarness({ reducedMotion: false });
+    h.win.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
+    h.win.cancelAnimationFrame = () => { rafCb = null; };
+    h.win.getComputedStyle = () => ({ getPropertyValue: () => '' });
+    const fig = h.doc.createElement('figure');
+    fig.setAttribute('data-sim', 'server-load');
+    fig.setAttribute('data-mode', mode);
+    const canvas = h.doc.createElement('canvas');
+    canvas.getContext = () => ctx;
+    fig.appendChild(canvas);
+    h.body.appendChild(fig);
+    h.run(HOME_SIM_JS);
+    for (let i = 1; i <= 40; i += 1) {
+      rects.length = 0;
+      const next = rafCb;
+      rafCb = null;
+      next(i * 40);
+    }
+    return rects.slice();
+  }
+  const sapiPre = collectPreProxy('sapi');
+  const rapiraPre = collectPreProxy('rapira');
+  assert.ok(sapiPre.length >= 10, 'expected pre-proxy arrivals');
+  assert.deepEqual(sapiPre, rapiraPre, 'pre-proxy arrival positions match identically across modes');
+
+  let rafCb = null;
+  const hVis = createHarness({ reducedMotion: false });
+  hVis.win.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
+  hVis.win.cancelAnimationFrame = () => { rafCb = null; };
+  hVis.win.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  const ctxMin = {
+    _fill: '', lineWidth: 1, globalAlpha: 1, font: '',
+    set fillStyle(v) { this._fill = v; }, get fillStyle() { return this._fill; },
+    save: noop, restore: noop, scale: noop, beginPath: noop, moveTo: noop, lineTo: noop, stroke: noop,
+    fillRect: noop, drawImage: noop, setLineDash: noop, fillText: noop,
+  };
+  const vFig = hVis.doc.createElement('figure');
+  vFig.setAttribute('data-sim', 'server-load');
+  vFig.setAttribute('data-mode', 'sapi');
+  const vCanvas = hVis.doc.createElement('canvas');
+  vCanvas.getContext = () => ctxMin;
+  vFig.appendChild(vCanvas);
+  hVis.body.appendChild(vFig);
+  hVis.run(HOME_SIM_JS);
+  assert.equal(typeof rafCb, 'function');
+  for (const obs of hVis.observers) obs.trigger(vFig, false);
+  const drain = rafCb;
+  rafCb = null;
+  if (drain) drain(40);
+  assert.equal(rafCb, null, 'rAF loop stops when all sims are off screen');
+  for (const obs of hVis.observers) obs.trigger(vFig, true);
+  assert.equal(typeof rafCb, 'function', 'rAF loop restarts when figure becomes visible');
+
+  const hNo = createHarness({ reducedMotion: true });
+  hNo.win.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  const nFig = hNo.doc.createElement('figure');
+  nFig.setAttribute('data-sim', 'server-load');
+  nFig.setAttribute('data-mode', 'sapi');
+  const bSapi = hNo.doc.createElement('button');
+  bSapi.setAttribute('data-sim-mode', 'sapi');
+  bSapi.setAttribute('aria-selected', 'true');
+  const bRap = hNo.doc.createElement('button');
+  bRap.setAttribute('data-sim-mode', 'rapira');
+  bRap.setAttribute('aria-selected', 'false');
+  const nCanvas = hNo.doc.createElement('canvas');
+  nCanvas.getContext = () => null;
+  nFig.appendChild(bSapi);
+  nFig.appendChild(bRap);
+  nFig.appendChild(nCanvas);
+  hNo.body.appendChild(nFig);
+  hNo.run(HOME_SIM_JS);
+  bRap.dispatchEvent({ type: 'click', bubbles: true });
+  assert.equal(nFig.dataset.mode, 'rapira');
+  assert.equal(bRap.getAttribute('aria-selected'), 'true');
+  assert.equal(bSapi.getAttribute('aria-selected'), 'false');
+});
+
+test('roadmap-sim derives milestones from tabs, caches unchanged rebakes, and resets entities on replay', () => {
+  const noop = () => {};
+  let rafCb = null;
+  let canvasCreated = 0;
+  let curTx = 0;
+  let curTy = 0;
+  const tStack = [];
+  const txSamples = [];
+  const ctx = {
+    _fill: '', _stroke: '', lineWidth: 1, globalAlpha: 1, font: '', lineCap: '', lineJoin: '', imageSmoothingEnabled: true,
+    set fillStyle(v) { this._fill = v; }, get fillStyle() { return this._fill; },
+    set strokeStyle(v) { this._stroke = v; }, get strokeStyle() { return this._stroke; },
+    save() { tStack.push([curTx, curTy]); },
+    restore() { const p = tStack.pop(); if (p) { curTx = p[0]; curTy = p[1]; } },
+    scale: noop,
+    translate(x, y) { curTx += x; curTy += y; txSamples.push(`${Math.round(curTx)}:${Math.round(curTy)}`); },
+    rotate: noop, beginPath: noop, closePath: noop,
+    rect: noop, clip: noop, moveTo: noop, lineTo: noop, arc: noop, fill: noop, stroke: noop,
+    strokeRect: noop, fillRect: noop, drawImage: noop, setLineDash: noop, fillText: noop,
+    clearRect: noop, getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+  };
+  const h = createHarness({ reducedMotion: false });
+  h.win.location = { hash: '#active' };
+  h.win.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
+  h.win.cancelAnimationFrame = () => { rafCb = null; };
+  h.win.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  const origCreate = h.doc.createElement.bind(h.doc);
+  h.doc.createElement = (tag) => {
+    const el = origCreate(tag);
+    if (tag === 'canvas') {
+      canvasCreated += 1;
+      el.getContext = () => ctx;
+    }
+    return el;
+  };
+  const ws = h.doc.createElement('section');
+  ws.setAttribute('data-roadmap', '');
+  const specs = [
+    ['v0-11-0', 'v0.11.0', 'shipped'],
+    ['v0-12-0', 'v0.12.0', 'shipped'],
+    ['v0-13-0', 'v0.13.0', 'shipped'],
+    ['v0-14-0', 'v0.14.0', 'in_progress'],
+    ['v0-15-0', 'v0.15.0', 'planned'],
+    ['future', 'FUTURE', 'future'],
+  ];
+  for (const [id, lbl, st] of specs) {
+    const b = h.doc.createElement('button');
+    b.setAttribute('data-rm-tab', id);
+    b.setAttribute('data-rm-label', lbl);
+    b.setAttribute('data-rm-status', st);
+    ws.appendChild(b);
+    const p = h.doc.createElement('section');
+    p.setAttribute('data-rm-panel', id);
+    ws.appendChild(p);
+  }
+  const hudVer = h.doc.createElement('span');
+  hudVer.setAttribute('data-rm-hud-version', '');
+  const hudPhase = h.doc.createElement('span');
+  hudPhase.setAttribute('data-rm-hud-phase', '');
+  const replayBtn = h.doc.createElement('button');
+  replayBtn.setAttribute('data-sim-replay', '');
+  const fig = h.doc.createElement('figure');
+  fig.setAttribute('data-sim', 'roadmap-builders');
+  fig.setAttribute('data-milestone', 'v0-14-0');
+  const canvas = h.doc.createElement('canvas');
+  canvas.getContext = () => ctx;
+  fig.appendChild(hudVer);
+  fig.appendChild(hudPhase);
+  fig.appendChild(replayBtn);
+  fig.appendChild(canvas);
+  ws.appendChild(fig);
+  h.body.appendChild(ws);
+  canvasCreated = 0;
+
+  h.run(ROADMAP_SIM_JS);
+  assert.equal(fig.dataset.milestone, 'v0-14-0', 'dynamic #active resolves to v0-14-0 tab');
+  assert.equal(hudVer.textContent, 'v0.14.0');
+  const afterInit = canvasCreated;
+  assert.ok(afterInit > 0, 'initial rebake creates offscreen canvases');
+
+  h.win.dispatchEvent({ type: 'rapira:theme-change' });
+  h.win.dispatchEvent({ type: 'pageshow' });
+  assert.equal(canvasCreated, afterInit, 'unchanged theme and initial pageshow reuse cached sprites');
+
+  h.doc.documentElement.dataset.theme = 'dark';
+  h.win.dispatchEvent({ type: 'rapira:theme-change' });
+  assert.ok(canvasCreated > afterInit, 'theme change rebuilds offscreen sprites');
+
+  txSamples.length = 0;
+  h.win.dispatchEvent({ type: 'resize' });
+  const initCoords = txSamples.join(',');
+  for (let i = 1; i <= 60; i += 1) {
+    txSamples.length = 0;
+    const next = rafCb;
+    rafCb = null;
+    next(i * 40);
+  }
+  assert.notEqual(txSamples.join(','), initCoords, 'scene moved after 60 frames');
+  txSamples.length = 0;
+  replayBtn.dispatchEvent({ type: 'click', bubbles: true });
+  assert.equal(txSamples.join(','), initCoords, 'replay resets moving entities to initial coordinates');
 });

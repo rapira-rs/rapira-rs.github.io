@@ -1,8 +1,16 @@
 {{ define "main" }}
-<div class="page-wrap">
-  <div class="prose">
+<div class="shell shell-narrow">
+  <header class="article-header">
     <h1>{{ .Title }}</h1>
-    {{ .Content }}
-  </div>
+    {{- with .Description }}<p class="post-summary">{{ . }}</p>{{ end }}
+  </header>
+  <ul class="post-list">
+    {{- range .Pages }}
+    <li class="post-item">
+      <h2 class="post-title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></h2>
+      {{- with .Description }}<p class="post-summary">{{ . }}</p>{{ end }}
+    </li>
+    {{- end }}
+  </ul>
 </div>
 {{ end }}

@@ -1,7 +1,15 @@
+{{ define "head_extra" }}
+<meta name="robots" content="noindex, nofollow">
+{{ end }}
 {{ define "main" }}
-<div class="page-wrap not-found">
-  <p class="not-found-code">404</p>
+<div class="shell shell-narrow not-found">
+  <p class="band-label">404</p>
   <h1>Page not found</h1>
-  <p><a class="section-link" href="{{ site.Home.RelPermalink }}">Back to Rapira →</a></p>
+  <p>This path does not exist or moved during the site rework.</p>
+  <div class="inline-links">
+    <a href="/">Home</a>
+    <a href="/docs/intro/">Documentation</a>
+    <a href="/blog/">Blog</a>
+  </div>
 </div>
 {{ end }}

@@ -10,14 +10,9 @@
   {{- $isStatic := or (strings.HasSuffix $pathPart ".xml") (strings.HasSuffix $pathPart ".ps1") (strings.HasSuffix $pathPart ".svg") (strings.HasSuffix $pathPart ".png") (strings.HasSuffix $pathPart ".jpg") -}}
   {{- if not $isStatic -}}
     {{- $clean := strings.TrimSuffix "/" $pathPart -}}
-    {{- $langPrefix := printf "/%s" $.Page.Site.Language.Lang -}}
-    {{- $lookup := $clean -}}
-    {{- if and (ne $.Page.Site.Language.Lang "en") (strings.HasPrefix $clean (printf "%s/" $langPrefix)) -}}
-      {{- $lookup = strings.TrimPrefix $langPrefix $clean -}}
-    {{- end -}}
-    {{- $target := $.Page.GetPage $lookup -}}
+    {{- $target := $.Page.GetPage $clean -}}
     {{- if not $target -}}
-      {{- $target = site.GetPage $lookup -}}
+      {{- $target = site.GetPage $clean -}}
     {{- end -}}
     {{- if $target -}}
       {{- $href = printf "%s%s" $target.RelPermalink $frag -}}
@@ -26,4 +21,4 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
-<a href="{{ $href | safeURL }}"{{ with .Title }} title="{{ . }}"{{ end }}{{ if $isExternal }} target="_blank" rel="noopener"{{ end }}>{{ .Text | safeHTML }}</a>{{- "" -}}
+<a href="{{ $href | safeURL }}"{{ with .Title }} title="{{ . }}"{{ end }}{{ if $isExternal }} class="ext-link" target="_blank" rel="noopener"{{ end }}>{{ .Text | safeHTML }}</a>{{- "" -}}

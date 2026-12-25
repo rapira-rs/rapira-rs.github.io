@@ -2,57 +2,30 @@
 {{- with index .Attributes "icon" -}}
   {{- $icon = lower (printf "%v" .) -}}
 {{- end -}}
-{{- $iconSvg := "" -}}
-{{- if eq $icon "warning" -}}
-  {{- $iconSvg = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2L14.5 13.5H1.5L8 2Z" stroke-linejoin="miter"/><path d="M8 6.2v3.3M8 11.4v.4" stroke-linecap="square"/></svg>` -}}
-{{- else if eq $icon "package" -}}
-  {{- $iconSvg = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1.6L14 4.8v6.4L8 14.4L2 11.2V4.8L8 1.6Z" stroke-linejoin="miter"/><path d="M2 4.8L8 8L14 4.8M8 8v6.4" stroke-linejoin="miter"/></svg>` -}}
-{{- else if eq $icon "layers" -}}
-  {{- $iconSvg = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2L14 5.2L8 8.4L2 5.2L8 2Z" stroke-linejoin="miter"/><path d="M2 8.2L8 11.4L14 8.2M2 11.2L8 14.4L14 11.2" stroke-linejoin="miter"/></svg>` -}}
-{{- else if eq $icon "stream" -}}
-  {{- $iconSvg = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4.5h9.5M9 2l2.5 2.5L9 7M2 11.5h11.5M11 9l2.5 2.5L11 14" stroke-linecap="square" stroke-linejoin="miter"/></svg>` -}}
-{{- else if eq $icon "bolt" -}}
-  {{- $iconSvg = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9.2 1.5L3 9h4.5L6.8 14.5L13 7H8.5L9.2 1.5Z" stroke-linejoin="miter"/></svg>` -}}
-{{- else if eq $icon "download" -}}
-  {{- $iconSvg = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8.2M5 7.4L8 10.4L11 7.4M2.5 11.5V14h11v-2.5" stroke-linecap="square" stroke-linejoin="miter"/></svg>` -}}
+{{- $iconLabel := "" -}}
+{{- if eq $icon "warning" -}}{{- $iconLabel = "!" -}}
+{{- else if eq $icon "package" -}}{{- $iconLabel = "PKG" -}}
+{{- else if eq $icon "layers" -}}{{- $iconLabel = "LAY" -}}
+{{- else if eq $icon "stream" -}}{{- $iconLabel = "STR" -}}
+{{- else if eq $icon "bolt" -}}{{- $iconLabel = "PERF" -}}
+{{- else if eq $icon "download" -}}{{- $iconLabel = "DL" -}}
 {{- end -}}
-
 {{- $badgeRaw := "" -}}
 {{- $badgeKind := "" -}}
 {{- $badgeLabel := "" -}}
 {{- with index .Attributes "badge" -}}
   {{- $badgeRaw = printf "%v" . -}}
   {{- $badgeKind = lower $badgeRaw -}}
-  {{- $badgeLabel = i18n (printf "badge_%s" $badgeKind) | default $badgeRaw -}}
+  {{- if eq $badgeKind "breaking" -}}{{- $badgeLabel = "Breaking" -}}
+  {{- else if eq $badgeKind "major" -}}{{- $badgeLabel = "Major" -}}
+  {{- else -}}{{- $badgeLabel = $badgeRaw -}}{{- end -}}
 {{- end -}}
-
-{{- if or $iconSvg $badgeLabel -}}
-  {{- $classes := slice "heading-marked" -}}
-  {{- if and $badgeLabel (le .Level 3) -}}
-    {{- $classes = $classes | append "heading-banner" -}}
-    {{- if or (eq $badgeKind "breaking") (eq $badgeKind "major") -}}
-      {{- $classes = $classes | append (printf "heading-banner-%s" $badgeKind) -}}
-    {{- end -}}
+<h{{ .Level }} id="{{ .Anchor }}"{{ if or $iconLabel $badgeLabel }} class="heading-marked"{{ end }}>
+  {{- with $iconLabel -}}
+  <span class="heading-icon{{ if eq $icon "warning" }} is-warning{{ end }}" aria-hidden="true">{{ . }}</span>
   {{- end -}}
-<h{{ .Level }} id="{{ .Anchor }}" class="{{ delimit $classes " " }}">
-  {{- with $iconSvg }}
-  <span class="heading-icon{{ if eq $icon "warning" }} heading-icon-warning{{ end }}" aria-hidden="true">{{ . | safeHTML }}</span>
-  {{- end }}
-  <span class="heading-text">
-    {{- .Text -}}
-    {{- if ge .Level 2 }}
-    <a class="heading-anchor" href="#{{ .Anchor }}" aria-label="{{ .PlainText }}">#</a>
-    {{- end }}
-  </span>
+  <span class="heading-text">{{ .Text }}{{- if ge .Level 2 }} <a class="heading-anchor" href="#{{ .Anchor }}" aria-label="{{ .PlainText }}">#</a>{{- end }}</span>
   {{- with $badgeLabel }}
-  <span class="heading-badge{{ if or (eq $badgeKind "breaking") (eq $badgeKind "major") }} heading-badge-{{ $badgeKind }}{{ end }}" data-pagefind-ignore>{{ . }}</span>
+  <span class="heading-badge{{ if or (eq $badgeKind "breaking") (eq $badgeKind "major") }} is-{{ $badgeKind }}{{ end }}" data-pagefind-ignore>{{ . }}</span>
   {{- end }}
 </h{{ .Level }}>
-{{- else -}}
-<h{{ .Level }} id="{{ .Anchor }}">
-  {{- .Text -}}
-  {{- if ge .Level 2 }}
-  <a class="heading-anchor" href="#{{ .Anchor }}" aria-label="{{ .PlainText }}">#</a>
-  {{- end }}
-</h{{ .Level }}>
-{{- end -}}

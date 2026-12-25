@@ -9,21 +9,21 @@
 
   <div class="mode-panel m-io">
     <div class="mini-flame fg-full">
-      <div class="fl-frame fl-5">__x64_sys_readlink · 24.2% (leaf plateau, 18 calls/miss)</div>
-      <div class="fl-frame fl-4">libc::__readlink · 34.2%</div>
-      <div class="fl-frame fl-4 fg-canon">std::fs::canonicalize · 36.2%</div>
-      <div class="fl-frame fl-3 fg-resolve">resolve_allowed · 38.1% (plus statx 2.5%, RwLock::write 1.2%)</div>
-      <div class="fl-frame fl-2 fg-stat">CachingBackend::stat · 42.2%</div>
-      <div class="fl-frame fl-2 fg-onreq">StaticFiles::on_request · 44.9%</div>
-      <div class="fl-frame fl-1">rapira-io-* · ~78% (hyper/tokio/kernel TCP ~33%)</div>
+      <div class="fl-row"><span class="fl-lbl">__x64_sys_readlink · 24.2% (leaf plateau, 18 calls/miss)</span><span class="fl-track"><i class="fl-bar fl-5 fg-sys-readlink"></i></span></div>
+      <div class="fl-row"><span class="fl-lbl">libc::__readlink · 34.2%</span><span class="fl-track"><i class="fl-bar fl-4 fg-readlink"></i></span></div>
+      <div class="fl-row"><span class="fl-lbl">std::fs::canonicalize · 36.2%</span><span class="fl-track"><i class="fl-bar fl-4 fg-canon"></i></span></div>
+      <div class="fl-row"><span class="fl-lbl">resolve_allowed · 38.1% (plus statx 2.5%, RwLock::write 1.2%)</span><span class="fl-track"><i class="fl-bar fl-3 fg-resolve"></i></span></div>
+      <div class="fl-row"><span class="fl-lbl">CachingBackend::stat · 42.2%</span><span class="fl-track"><i class="fl-bar fl-2 fg-stat"></i></span></div>
+      <div class="fl-row"><span class="fl-lbl">StaticFiles::on_request · 44.9%</span><span class="fl-track"><i class="fl-bar fl-2 fg-onreq"></i></span></div>
+      <div class="fl-row"><span class="fl-lbl">rapira-io-* · ~78% (hyper/tokio/kernel TCP ~33%)</span><span class="fl-track"><i class="fl-bar fl-1 fg-io-root"></i></span></div>
     </div>
   </div>
 
   <div class="mode-panel m-php">
     <div class="mini-flame fg-full">
-      <div class="fl-frame fl-3 fg-php-leaf">dispatcher.php</div>
-      <div class="fl-frame fl-2 fg-php-exec">execute_ex (PHP ZTS)</div>
-      <div class="fl-frame fl-1 fg-php-root">rapira-http-* · ~22%</div>
+      <div class="fl-row"><span class="fl-lbl">dispatcher.php</span><span class="fl-track"><i class="fl-bar fl-3 fg-php-leaf"></i></span></div>
+      <div class="fl-row"><span class="fl-lbl">execute_ex (PHP ZTS)</span><span class="fl-track"><i class="fl-bar fl-2 fg-php-exec"></i></span></div>
+      <div class="fl-row"><span class="fl-lbl">rapira-http-* · ~22%</span><span class="fl-track"><i class="fl-bar fl-1 fg-php-root"></i></span></div>
     </div>
     <p class="vis-caption">With frame pointers kept in libphp.so, perf captures complete stacks into PHP userland.</p>
   </div>

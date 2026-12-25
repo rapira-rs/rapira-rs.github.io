@@ -41,8 +41,6 @@
   --flame-2: #e09c5a;
   --flame-3: #d9763c;
   --flame-hot: #c93d24;
-  --flame-ink-low: #141311;
-  --flame-ink-high: #f5f3ef;
   --diagram-active: rgba(20, 19, 17, 0.06);
   --diagram-void: rgba(20, 19, 17, 0.08);
   --dot-off: rgba(20, 19, 17, 0.16);
@@ -113,8 +111,6 @@
     --flame-2: #9c622e;
     --flame-3: #c96432;
     --flame-hot: #f2544b;
-    --flame-ink-low: #f5f3ef;
-    --flame-ink-high: #f5f3ef;
     --diagram-active: rgba(245, 243, 239, 0.07);
     --diagram-void: rgba(245, 243, 239, 0.08);
     --dot-off: rgba(245, 243, 239, 0.16);
@@ -183,8 +179,6 @@
   --flame-2: #9c622e;
   --flame-3: #c96432;
   --flame-hot: #f2544b;
-  --flame-ink-low: #f5f3ef;
-  --flame-ink-high: #f5f3ef;
   --diagram-active: rgba(245, 243, 239, 0.07);
   --diagram-void: rgba(245, 243, 239, 0.08);
   --dot-off: rgba(245, 243, 239, 0.16);
@@ -256,8 +250,6 @@
     --flame-2: light-dark(#e09c5a, #9c622e);
     --flame-3: light-dark(#d9763c, #c96432);
     --flame-hot: light-dark(#c93d24, #f2544b);
-    --flame-ink-low: light-dark(#141311, #f5f3ef);
-    --flame-ink-high: light-dark(#f5f3ef, #f5f3ef);
     --diagram-active: light-dark(rgba(20, 19, 17, 0.06), rgba(245, 243, 239, 0.07));
     --diagram-void: light-dark(rgba(20, 19, 17, 0.08), rgba(245, 243, 239, 0.08));
     --dot-off: light-dark(rgba(20, 19, 17, 0.16), rgba(245, 243, 239, 0.16));
@@ -3437,8 +3429,6 @@ h4:hover .heading-anchor,
     --flame-2: #e6b88a;
     --flame-3: #d9763c;
     --flame-hot: #b82924;
-    --flame-ink-low: #000000;
-    --flame-ink-high: #ffffff;
     --diagram-active: #eeeeee;
     --diagram-void: #e6e6e6;
     --dot-off: #cccccc;

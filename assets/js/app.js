@@ -591,8 +591,11 @@
   }
 
   function clearActiveDescendant() {
-    if (searchInput && typeof searchInput.removeAttribute === 'function') {
-      searchInput.removeAttribute('aria-activedescendant');
+    if (searchInput) {
+      if (typeof searchInput.removeAttribute === 'function') {
+        searchInput.removeAttribute('aria-activedescendant');
+      }
+      searchInput.setAttribute('aria-expanded', 'false');
     }
   }
 
@@ -669,6 +672,7 @@
           searchStatus.textContent = docs.length + ' result' + (docs.length === 1 ? '' : 's') + '.';
           activeResultIdx = 0;
           if (searchInput) {
+            searchInput.setAttribute('aria-expanded', 'true');
             searchInput.setAttribute('aria-activedescendant', 'search-opt-0');
           }
         });
@@ -685,7 +689,11 @@
   function openSearch() {
     if (!searchDialog || searchDialog.open) return;
     searchDialog.showModal();
-    loadPagefind();
+    if (!pagefind && searchInput && searchInput.value.trim()) {
+      runSearch(searchInput.value);
+    } else {
+      loadPagefind();
+    }
     if (searchInput && typeof searchInput.focus === 'function') {
       searchInput.focus();
     }

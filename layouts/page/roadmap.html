@@ -79,31 +79,38 @@
 
       <section class="rm-panel" role="tabpanel" id="rm-panel-{{ $tabId }}" aria-labelledby="rm-tab-{{ $tabId }}" data-rm-panel="{{ $tabId }}"{{ if not $isDefault }} hidden{{ end }}>
         {{- if or (eq .status "in_progress") (eq .status "planned") (eq .status "future") }}
-        {{- $heading := "" -}}
+        {{- $headingMain := "" -}}
+        {{- $headingSub := "" -}}
+        {{- $headingTabular := false -}}
         {{- $badgeText := "" -}}
         {{- $badgeClass := "" -}}
         {{- $milestoneURL := "" -}}
         {{- $cards := slice -}}
         {{- $useItemStatus := false -}}
         {{- if eq .status "in_progress" -}}
-          {{- $heading = printf "%s · <span class=\"tabular\">%s</span>" $rm.active_heading $meta.active.version -}}
+          {{- $headingMain = $rm.active_heading -}}
+          {{- $headingSub = $meta.active.version -}}
+          {{- $headingTabular = true -}}
           {{- $badgeText = $rm.status_in_progress -}}
           {{- $badgeClass = " is-in_progress" -}}
           {{- $milestoneURL = $meta.active.milestone_url | default "" -}}
           {{- $cards = $meta.active.items -}}
           {{- $useItemStatus = true -}}
         {{- else if eq .status "planned" -}}
-          {{- $heading = printf "%s · <span class=\"tabular\">%s</span>" $rm.planned_heading $meta.planned.range -}}
+          {{- $headingMain = $rm.planned_heading -}}
+          {{- $headingSub = $meta.planned.range -}}
+          {{- $headingTabular = true -}}
           {{- $badgeText = $rm.status_planned -}}
           {{- $cards = $meta.planned.items -}}
           {{- $useItemStatus = true -}}
         {{- else -}}
-          {{- $heading = printf "%s · %s" $rm.future_heading $rm.future_sub -}}
+          {{- $headingMain = $rm.future_heading -}}
+          {{- $headingSub = $rm.future_sub -}}
           {{- $badgeText = $rm.status_future -}}
           {{- $cards = $meta.future -}}
         {{- end -}}
         <div class="rm-panel-head">
-          <h2 class="band-label">{{ $heading | safeHTML }}</h2>
+          <h2 class="band-label">{{ $headingMain }} · {{ if $headingTabular }}<span class="tabular">{{ $headingSub }}</span>{{ else }}{{ $headingSub }}{{ end }}</h2>
           {{- if $milestoneURL }}
           <div class="inline-links">
             <span class="rm-status{{ $badgeClass }}">{{ $badgeText }}</span>

@@ -58,7 +58,6 @@
     return {
       isLight: isLight,
       bg: tok('--bg-subtle', '#dedcd6', '#181714'),
-      ink: tok('--ink', '#26251f', '#d4cec4'),
       inkStrong: tok('--ink-strong', '#141311', '#f5f3ef'),
       inkMuted: tok('--ink-muted', '#5c5850', '#989288'),
       outline: tok('--outline', 'rgba(20,19,17,0.16)', 'rgba(245,243,239,0.16)'),
@@ -649,7 +648,9 @@
     function setMode(nextMode, manual) {
       if (!applyMode(nextMode, manual)) return;
       if (reducedMotion) {
-        step(1.2);
+        for (var ri = 0; ri < 30; ri += 1) {
+          step(0.04);
+        }
         render();
       }
     }

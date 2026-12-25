@@ -839,6 +839,7 @@
         phaseById[lotId] = shippedSlot < 3 ? LOT_GEOMETRY[shippedSlot].phase : STATUS_PHASE.shipped;
         shippedSlot += 1;
       } else {
+        legacyHash.future = lotId;
         phaseById[lotId] = STATUS_PHASE.future;
       }
     }
@@ -2020,10 +2021,10 @@
       if (plates.skyline) ctx.drawImage(plates.skyline, 0, 0, W, H);
 
       drawDynamicTownDetails();
-      drawSteelFrameAndCrane(activeId === 'v0-13-0');
-      drawScaffoldAndDirtMound(activeId === 'v0-14-0');
+      drawSteelFrameAndCrane(activeId === legacyHash.active);
+      drawScaffoldAndDirtMound(activeId === legacyHash.planned);
 
-      if (activeId === 'future') {
+      if (activeId === legacyHash.future) {
         var scanY = sidewalkY - 10 - ((time * 32) % 180);
         ctx.fillStyle = palette.accent;
         ctx.globalAlpha = 0.58;

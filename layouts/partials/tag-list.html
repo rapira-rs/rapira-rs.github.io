@@ -1,0 +1,17 @@
+{{- with . -}}
+<ul class="post-tags" aria-label="Topics">
+  {{- range . -}}
+    {{- $k := lower . -}}
+    {{- $cls := "" -}}
+    {{- if eq $k "rust" -}}{{- $cls = "tag-rust" -}}
+    {{- else if eq $k "php" -}}{{- $cls = "tag-php" -}}
+    {{- else if or (eq $k "performance") (eq $k "perf") -}}{{- $cls = "tag-perf" -}}
+    {{- else if or (eq $k "sys") (eq $k "linux") (eq $k "security") -}}{{- $cls = "tag-sys" -}}
+    {{- else if or (eq $k "grpc") (eq $k "docker") -}}{{- $cls = "tag-grpc" -}}
+    {{- else if or (eq $k "otel") (eq $k "tools") -}}{{- $cls = "tag-otel" -}}
+    {{- else if eq $k "release" -}}{{- $cls = "tag-release" -}}
+    {{- end -}}
+  <li class="tag{{ with $cls }} {{ . }}{{ end }}">{{ . }}</li>
+  {{- end -}}
+</ul>
+{{- end -}}

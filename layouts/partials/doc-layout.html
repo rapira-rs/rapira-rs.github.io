@@ -1,33 +1,37 @@
-<div class="docs-mobile-bar">
-  <button type="button" class="docs-mobile-btn" id="sidebar-open" aria-expanded="false" aria-controls="docs-sidebar">
-    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-      <path d="M3 5h14M3 10h10M3 15h14" stroke-linecap="square"/>
-    </svg>
-    <span>{{ i18n "nav_menu" }}</span>
-  </button>
-  {{- if and .TableOfContents (in .TableOfContents "<li") }}
-  <details class="docs-mobile-toc">
-    <summary>{{ i18n "outline_title" }}</summary>
-    <div class="docs-mobile-toc-body">{{ .TableOfContents }}</div>
-  </details>
-  {{- end }}
-</div>
+<div class="shell shell-docs">
+  <div class="docs-mobile-bar" data-pagefind-ignore>
+    <button type="button" class="inline-action" data-action="toggle-sidebar" aria-expanded="false" aria-controls="docs-sidebar">Docs menu</button>
+  </div>
 
-<div class="docs-shell">
-  <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
-  <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation">
-    {{ partial "sidebar.html" . }}
-  </aside>
+  <div class="docs-grid">
+    <aside id="docs-sidebar" class="docs-sidebar" aria-label="Documentation navigation" data-pagefind-ignore>
+      {{ partial "sidebar.html" . }}
+    </aside>
 
-  <article class="docs-article" data-pagefind-body>
-    <div class="prose">
-      <h1>{{ .Title }}</h1>
-      {{ .Content }}
-    </div>
-    {{ partial "doc-footer.html" . }}
-  </article>
+    <article class="docs-article" data-pagefind-body>
+      <header class="docs-header">
+        <h1>{{ .Title }}</h1>
+        {{- with .Description }}
+        <p class="post-summary">{{ . }}</p>
+        {{- end }}
+      </header>
 
-  <aside class="docs-toc" aria-label="{{ i18n "outline_title" }}">
-    {{ partial "toc.html" . }}
-  </aside>
+      {{- if and .TableOfContents (in .TableOfContents "<li") }}
+      <details class="docs-toc-mobile" data-pagefind-ignore>
+        <summary>On this page</summary>
+        <nav aria-label="On this page">{{ .TableOfContents }}</nav>
+      </details>
+      {{- end }}
+
+      <div class="prose">
+        {{ .Content }}
+      </div>
+
+      {{ partial "doc-footer.html" . }}
+    </article>
+
+    <aside class="docs-toc" aria-label="On this page" data-pagefind-ignore>
+      {{ partial "toc.html" . }}
+    </aside>
+  </div>
 </div>

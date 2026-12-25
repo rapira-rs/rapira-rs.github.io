@@ -1,31 +1,18 @@
 {{- $current := .RelPermalink -}}
-<nav class="sidebar-nav">
-  {{- range hugo.Data.nav.groups }}
-  <div class="sidebar-group">
-    <div class="sidebar-group-title">{{ i18n .key }}</div>
-    <ul class="sidebar-list">
-      {{- range .items }}
-        {{- if .external }}
-        <li>
-          <a class="sidebar-link is-external" href="{{ .external }}" target="_blank" rel="noopener">
-            <span>{{ i18n .key }}</span>
-            <svg class="ext-icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-              <path d="M5 3h6v6M11 3L4 10" stroke-linecap="square"/>
-            </svg>
-          </a>
-        </li>
-        {{- else }}
-          {{- $target := site.GetPage .page -}}
-          {{- if $target }}
-          <li>
-            <a class="sidebar-link{{ if eq $target.RelPermalink $current }} is-active{{ end }}" href="{{ $target.RelPermalink }}"{{ if eq $target.RelPermalink $current }} aria-current="page"{{ end }}>
-              {{ i18n .key }}
-            </a>
-          </li>
-          {{- end }}
+{{- range hugo.Data.nav.groups }}
+<div class="sidebar-group">
+  <p class="sidebar-group-title">{{ .label }}</p>
+  <ul class="sidebar-list">
+    {{- range .items }}
+      {{- if .external }}
+      <li><a class="sidebar-link" href="{{ .external }}" target="_blank" rel="noopener">{{ .label }} ↗</a></li>
+      {{- else }}
+        {{- $label := .label -}}
+        {{- with site.GetPage .page }}
+        <li><a class="sidebar-link"{{ if eq .RelPermalink $current }} aria-current="page"{{ end }} href="{{ .RelPermalink }}">{{ $label }}</a></li>
         {{- end }}
       {{- end }}
-    </ul>
-  </div>
-  {{- end }}
-</nav>
+    {{- end }}
+  </ul>
+</div>
+{{- end }}

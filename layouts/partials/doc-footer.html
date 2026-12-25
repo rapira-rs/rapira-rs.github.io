@@ -3,53 +3,41 @@
 {{- range hugo.Data.nav.groups -}}
   {{- range .items -}}
     {{- if and (not .external) (ne .pager false) -}}
-      {{- $p := site.GetPage .page -}}
-      {{- if $p -}}
-        {{- $flat = $flat | append (dict "page" $p "title" (i18n .key)) -}}
+      {{- with site.GetPage .page -}}
+        {{- $flat = $flat | append (dict "title" .Title "href" .RelPermalink) -}}
       {{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
-
-{{- $prev := dict -}}
-{{- $next := dict -}}
-{{- range $idx, $entry := $flat -}}
-  {{- if eq $entry.page.RelPermalink $current -}}
-    {{- if gt $idx 0 -}}
-      {{- $prev = index $flat (sub $idx 1) -}}
-    {{- end -}}
-    {{- if lt (add $idx 1) (len $flat) -}}
-      {{- $next = index $flat (add $idx 1) -}}
-    {{- end -}}
+{{- $prev := false -}}
+{{- $next := false -}}
+{{- range $i, $entry := $flat -}}
+  {{- if eq $entry.href $current -}}
+    {{- if gt $i 0 -}}{{- $prev = index $flat (sub $i 1) -}}{{- end -}}
+    {{- if lt (add $i 1) (len $flat) -}}{{- $next = index $flat (add $i 1) -}}{{- end -}}
   {{- end -}}
 {{- end -}}
-
 <footer class="doc-footer" data-pagefind-ignore>
   <div class="doc-meta-row">
     {{- with .File }}
-    <a class="doc-edit-link" href="{{ site.Params.docsRepoURL }}/edit/main/content/{{ $.Site.Language.Lang }}/{{ .Path }}" target="_blank" rel="noopener">
-      {{ i18n "edit_page" }}
-    </a>
+    <a href="{{ site.Params.docsRepoURL }}/edit/main/content/{{ .Path }}" target="_blank" rel="noopener">Edit on GitHub ↗</a>
     {{- end }}
     {{- if not .Lastmod.IsZero }}
-    <span class="doc-updated">{{ i18n "last_updated" }}: <time datetime="{{ .Lastmod.Format "2006-01-02" }}">{{ .Lastmod.Format "2006-01-02" }}</time></span>
+    <span class="tabular">Updated {{ .Lastmod.Format "2006-01-02" }}</span>
     {{- end }}
   </div>
-
-  {{- if or (len $prev) (len $next) }}
-  <nav class="doc-pager" aria-label="Pagination">
-    {{- if len $prev }}
-    <a class="pager-link is-prev" href="{{ $prev.page.RelPermalink }}">
-      <span class="pager-label">{{ i18n "prev_page" }}</span>
-      <span class="pager-title">{{ $prev.title }}</span>
+  {{- if or $prev $next }}
+  <nav class="doc-pager" aria-label="Documentation pagination">
+    {{- with $prev }}
+    <a class="pager-link is-prev" href="{{ .href }}">
+      <span class="pager-label">&lt;- Previous</span>
+      <span>{{ .title }}</span>
     </a>
-    {{- else }}
-    <span></span>
     {{- end }}
-    {{- if len $next }}
-    <a class="pager-link is-next" href="{{ $next.page.RelPermalink }}">
-      <span class="pager-label">{{ i18n "next_page" }}</span>
-      <span class="pager-title">{{ $next.title }}</span>
+    {{- with $next }}
+    <a class="pager-link is-next" href="{{ .href }}">
+      <span class="pager-label">Next -&gt;</span>
+      <span>{{ .title }}</span>
     </a>
     {{- end }}
   </nav>

@@ -1,112 +1,133 @@
 {{ define "main" }}
-{{- $lang := .Site.Language.Lang -}}
-{{- $home := index hugo.Data.home $lang -}}
-{{- $docsPage := site.GetPage "/docs/intro" -}}
-{{- $dlPage := site.GetPage "/download" -}}
+{{- $home := hugo.Data.home -}}
+{{- $release := "v0.12.0" -}}
+{{- with hugo.Data.roadmap.meta -}}
+  {{- with .current_release -}}{{- $release = . -}}{{- end -}}
+{{- end -}}
+{{- $staticURL := printf "https://github.com/rapira-rs/rapira/releases/download/%s/rapira-%s-php8.6-linux-x86_64-static.tar.gz" $release $release -}}
+{{- $bestPhp := -1.0 -}}
+{{- with hugo.Data.releases -}}
+  {{- range .builds -}}
+    {{- if and (eq .os "linux") (eq .arch "x86_64") (eq .format "static.tar.gz") .url -}}
+      {{- $pv := float (.php | default "0") -}}
+      {{- if gt $pv $bestPhp -}}
+        {{- $bestPhp = $pv -}}
+        {{- $staticURL = .url -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $posts := first 3 (where site.RegularPages "Section" "blog").ByDate.Reverse -}}
 
-<section class="hero">
-  <div class="hero-inner">
-    <div class="hero-wordmark-wrap">
-      {{ partial "wordmark.html" (dict "class" "hero-wordmark") }}
-    </div>
-    <h1 class="hero-tagline">{{ $home.tagline }}</h1>
-    <p class="hero-pitch">{{ $home.pitch }}</p>
-    <div class="hero-actions">
-      {{- with $docsPage }}
-      <a class="btn-primary" href="{{ .RelPermalink }}">{{ i18n "hero_start" }}</a>
-      {{- end }}
-      {{- with $dlPage }}
-      <a class="hero-link" href="{{ .RelPermalink }}">{{ i18n "hero_download" }}</a>
-      {{- end }}
-      {{- with site.Params.benchmarksURL }}
-      <a class="hero-link" href="{{ . }}">{{ i18n "hero_benchmarks" }}</a>
-      {{- end }}
-      <a class="hero-link" href="{{ site.Params.repoURL }}" target="_blank" rel="noopener">
-        <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
-        </svg>
-        <span>{{ i18n "hero_github" }}</span>
-      </a>
-    </div>
-  </div>
-</section>
+<div class="shell shell-wide">
+  <section class="band band-first">
+    <p class="band-label"><span class="live-dot" aria-hidden="true"></span><span>Rapira · <span class="tabular">{{ $release }}</span></span></p>
+    <div class="band-content">
+      <h1 class="home-title">{{ $home.headline }}</h1>
+      <p class="home-summary">{{ $home.summary }}</p>
 
-{{- with $home.http_section }}
-<section class="home-band home-section">
-  <div class="container">
-    <h2 class="section-title">{{ .title }}</h2>
-    <div class="section-prose">
-      {{- range .paragraphs }}
-      <p>{{ . | $.RenderString }}</p>
-      {{- end }}
-      <a class="section-link" href="{{ .link }}">{{ .link_text }} →</a>
-    </div>
-    <ul class="capability-list" aria-label="{{ .title }}">
-      {{- range .tags }}
-      <li class="capability-item{{ if not .ready }} is-pending{{ end }}">
-        <span class="capability-dot" aria-hidden="true"></span>
-        <span>{{ .label }}</span>
-      </li>
-      {{- end }}
-    </ul>
-  </div>
-</section>
-{{- end }}
+      <div class="install-bar" data-install-bar>
+        <div class="install-tabs" role="tablist" aria-label="Install method"></div>
+        <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.homebrew_label }}">
+          <code class="install-cmd">{{ $home.install.homebrew_cmd }}</code>
+          <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
+        </div>
+        <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.linux_label }}" hidden>
+          <code class="install-cmd">curl -LO {{ $staticURL }}</code>
+          <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
+        </div>
+        <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.docker_label }}" hidden>
+          <code class="install-cmd">{{ $home.install.docker_cmd }}</code>
+          <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
+        </div>
+        <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.windows_label }}" hidden>
+          <code class="install-cmd">{{ $home.install.windows_cmd }}</code>
+          <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
+        </div>
+      </div>
 
-{{- with $home.interop_section }}
-<section class="home-band home-section">
-  <div class="container">
-    <h2 class="section-title">{{ .title }}</h2>
-    <div class="section-split">
-      <div class="section-prose">
-        {{- range .paragraphs }}
-        <p>{{ . | $.RenderString }}</p>
+      <div class="home-actions">
+        <a class="primary-action" href="{{ $home.primary_cta_url }}">{{ $home.primary_cta }} -&gt;</a>
+        <div class="inline-links">
+          <a href="/download/">{{ $home.download_label }}</a>
+          <a href="{{ site.Params.benchmarksURL }}" target="_blank" rel="noopener">{{ $home.benchmarks_label }} ↗</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <h2 class="band-label">{{ $home.architecture.label }}</h2>
+    <div class="band-content">
+      <p class="band-lead">{{ $home.architecture.lead }}</p>
+      {{ partial "figures/home-architecture.html" . }}
+      <p class="band-foot"><a href="{{ $home.architecture.link }}">{{ $home.architecture.link_text }} -&gt;</a></p>
+    </div>
+  </section>
+
+  <section class="band">
+    <h2 class="band-label">{{ $home.modes.label }}</h2>
+    <div class="band-content">
+      <p class="band-lead">{{ $home.modes.lead }}</p>
+      {{ partial "figures/home-modes.html" . }}
+      <p class="band-foot"><a href="{{ $home.modes.link }}">{{ $home.modes.link_text }} -&gt;</a></p>
+    </div>
+  </section>
+
+  <section class="band">
+    <h2 class="band-label">{{ $home.benchmarks.label }}</h2>
+    <div class="band-content">
+      <p class="band-lead">{{ $home.benchmarks.lead }}</p>
+      {{ partial "figures/home-telemetry.html" . }}
+      <p class="band-foot">
+        <a href="{{ site.Params.benchmarksURL }}" target="_blank" rel="noopener">{{ $home.benchmarks.dashboard_label }} ↗</a>
+        <a href="{{ $home.benchmarks.link }}">{{ $home.benchmarks.link_text }} -&gt;</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="band">
+    <h2 class="band-label">{{ $home.capabilities.label }}</h2>
+    <div class="band-content">
+      <dl class="cap-grid">
+        {{- range $home.capabilities.items }}
+        <div class="cap-item">
+          <dt><a href="{{ .url }}">{{ .title }}</a></dt>
+          <dd>{{ .description }}</dd>
+        </div>
         {{- end }}
-        <a class="section-link" href="{{ .link }}">{{ .link_text }} →</a>
-      </div>
-      <div class="interop-tabs" data-tabs>
-        <div class="interop-tablist" role="tablist">
-          {{- range $i, $tab := .tabs }}
-          <button type="button" class="interop-tab" role="tab" id="tab-{{ $tab.id }}" aria-controls="panel-{{ $tab.id }}" aria-selected="{{ if eq $i 0 }}true{{ else }}false{{ end }}" data-tab-index="{{ $i }}">{{ $tab.name }}</button>
-          {{- end }}
-        </div>
-        <div class="interop-panels">
-          {{- range $i, $tab := .tabs }}
-          <div class="interop-panel{{ if eq $i 0 }} is-active{{ end }}" role="tabpanel" id="panel-{{ $tab.id }}" aria-labelledby="tab-{{ $tab.id }}" data-tab-panel="{{ $i }}">
-            <p class="interop-body">{{ $tab.body }}</p>
-            {{- with $tab.users }}
-            <ul class="interop-users">
-              {{- range . }}
-              <li>{{ . }}</li>
-              {{- end }}
-            </ul>
-            {{- end }}
-          </div>
-          {{- end }}
-        </div>
-      </div>
+      </dl>
     </div>
-  </div>
-</section>
-{{- end }}
+  </section>
 
-{{- with $home.sponsors }}
-<section class="home-band home-sponsors">
-  <div class="container sponsors-inner">
-    <h2 class="sponsors-heading">{{ .title }}</h2>
-    <div class="sponsors-row">
-      <a class="sponsor-mark" href="https://buhta.com" target="_blank" rel="noopener" aria-label="Buhta">
-        <svg viewBox="0 0 109 28" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Buhta">
-          <path fill-rule="evenodd" clip-rule="evenodd" d="M31.1912 17.9547L25.4861 7.80327H20.5234L29.0245 22.2672L26.1439 27.9997H30.593L40.6623 7.80327H35.8444L31.1912 17.9547ZM63.3777 7.80327H58.3283L54.0583 14.3527L49.817 7.80327H44.6235L51.3752 17.728L44.3352 28H49.3842L53.9432 21.075L58.4728 28H63.6663L56.6259 17.6705L63.3777 7.80327ZM68.3359 11.9001H74.4813V27.9997H78.9243V11.9001H85.0703V7.80327H68.3359V11.9001ZM9.35502 23.9861H4.44673V19.0199H9.32626C11.4341 19.0199 12.4445 19.8574 12.4445 21.4167C12.4445 23.1777 11.4341 23.9861 9.35502 23.9861ZM9.78781 15.3247H4.44673V11.8021H15.7805V7.78889H0.000342399V27.9993H9.35502C14.0322 27.9993 16.8909 25.7186 16.8909 21.59C16.8909 17.8075 14.3503 15.3247 9.78781 15.3247ZM0 4.01326H15.7808V0H0V4.01326ZM95.5412 19.5458L98.2246 12.9968L100.908 19.5458H95.5412ZM100.331 7.65878H96.2339L87.5781 27.9997H92.1077L93.9546 23.4701H102.495L104.341 27.9997H108.986L100.331 7.65878Z" fill="currentColor"/>
-        </svg>
-      </a>
+  <section class="band">
+    <h2 class="band-label">{{ $home.writing.label }}</h2>
+    <div class="band-content">
+      <div class="home-split-meta">
+        <div>
+          <ol class="home-posts">
+            {{- range $posts }}
+            {{- $mins := int (math.Ceil (div (float .WordCount) 220.0)) -}}
+            {{- if lt $mins 1 }}{{ $mins = 1 }}{{ end -}}
+            <li class="home-post-item">
+              <p class="post-meta tabular">{{ .Date.Format "2006-01-02" }} · {{ $mins }} min read</p>
+              <h3 class="post-title"><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
+              {{ partial "tag-list.html" .Params.tags }}
+            </li>
+            {{- end }}
+          </ol>
+          <p class="band-foot home-writing-foot"><a href="/blog/">{{ $home.writing.all_label }} -&gt;</a></p>
+        </div>
+        <aside class="home-support" aria-label="{{ $home.support.label }}">
+          <p class="band-label">{{ $home.support.label }}</p>
+          <p class="post-summary">{{ $home.support.lead }}</p>
+          <div class="inline-links">
+            <a href="{{ $home.support.sponsor_url }}">{{ $home.support.sponsor_label }}</a>
+            <a href="{{ site.Params.repoURL }}" target="_blank" rel="noopener">{{ $home.support.github_label }} ↗</a>
+          </div>
+        </aside>
+      </div>
     </div>
-    <div class="sponsors-cta">
-      <a href="{{ .become_url }}">{{ .become_label }}</a>
-      <span class="sep" aria-hidden="true">/</span>
-      <a href="{{ site.Params.repoURL }}" target="_blank" rel="noopener">{{ .star_label }}</a>
-    </div>
-  </div>
-</section>
-{{- end }}
+  </section>
+</div>
 {{ end }}

@@ -1,5 +1,5 @@
 baseURL = "https://rapira.rs/"
-languageCode = "en"
+locale = "en"
 title = "Rapira"
 enableGitInfo = true
 enableRobotsTXT = true

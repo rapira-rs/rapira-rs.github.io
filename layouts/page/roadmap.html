@@ -1,174 +1,134 @@
 {{ define "main" }}
-{{- $lang := .Site.Language.Lang -}}
 {{- $meta := hugo.Data.roadmap.meta -}}
-{{- $rm := index hugo.Data.roadmap $lang -}}
-{{- $releasesPage := site.GetPage "/docs/releases" -}}
-{{- $activeCount := len $meta.active.items -}}
-{{- $plannedCount := len $meta.planned.items -}}
-{{- $maxRows := cond (gt $activeCount $plannedCount) $activeCount $plannedCount -}}
-
-<div class="page-wrap roadmap-page" data-pagefind-body>
-  <div class="rm-sheet">
-    <div class="rm-accent-bar" aria-hidden="true">
-      <span class="rm-bar-active"></span>
-      <span class="rm-bar-planned"></span>
-      <span class="rm-bar-future"></span>
-    </div>
-
-    <header class="rm-head">
-      <div class="rm-head-main">
-        <h1>{{ $rm.heading }}</h1>
-        <p class="rm-intro">{{ $rm.intro | $.RenderString }}</p>
-        <div class="rm-head-meta">
-          <span class="rm-current">{{ $rm.current_label }}: <code>{{ $meta.current_release }}</code></span>
-          <span class="rm-meta-sep" aria-hidden="true">/</span>
-          {{- with $releasesPage }}
-          <a href="{{ .RelPermalink }}">{{ $rm.link_releases }}</a>
-          <span class="rm-meta-sep" aria-hidden="true">/</span>
-          {{- end }}
-          <a href="{{ $meta.milestones_url }}" target="_blank" rel="noopener">{{ $rm.link_milestones }}</a>
-        </div>
+{{- $rm := hugo.Data.roadmap.en -}}
+<div class="shell shell-wide" data-pagefind-body>
+  <section class="band band-first">
+    <p class="band-label">Roadmap</p>
+    <div class="band-content">
+      <h1>{{ $rm.heading }}</h1>
+      <p class="band-lead">{{ $rm.intro | .RenderString }}</p>
+      <div class="inline-links">
+        <span class="tabular">{{ $rm.current_label }}: <strong>{{ $meta.current_release }}</strong></span>
+        <a href="/docs/releases/">{{ $rm.link_releases }}</a>
+        <a href="{{ $meta.milestones_url }}" target="_blank" rel="noopener">{{ $rm.link_milestones }} ↗</a>
       </div>
-
-      <nav class="rm-track" aria-label="{{ $rm.rail_aria }}">
-        <ol class="rm-track-list">
-          {{- range $meta.rail }}
-          {{- $label := .version -}}
-          {{- if .key }}{{- $label = index $rm .key -}}{{- end }}
-          <li class="rm-track-step is-{{ .status }}">
-            <a class="rm-track-link" href="{{ .href }}">
-              <span class="rm-track-dot" aria-hidden="true"></span>
-              <span class="rm-track-label">{{ $label }}</span>
-            </a>
-          </li>
-          {{- end }}
-        </ol>
+      <nav class="rm-rail" aria-label="{{ $rm.rail_aria }}">
+        {{- range $meta.rail }}
+        <a class="rm-step is-{{ .status }}" href="{{ .href }}">
+          {{- if eq .status "in_progress" }}<span class="live-dot" aria-hidden="true"></span>{{ end }}
+          <span class="tabular">{{ if .key }}{{ index $rm .key }}{{ else }}{{ .version }}{{ end }}</span>
+        </a>
+        {{- end }}
       </nav>
-    </header>
-
-    <div class="rm-band-gap" aria-hidden="true"></div>
-
-    <div class="rm-split" style="--rm-rows: {{ $maxRows }};">
-      <section class="rm-col rm-col-active{{ if eq $activeCount $maxRows }} is-full{{ end }}" id="active" aria-labelledby="rm-active-heading">
-        <header class="rm-col-head">
-          <h2 id="rm-active-heading">{{ $rm.active_heading }}</h2>
-          <a class="rm-col-meta" href="{{ $meta.active.milestone_url }}" target="_blank" rel="noopener">{{ $meta.active.version }}</a>
-        </header>
-        <ul class="rm-list">
-          {{- range $meta.active.items }}
-          {{- $copy := index $rm.items .id -}}
-          <li class="rm-item">
-            <div class="rm-item-head">
-              <h3>{{ $copy.title | $.RenderString }}</h3>
-              <span class="rm-status rm-status-active">{{ $rm.status_in_progress }}</span>
-            </div>
-            <p class="rm-item-desc">{{ $copy.description | $.RenderString }}</p>
-            {{- with .issues }}
-            <div class="rm-issues">
-              {{- range . }}
-              <a class="rm-issue-link" href="{{ $meta.issues_url }}/{{ . }}" target="_blank" rel="noopener">#{{ . }}</a>
-              {{- end }}
-            </div>
-            {{- end }}
-          </li>
-          {{- end }}
-        </ul>
-      </section>
-
-      <section class="rm-col rm-col-planned{{ if eq $plannedCount $maxRows }} is-full{{ end }}" id="planned" aria-labelledby="rm-planned-heading">
-        <header class="rm-col-head">
-          <h2 id="rm-planned-heading">{{ $rm.planned_heading }}</h2>
-          <span class="rm-col-meta">{{ $meta.planned.range }}</span>
-        </header>
-        <ul class="rm-list">
-          {{- range $meta.planned.items }}
-          {{- $copy := index $rm.items .id -}}
-          <li class="rm-item">
-            <div class="rm-item-head">
-              <h3>{{ $copy.title | $.RenderString }}</h3>
-              <a class="rm-status rm-status-planned" href="{{ .milestone_url }}" target="_blank" rel="noopener">{{ .version }}</a>
-            </div>
-            <p class="rm-item-desc">{{ $copy.description | $.RenderString }}</p>
-            {{- with .issues }}
-            <div class="rm-issues">
-              {{- range . }}
-              <a class="rm-issue-link" href="{{ $meta.issues_url }}/{{ . }}" target="_blank" rel="noopener">#{{ . }}</a>
-              {{- end }}
-            </div>
-            {{- end }}
-          </li>
-          {{- end }}
-        </ul>
-      </section>
     </div>
+  </section>
 
-    <div class="rm-band-gap" aria-hidden="true"></div>
+  <section class="band" id="active">
+    <h2 class="band-label">{{ $rm.active_heading }} · <span class="tabular">{{ $meta.active.version }}</span></h2>
+    <div class="band-content">
+      <ul class="rm-list">
+        {{- range $meta.active.items }}
+        {{- $copy := index $rm.items .id -}}
+        <li class="rm-item">
+          <div class="rm-item-head">
+            <span class="rm-item-title">{{ $copy.title }}</span>
+            <span class="rm-status is-{{ .status }}">{{ $rm.status_in_progress }}</span>
+          </div>
+          <p class="rm-item-desc">{{ $copy.description | $.RenderString }}</p>
+          {{- with .issues }}
+          <div class="rm-issues tabular">
+            {{- range . }}
+            <a href="https://github.com/rapira-rs/rapira/issues/{{ . }}" target="_blank" rel="noopener">#{{ . }} ↗</a>
+            {{- end }}
+          </div>
+          {{- end }}
+        </li>
+        {{- end }}
+      </ul>
+    </div>
+  </section>
 
-    <section class="rm-future" id="future" aria-labelledby="rm-future-heading">
-      <header class="rm-col-head">
-        <h2 id="rm-future-heading">{{ $rm.future_heading }}</h2>
-        <span class="rm-col-meta">{{ $rm.future_sub }}</span>
-      </header>
-      <ul class="rm-future-grid">
+  <section class="band" id="planned">
+    <h2 class="band-label">{{ $rm.planned_heading }} · <span class="tabular">{{ $meta.planned.range }}</span></h2>
+    <div class="band-content">
+      <ul class="rm-list">
+        {{- range $meta.planned.items }}
+        {{- $copy := index $rm.items .id -}}
+        <li class="rm-item">
+          <div class="rm-item-head">
+            <span class="rm-item-title">{{ $copy.title }}</span>
+            <span class="rm-status is-{{ .status }}">{{ $rm.status_planned }}</span>
+          </div>
+          <p class="rm-item-desc">{{ $copy.description | $.RenderString }}</p>
+          {{- with .issues }}
+          <div class="rm-issues tabular">
+            {{- range . }}
+            <a href="https://github.com/rapira-rs/rapira/issues/{{ . }}" target="_blank" rel="noopener">#{{ . }} ↗</a>
+            {{- end }}
+          </div>
+          {{- end }}
+        </li>
+        {{- end }}
+      </ul>
+    </div>
+  </section>
+
+  <section class="band" id="future">
+    <h2 class="band-label">{{ $rm.future_heading }}</h2>
+    <div class="band-content">
+      <p class="band-lead">{{ $rm.future_sub }}</p>
+      <ul class="rm-list">
         {{- range $meta.future }}
         {{- $copy := index $rm.items .id -}}
         <li class="rm-item">
           <div class="rm-item-head">
-            <h3>{{ $copy.title | $.RenderString }}</h3>
-            <span class="rm-status rm-status-future">{{ $rm.status_future }}</span>
+            <span class="rm-item-title">{{ $copy.title }}</span>
+            <span class="rm-status">{{ $rm.status_future }}</span>
           </div>
           <p class="rm-item-desc">{{ $copy.description | $.RenderString }}</p>
           {{- with .issues }}
-          <div class="rm-issues">
+          <div class="rm-issues tabular">
             {{- range . }}
-            <a class="rm-issue-link" href="{{ $meta.issues_url }}/{{ . }}" target="_blank" rel="noopener">#{{ . }}</a>
+            <a href="https://github.com/rapira-rs/rapira/issues/{{ . }}" target="_blank" rel="noopener">#{{ . }} ↗</a>
             {{- end }}
           </div>
           {{- end }}
         </li>
         {{- end }}
       </ul>
-    </section>
+    </div>
+  </section>
 
-    <div class="rm-band-gap" aria-hidden="true"></div>
-
-    <section class="rm-shipped" id="shipped" aria-labelledby="rm-shipped-heading">
-      <header class="rm-col-head">
-        <h2 id="rm-shipped-heading">{{ $rm.shipped_heading }}</h2>
-        {{- with $releasesPage }}
-        <a class="rm-col-meta" href="{{ .RelPermalink }}">{{ $rm.shipped_all }}</a>
-        {{- end }}
-      </header>
-      <ul class="rm-shipped-list">
+  <section class="band" id="shipped">
+    <h2 class="band-label">{{ $rm.shipped_heading }}</h2>
+    <div class="band-content">
+      <ul class="rm-list">
         {{- range $meta.shipped }}
         {{- $copy := index $rm.shipped .id -}}
-        {{- $href := .release_url -}}
-        {{- $isExternal := true -}}
-        {{- $anchor := .release_anchor -}}
-        {{- if .release_doc }}
-          {{- with site.GetPage .release_doc }}
-            {{- $href = .RelPermalink -}}
-            {{- if $anchor }}{{- $href = printf "%s#%s" $href $anchor -}}{{- end -}}
-            {{- $isExternal = false -}}
-          {{- end }}
-        {{- end }}
-        <li class="rm-shipped-row">
-          <div class="rm-shipped-ver">
-            <span class="rm-shipped-dot" aria-hidden="true"></span>
-            <span class="rm-shipped-tag">{{ .version }}</span>
-            <time class="rm-shipped-date" datetime="{{ .date }}">{{ .date }}</time>
+        {{- $link := .release_url | default "" -}}
+        {{- $anchor := .release_anchor | default "" -}}
+        {{- if and .release_doc $anchor -}}
+          {{- with site.GetPage .release_doc -}}
+            {{- $link = printf "%s#%s" .RelPermalink $anchor -}}
+          {{- end -}}
+        {{- end -}}
+        <li class="rm-item">
+          <div class="rm-item-head">
+            <span class="rm-item-title tabular">{{ .version }}</span>
+            <span class="rm-status is-shipped">{{ $rm.status_shipped }}</span>
+            <span class="post-meta tabular">{{ .date }}</span>
           </div>
-          <div class="rm-shipped-body">
-            <h3>{{ $copy.title | $.RenderString }}</h3>
-            <p>{{ $copy.description | $.RenderString }}</p>
+          <p class="rm-item-desc">{{ $copy.title }} - {{ $copy.description | $.RenderString }}</p>
+          {{- with $link }}
+          <div class="rm-issues">
+            <a href="{{ . }}"{{ if strings.HasPrefix . "http" }} target="_blank" rel="noopener"{{ end }}>Release notes</a>
           </div>
-          {{- with $href }}
-          <a class="rm-shipped-link" href="{{ . }}"{{ if $isExternal }} target="_blank" rel="noopener"{{ end }}>{{ $rm.link_releases }}</a>
           {{- end }}
         </li>
         {{- end }}
       </ul>
-    </section>
-  </div>
+      <p class="band-foot"><a href="/docs/releases/">{{ $rm.shipped_all }} -&gt;</a></p>
+    </div>
+  </section>
 </div>
 {{ end }}

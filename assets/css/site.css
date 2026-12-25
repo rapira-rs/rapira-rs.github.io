@@ -1018,6 +1018,10 @@ a:hover {
   padding-inline-start: clamp(1.25rem, 3vw, 2rem);
 }
 
+.home-writing-foot {
+  margin-block-start: 1.25rem;
+}
+
 /* Blog index & tags */
 .writing {
   display: flex;

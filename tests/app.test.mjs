@@ -528,7 +528,7 @@ test('inline theme init handles storage, stale key, errors, and matchMedia', () 
 });
 
 test('theme toggle is silent, syncs storage/meta/cross-tab, and guards overlapping View Transitions', async () => {
-  const h = createHarness({ darkOS: false, hasViewTransition: true });
+  const h = createHarness({ stored: { 'rapira-sfx': 'on' }, darkOS: false, hasViewTransition: true });
   h.run(extractInlineThemeScript());
   h.run(APP_JS);
 
@@ -575,13 +575,50 @@ test('theme toggle is silent, syncs storage/meta/cross-tab, and guards overlappi
   assert.equal(h.root.dataset.theme, 'dark');
 });
 
-test('SFX defaults, cooldown, opt-out, and unlock listener cleanup', () => {
-  const h = createHarness({ reducedMotion: false });
-  h.run(APP_JS);
-  assert.equal(h.soundBtn.getAttribute('aria-pressed'), 'true');
-  assert.equal(h.getAudioCtx(), null, 'AudioContext must be lazy');
+test('SFX defaults to off, honors stored opt-in, and enforces cooldown, opt-out, and unlock cleanup', () => {
+  const initCases = [
+    { name: 'unset storage with motion enabled', stored: {}, reducedMotion: false, expected: false },
+    { name: 'unset storage with reduced motion', stored: {}, reducedMotion: true, expected: false },
+    { name: 'stored off', stored: { 'rapira-sfx': 'off' }, reducedMotion: false, expected: false },
+    { name: 'invalid stored value', stored: { 'rapira-sfx': 'loud' }, reducedMotion: false, expected: false },
+    { name: 'throwing storage', throwingStorage: true, reducedMotion: false, expected: false },
+    { name: 'stored on with motion enabled', stored: { 'rapira-sfx': 'on' }, reducedMotion: false, expected: true },
+    { name: 'stored on overrides reduced motion', stored: { 'rapira-sfx': 'on' }, reducedMotion: true, expected: true },
+  ];
+  for (const tc of initCases) {
+    const h = createHarness(tc);
+    h.run(APP_JS);
+    assert.equal(h.soundBtn.getAttribute('aria-pressed'), tc.expected ? 'true' : 'false', tc.name);
+    assert.equal(
+      h.soundBtn.getAttribute('aria-label'),
+      tc.expected ? 'Mute sound effects' : 'Enable sound effects',
+      tc.name,
+    );
+    assert.equal(h.getAudioCtx(), null, `${tc.name}: AudioContext must be lazy`);
+    const unlockCount = (h.doc._listeners.get('pointerdown') || []).length;
+    assert.equal(unlockCount > 0, tc.expected, `${tc.name}: unlock listener state`);
+  }
 
-  // First pointerdown unlocks AudioContext and removes listener
+  // Default off keeps AudioContext uncreated and interactions silent until toggled on
+  const hDefault = createHarness({ reducedMotion: false });
+  hDefault.run(APP_JS);
+  const defaultLink = hDefault.doc.createElement('a');
+  hDefault.body.appendChild(defaultLink);
+  hDefault.doc.dispatchEvent({ type: 'pointerdown' });
+  defaultLink.dispatchEvent({ type: 'click', bubbles: true });
+  assert.equal(hDefault.getAudioCtx(), null, 'default off must not create AudioContext');
+  assert.equal(hDefault.audioEvents.length, 0, 'default off must not emit audio events');
+
+  // Toggling sound on persists 'on', unlocks AudioContext, and plays release cue
+  hDefault.soundBtn.dispatchEvent({ type: 'click', bubbles: true });
+  assert.equal(hDefault.soundBtn.getAttribute('aria-pressed'), 'true');
+  assert.equal(hDefault.storageMap.get('rapira-sfx'), 'on');
+  assert.equal(hDefault.getAudioCtx().state, 'running');
+  assert.ok(hDefault.audioEvents.length > 0, 'enabling sound plays confirmation cue');
+
+  // Stored opt-in unlocks on first pointerdown and cleans up unlock listeners
+  const h = createHarness({ stored: { 'rapira-sfx': 'on' }, reducedMotion: false });
+  h.run(APP_JS);
   const before = (h.doc._listeners.get('pointerdown') || []).length;
   assert.ok(before >= 1);
   h.doc.dispatchEvent({ type: 'pointerdown' });
@@ -610,15 +647,13 @@ test('SFX defaults, cooldown, opt-out, and unlock listener cleanup', () => {
   silentBtn.dispatchEvent({ type: 'click', bubbles: true });
   assert.equal(h.audioEvents.length, count2);
 
-  // Mute persists
+  // Mute persists and silences subsequent clicks
   h.soundBtn.dispatchEvent({ type: 'click', bubbles: true });
   assert.equal(h.soundBtn.getAttribute('aria-pressed'), 'false');
   assert.equal(h.storageMap.get('rapira-sfx'), 'off');
-
-  // Reduced motion defaults SFX to off
-  const h2 = createHarness({ reducedMotion: true });
-  h2.run(APP_JS);
-  assert.equal(h2.soundBtn.getAttribute('aria-pressed'), 'false');
+  h.advanceTime(100);
+  link.dispatchEvent({ type: 'click', bubbles: true });
+  assert.equal(h.audioEvents.length, count2, 'muted sound must not emit audio events');
 });
 
 test('figure controller handles visibility, focus containment, reduced motion, and arrow keys', () => {
@@ -788,7 +823,10 @@ test('download.js handles empty builds, OS detection, dev note, Windows nightly 
   assert.match(rootEmpty.children[0].textContent, /No release data/);
 
   // Full Windows matrix with nightly + SHA-256 copy + SFX
-  const h = createHarness({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' });
+  const h = createHarness({
+    stored: { 'rapira-sfx': 'on' },
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+  });
   const dbRoot = h.doc.createElement('div');
   dbRoot.id = 'download-builds';
   const tpl = h.doc.createElement('template');

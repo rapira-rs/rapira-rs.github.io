@@ -160,14 +160,7 @@
   });
 
   /* Procedural Web Audio SFX */
-  function readInitialSound() {
-    var saved = storageGet(SFX_KEY);
-    if (saved === 'off') return false;
-    if (saved === 'on') return true;
-    return !reducedMotion;
-  }
-
-  var soundEnabled = readInitialSound();
+  var soundEnabled = storageGet(SFX_KEY) === 'on';
   var audioCtx = null;
   var masterGain = null;
   var noiseBuffer = null;

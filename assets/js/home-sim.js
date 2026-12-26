@@ -79,10 +79,40 @@
     return c;
   }
 
-  /* Bake a staggered brick halftone server blade plate onto an offscreen canvas. */
-  function bakeServerPlate(w, h, palette, standby) {
+  var CRACK_MAIN_1 = [[64, 0], [58, 14], [66, 28], [50, 44], [55, 56]];
+  var CRACK_BRANCH_1 = [[50, 44], [69, 39], [86, 44], [102, 39]];
+  var CRACK_MAIN_2 = [[64, 0], [58, 14], [66, 28], [50, 44], [59, 58], [46, 72], [42, 82]];
+  var CRACK_BRANCH_R2 = [[50, 44], [74, 36], [96, 42], [114, 37]];
+  var CRACK_BRANCH_L2 = [[50, 44], [30, 52], [14, 47], [0, 52]];
+
+  function crackFaultX(y) {
+    if (y <= CRACK_MAIN_2[0][1]) return CRACK_MAIN_2[0][0];
+    for (var i = 0; i < CRACK_MAIN_2.length - 1; i += 1) {
+      if (y <= CRACK_MAIN_2[i + 1][1]) {
+        var t = (y - CRACK_MAIN_2[i][1]) / (CRACK_MAIN_2[i + 1][1] - CRACK_MAIN_2[i][1]);
+        return CRACK_MAIN_2[i][0] + (CRACK_MAIN_2[i + 1][0] - CRACK_MAIN_2[i][0]) * t;
+      }
+    }
+    return CRACK_MAIN_2[CRACK_MAIN_2.length - 1][0];
+  }
+
+  function distToPolyline(px, py, pts) {
+    var best = 1e9;
+    for (var i = 0; i < pts.length - 1; i += 1) {
+      var d = distToSegment(px, py, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
+  /* Bake a staggered brick halftone server blade plate (intact or fractured). */
+  function bakeServerPlate(w, h, palette, standby, crackStage, flip) {
+    var stage = crackStage || 0;
+    var pad = stage ? 8 : 0;
+    var cw = w + pad * 2;
+    var ch = h + pad * 2;
     var scale = 2;
-    var c = makeOffscreen(w * scale, h * scale);
+    var c = makeOffscreen(cw * scale, ch * scale);
     if (!c || typeof c.getContext !== 'function') return null;
     var g = c.getContext('2d');
     if (!g) return null;
@@ -100,46 +130,120 @@
     var bayGap = 4;
     var bayH = (bodyH - bezel * 2 - bayGap * (bays - 1)) / bays;
 
-    g.fillStyle = palette.inkStrong;
-    var rows = Math.ceil(h / pitch);
-    var cols = Math.ceil(w / pitch);
+    var rows = Math.ceil(ch / pitch);
+    var cols = Math.ceil(cw / pitch);
 
     for (var r = 0; r < rows; r += 1) {
       var py = r * pitch + pitch * 0.5;
       var offset = (r % 2 === 1) ? pitch * 0.5 : 0;
       for (var col = 0; col < cols; col += 1) {
         var px = col * pitch + offset + pitch * 0.5;
+        var lx = px - pad;
+        var ly = py - pad;
+        var sdx = 0;
+        var sdy = 0;
+        var fractureRim = false;
+        var dotColor = palette.inkStrong;
+
+        if (stage > 0) {
+          var cx = flip ? (w - lx) : lx;
+          var cy = ly;
+          var fx = crackFaultX(cy);
+          var rightSide = cx > fx;
+          var dNotch = Math.hypot(cx - 58, cy - 13);
+
+          if (stage === 1) {
+            if (rightSide && cy < 54) {
+              sdx = 2.0;
+              sdy = 1.4;
+            }
+            var dM1 = distToPolyline(cx, cy, CRACK_MAIN_1);
+            var dB1 = distToPolyline(cx, cy, CRACK_BRANCH_1);
+            if (dM1 < 2.5 || dB1 < 1.85 || dNotch < 4.6) {
+              if (Math.hypot(cx - 50, cy - 44) < 3.0) {
+                g.fillStyle = palette.accent;
+                g.globalAlpha = 0.92;
+                g.fillRect(px - 1.2, py - 1.2, 2.4, 2.4);
+              }
+              continue;
+            }
+            if (dM1 < 4.8 || dB1 < 3.6 || dNotch < 6.8) {
+              fractureRim = true;
+              if (hash2(col, r, 31) > 0.35) dotColor = palette.accent;
+            }
+          } else {
+            if (rightSide && cy < 39) {
+              sdx = 4.6;
+              sdy = -2.0;
+            } else if (rightSide) {
+              sdx = 3.8;
+              sdy = 2.6;
+            } else if (cy > 48) {
+              sdx = -2.2;
+              sdy = 1.4;
+            } else {
+              sdx = -1.8;
+              sdy = -1.0;
+            }
+            var dM2 = distToPolyline(cx, cy, CRACK_MAIN_2);
+            var dBR = distToPolyline(cx, cy, CRACK_BRANCH_R2);
+            var dBL = distToPolyline(cx, cy, CRACK_BRANCH_L2);
+            var dCore = Math.hypot(cx - 52, cy - 43) + hash2(col, r, 91) * 2.8;
+            if (dM2 < 3.4 || dBR < 2.25 || dBL < 2.05 || dCore < 7.6 || dNotch < 6.0) {
+              var emberNoise = hash2(col, r, 73);
+              if (dCore < 5.2 && emberNoise > -0.1) {
+                g.fillStyle = emberNoise > 0.4 ? palette.warn : palette.bad;
+                g.globalAlpha = 0.92;
+                g.fillRect(px - 1.3, py - 1.3, 2.6, 2.6);
+              } else if (dM2 < 2.0 && cy > 18 && cy < 64 && emberNoise > 0.48) {
+                g.fillStyle = palette.bad;
+                g.globalAlpha = 0.8;
+                g.fillRect(px - 1.1, py - 1.1, 2.2, 2.2);
+              }
+              continue;
+            }
+            if (dM2 < 6.0 || dBR < 4.2 || dBL < 4.0 || dCore < 10.8 || dNotch < 8.4) {
+              fractureRim = true;
+              var scorch = hash2(col, r, 47);
+              if (scorch > 0.32) dotColor = palette.bad;
+              else if (scorch > -0.08) dotColor = palette.accent;
+            }
+          }
+        }
+
+        var sx = lx - (flip ? -sdx : sdx);
+        var sy = ly - sdy;
         var lum = 0;
         var isEdge = false;
 
         /* Top beveled lid with subtle diagonal sheen */
-        if (py >= 2 && py < bodyY) {
-          var t = (py - 2) / (bodyY - 2);
+        if (sy >= 2 && sy < bodyY) {
+          var t = (sy - 2) / (bodyY - 2);
           var leftSkew = bodyX + (1 - t) * sideW;
           var rightSkew = bodyX + bodyW + (1 - t) * sideW;
-          if (px >= leftSkew && px <= rightSkew) {
-            isEdge = px <= leftSkew + 2.5 || px >= rightSkew - 2.5 || py <= 4.2;
-            lum = 0.72 - 0.18 * ((px - leftSkew) / bodyW) + (isEdge ? 0.28 : 0);
+          if (sx >= leftSkew && sx <= rightSkew) {
+            isEdge = sx <= leftSkew + 2.5 || sx >= rightSkew - 2.5 || sy <= 4.2;
+            lum = 0.72 - 0.18 * ((sx - leftSkew) / bodyW) + (isEdge ? 0.28 : 0);
             /* Top cooling vent slots */
-            if (!isEdge && py > 5.5 && py < 10.5 && Math.floor((px - leftSkew) / 6) % 2 === 0 && px > leftSkew + 10 && px < rightSkew - 12) {
+            if (!isEdge && sy > 5.5 && sy < 10.5 && Math.floor((sx - leftSkew) / 6) % 2 === 0 && sx > leftSkew + 10 && sx < rightSkew - 12) {
               lum = 0.12;
             }
           }
         }
 
         /* Right depth bevel */
-        if (py >= bodyY && py <= bodyY + bodyH && px >= bodyX + bodyW && px <= bodyX + bodyW + sideW) {
-          var rt = (px - (bodyX + bodyW)) / sideW;
+        if (sy >= bodyY && sy <= bodyY + bodyH && sx >= bodyX + bodyW && sx <= bodyX + bodyW + sideW) {
+          var rt = (sx - (bodyX + bodyW)) / sideW;
           var botSlope = bodyY + bodyH - rt * topH;
-          if (py >= bodyY - rt * (topH - 2) && py <= botSlope) {
+          if (sy >= bodyY - rt * (topH - 2) && sy <= botSlope) {
             lum = 0.28 - rt * 0.1;
-            if (px >= bodyX + bodyW + sideW - 2.2) lum = 0.55;
+            if (sx >= bodyX + bodyW + sideW - 2.2) lum = 0.55;
           }
         }
 
         /* Front chassis & 4 horizontal drive bays */
-        if (px >= bodyX && px <= bodyX + bodyW && py >= bodyY && py <= bodyY + bodyH) {
-          var onBorder = px < bodyX + 2.2 || px > bodyX + bodyW - 2.2 || py < bodyY + 2.2 || py > bodyY + bodyH - 2.2;
+        if (sx >= bodyX && sx <= bodyX + bodyW && sy >= bodyY && sy <= bodyY + bodyH) {
+          var onBorder = sx < bodyX + 2.2 || sx > bodyX + bodyW - 2.2 || sy < bodyY + 2.2 || sy > bodyY + bodyH - 2.2;
           if (onBorder) {
             lum = 0.94;
             isEdge = true;
@@ -147,11 +251,11 @@
             var inBay = false;
             for (var b = 0; b < bays; b += 1) {
               var by = bodyY + bezel + b * (bayH + bayGap);
-              if (py >= by && py <= by + bayH && px >= bodyX + bezel && px <= bodyX + bodyW - bezel) {
+              if (sy >= by && sy <= by + bayH && sx >= bodyX + bezel && sx <= bodyX + bodyW - bezel) {
                 inBay = true;
-                var bx = px - (bodyX + bezel);
+                var bx = sx - (bodyX + bezel);
                 var bayInnerW = bodyW - bezel * 2;
-                var bayLip = py < by + 1.8 || py > by + bayH - 1.5;
+                var bayLip = sy < by + 1.8 || sy > by + bayH - 1.5;
                 if (bayLip) {
                   lum = 0.62;
                 } else if (bx > 18 && bx < bayInnerW - 10) {
@@ -164,12 +268,16 @@
               }
             }
             if (!inBay) {
-              lum = 0.44 - 0.1 * ((py - bodyY) / bodyH);
+              lum = 0.44 - 0.1 * ((sy - bodyY) / bodyH);
             }
           }
         }
 
         if (lum <= 0.03) continue;
+        if (fractureRim) {
+          lum = Math.min(1, lum + 0.34);
+          isEdge = true;
+        }
 
         /* On light sepia paper, render crisp ink-density engraving instead of dark inversion. */
         var density = lum;
@@ -184,6 +292,7 @@
           v *= 0.28;
         }
         var side = pitch * Math.min(1.08, Math.sqrt(v));
+        g.fillStyle = dotColor;
         g.globalAlpha = Math.min(1, v * (palette.isLight ? 1.5 : 2.2));
         g.fillRect(px - side * 0.5, py - side * 0.5, side, side);
       }
@@ -264,6 +373,321 @@
     ctx.restore();
   }
 
+  function strokeBox(ctx, x, y, w, h) {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  }
+
+  /* Bake a staggered halftone technician carrying, installing, bowing, or walking away. */
+  function bakeTechPlate(w, h, palette, pose, frameIdx, frameCount, dir) {
+    var scale = 2;
+    var c = makeOffscreen(w * scale, h * scale);
+    if (!c || typeof c.getContext !== 'function') return null;
+    var g = c.getContext('2d');
+    if (!g) return null;
+    g.scale(scale, scale);
+
+    var pitch = 1.35;
+    var rows = Math.ceil(h / pitch);
+    var cols = Math.ceil(w / pitch);
+    var footY = 40;
+    var dots = [];
+
+    if (pose === 'bow') {
+      var cx = w * 0.5;
+      var lx = cx - 2.9;
+      var rx = cx + 2.9;
+      /* Three symmetric frames played as 0 -> 1 -> 2 -> 1 -> 0: upright, half-bow, deep bow */
+      var dip = frameIdx === 2 ? 1.0 : (frameIdx === 1 ? 0.52 : 0.0);
+      var bHipY = footY - 12.8;
+      var bShY = 15.0 + dip * 5.8;
+      var bHeadY = 10.6 + dip * 10.2;
+      var handY = bHipY + 1.2 + dip * 3.6;
+      var bowSeed = 43 + frameIdx * 7;
+
+      for (var br = 0; br < rows; br += 1) {
+        var bpy = br * pitch + pitch * 0.5;
+        var boff = (br % 2 === 1) ? pitch * 0.5 : 0;
+        for (var bcol = 0; bcol < cols; bcol += 1) {
+          var bpx = bcol * pitch + boff + pitch * 0.5;
+          var blum = 0;
+          var bcolr = palette.inkStrong;
+
+          /* Front-facing slate legs and boots */
+          var lLeg = distToSegment(bpx, bpy, lx, bHipY, lx, footY);
+          var rLeg = distToSegment(bpx, bpy, rx, bHipY, rx, footY);
+          if (lLeg < 2.1 || rLeg < 2.1) {
+            blum = bpx >= cx ? 0.88 : 0.72;
+            bcolr = palette.slate;
+          }
+          if (Math.abs(bpy - footY) <= 1.7 && ((bpx >= lx - 2.2 && bpx <= lx + 2.2) || (bpx >= rx - 2.2 && bpx <= rx + 2.2))) {
+            blum = 0.94;
+            bcolr = palette.inkStrong;
+          }
+
+          /* Front-facing safety vest and waist belt */
+          var vestHalfW = 4.6 + dip * 1.4;
+          if (bpx >= cx - vestHalfW && bpx <= cx + vestHalfW && bpy >= bShY && bpy <= bHipY + 1.2) {
+            var belt = bpy >= bHipY - 1.1 && bpy <= bHipY + 0.7;
+            var shTop = dip > 0.3 && bpy < bShY + 2.2;
+            blum = belt ? 0.88 : (shTop ? 0.96 : (bpx >= cx ? 0.92 : 0.76));
+            bcolr = belt ? palette.inkStrong : palette.warn;
+          }
+
+          /* Symmetrical arms held along the sides as hands move down toward the knees */
+          var armOut = 5.1 + dip * 0.6;
+          var handIn = 4.8 - dip * 0.8;
+          var lArmD = distToSegment(bpx, bpy, cx - armOut, bShY + 1.5, cx - handIn, handY);
+          var rArmD = distToSegment(bpx, bpy, cx + armOut, bShY + 1.5, cx + handIn, handY);
+          if (lArmD < 1.65 || rArmD < 1.65) {
+            blum = Math.max(blum, 0.90);
+            bcolr = palette.inkStrong;
+          }
+
+          /* Head dips forward and hides under the hard hat on the deep bow */
+          var headD = Math.hypot(bpx - cx, bpy - bHeadY);
+          if (headD <= 3.6 && dip < 0.85) {
+            var isEyes = dip < 0.3 && Math.abs(bpy - (bHeadY + 0.4)) < 0.9 && (Math.abs(bpx - (cx - 1.4)) < 0.8 || Math.abs(bpx - (cx + 1.4)) < 0.8);
+            if (!isEyes) {
+              blum = bpx >= cx ? 0.96 : 0.78;
+              bcolr = palette.inkStrong;
+            }
+          }
+
+          /* Copper hard hat tilts forward with a wide top dome and dark rim band */
+          var domeCy = bHeadY - 1.4 + dip * 0.6;
+          var domeRx = 4.7 + dip * 0.5;
+          var domeRy = 4.2 - dip * 0.7;
+          var ex = (bpx - cx) / domeRx;
+          var ey = (bpy - domeCy) / domeRy;
+          var inFrontDome = (ex * ex + ey * ey) <= 1.0 && (dip > 0.7 || bpy <= bHeadY - 0.3);
+          var brimY = bHeadY - 0.6 + dip * 3.0;
+          var inFrontBrim = bpx >= cx - (5.4 + dip * 0.4) && bpx <= cx + (5.4 + dip * 0.4) && bpy >= brimY - 0.8 && bpy <= brimY + 0.9;
+          if (inFrontDome || inFrontBrim) {
+            var hatBand = dip > 0.7 && bpy >= brimY - 1.4 && bpy < brimY - 0.4;
+            blum = hatBand ? 0.65 : (bpy < domeCy ? 1.0 : 0.86);
+            bcolr = hatBand ? palette.inkStrong : palette.accent;
+          }
+
+          if (blum <= 0.05) continue;
+          var bj = 1 + hash2(bcol, br, bowSeed) * 0.08;
+          var bv = Math.max(0, Math.min(1, blum * bj));
+          var bside = pitch * Math.min(1.08, Math.sqrt(bv));
+          dots.push([bpx, bpy, bside, bcolr, Math.min(1, bv * (palette.isLight ? 1.5 : 1.85))]);
+        }
+      }
+    } else {
+      var x = 19;
+      var ph = frameCount > 0 ? (frameIdx / frameCount) * Math.PI * 2 : 0;
+      var sn = Math.sin(ph);
+      var cs = Math.cos(ph);
+      var bob = 0;
+      var lean = 0.12;
+      var fFootX = x + 4.5;
+      var fFootY = footY;
+      var bFootX = x - 4.8;
+      var bFootY = footY;
+
+      if (pose === 'carry' || pose === 'walk') {
+        bob = -Math.abs(cs) * 1.4;
+        lean = pose === 'carry' ? 0.10 : 0.14;
+        fFootX = x + sn * 5.8;
+        fFootY = footY - Math.max(0, cs) * 2.4;
+        bFootX = x - sn * 5.8;
+        bFootY = footY - Math.max(0, -cs) * 2.4;
+      } else if (pose === 'install') {
+        bob = frameIdx % 2 === 1 ? 1.2 : 0;
+        lean = frameIdx % 2 === 1 ? 0.28 : 0.18;
+      }
+
+      var hipX = x;
+      var hipY = footY - 13.5 + bob;
+      var shX = hipX + Math.sin(lean) * 10.2;
+      var shY = hipY - Math.cos(lean) * 10.2;
+      var headX = shX + Math.sin(lean) * 3.8;
+      var headY = shY - 5.2;
+      var fKneeX = (hipX + fFootX) * 0.5 + 2.2;
+      var fKneeY = (hipY + fFootY) * 0.5 - 0.6;
+      var bKneeX = (hipX + bFootX) * 0.5 + 1.8;
+      var bKneeY = (hipY + bFootY) * 0.5 - 0.6;
+
+      var boxX = shX + 4.2;
+      var boxY = shY - 1.5 + bob * 0.5;
+      var boxW = 15.5;
+      var boxH = 11.5;
+
+      var fHandX = shX - sn * 5.2;
+      var fHandY = shY + 9.2 - Math.abs(sn) * 1.0;
+      var bHandX = shX + sn * 5.2;
+      var bHandY = shY + 9.2 - Math.abs(sn) * 1.0;
+      var fElbX = (shX + fHandX) * 0.5 - 0.8;
+      var fElbY = (shY + fHandY) * 0.5 + 1.4;
+      var bElbX = (shX + bHandX) * 0.5 - 0.8;
+      var bElbY = (shY + bHandY) * 0.5 + 1.4;
+
+      if (pose === 'carry') {
+        fHandX = boxX + 6.5;
+        fHandY = boxY + boxH - 1.2;
+        fElbX = shX + 3.2;
+        fElbY = shY + 6.2;
+        bHandX = boxX + 3.0;
+        bHandY = boxY + boxH - 2.0;
+        bElbX = shX + 1.8;
+        bElbY = shY + 5.2;
+      } else if (pose === 'install') {
+        var reach = frameIdx % 2 === 1 ? 12.6 : 10.2;
+        var lift = frameIdx % 2 === 1 ? 1.4 : -2.6;
+        fHandX = shX + reach;
+        fHandY = shY + lift;
+        fElbX = (shX + fHandX) * 0.5 - 0.5;
+        fElbY = (shY + fHandY) * 0.5 + 2.4;
+        bHandX = shX + reach - 2.4;
+        bHandY = shY + lift + 2.6;
+        bElbX = (shX + bHandX) * 0.5 - 0.5;
+        bElbY = (shY + bHandY) * 0.5 + 2.6;
+      }
+
+      var seed = (pose === 'carry' ? 11 : (pose === 'install' ? 23 : 37)) + frameIdx * 7;
+
+      for (var r = 0; r < rows; r += 1) {
+        var py = r * pitch + pitch * 0.5;
+        var offset = (r % 2 === 1) ? pitch * 0.5 : 0;
+        for (var col = 0; col < cols; col += 1) {
+          var px = col * pitch + offset + pitch * 0.5;
+          var sx = dir < 0 ? w - px : px;
+          var lum = 0;
+          var color = palette.inkStrong;
+
+          /* Back leg and boot */
+          var bLegD = Math.min(
+            distToSegment(sx, py, hipX, hipY, bKneeX, bKneeY),
+            distToSegment(sx, py, bKneeX, bKneeY, bFootX, bFootY)
+          );
+          if (bLegD < 2.0) {
+            lum = 0.62;
+            color = palette.slate;
+          }
+          if (Math.abs(py - bFootY) <= 1.7 && sx >= bFootX - 1.4 && sx <= bFootX + 3.8) {
+            lum = 0.72;
+            color = palette.inkStrong;
+          }
+
+          /* Back arm */
+          var bArmD = Math.min(
+            distToSegment(sx, py, shX, shY + 0.8, bElbX, bElbY),
+            distToSegment(sx, py, bElbX, bElbY, bHandX, bHandY)
+          );
+          if (bArmD < 1.65) {
+            lum = Math.max(lum, 0.64);
+            color = palette.inkStrong;
+          }
+
+          /* Front leg and boot */
+          var fLegD = Math.min(
+            distToSegment(sx, py, hipX, hipY, fKneeX, fKneeY),
+            distToSegment(sx, py, fKneeX, fKneeY, fFootX, fFootY)
+          );
+          if (fLegD < 2.15) {
+            lum = 0.86;
+            color = palette.slate;
+          }
+          if (Math.abs(py - fFootY) <= 1.8 && sx >= fFootX - 1.5 && sx <= fFootX + 4.2) {
+            lum = 0.94;
+            color = palette.inkStrong;
+          }
+
+          /* Torso high-visibility vest and waist belt */
+          var torsoD = distToSegment(sx, py, hipX, hipY, shX, shY);
+          if (torsoD < 3.4) {
+            var onBelt = Math.abs(py - (hipY - 0.6)) < 1.3;
+            lum = onBelt ? 0.86 : (sx >= shX ? 0.94 : 0.74);
+            color = onBelt ? palette.inkStrong : palette.warn;
+          }
+
+          /* Head */
+          if (Math.hypot(sx - headX, py - headY) <= 3.6) {
+            lum = sx >= headX ? 0.96 : 0.76;
+            color = palette.inkStrong;
+          }
+
+          /* Copper hard hat dome and front brim */
+          var inDome = Math.hypot(sx - headX, py - (headY - 1.4)) <= 4.6 && py <= headY - 0.6;
+          var inBrim = sx >= headX - 4.4 && sx <= headX + 6.4 && py >= headY - 1.6 && py <= headY + 0.2;
+          if (inDome || inBrim) {
+            lum = 0.98;
+            color = palette.accent;
+          }
+
+          /* Front arm */
+          var fArmD = Math.min(
+            distToSegment(sx, py, shX, shY + 0.8, fElbX, fElbY),
+            distToSegment(sx, py, fElbX, fElbY, fHandX, fHandY)
+          );
+          if (fArmD < 1.75) {
+            lum = 0.92;
+            color = palette.inkStrong;
+          }
+
+          /* Mini replacement server box when carrying */
+          if (pose === 'carry' && sx >= boxX && sx <= boxX + boxW && py >= boxY && py <= boxY + boxH) {
+            var onBoxEdge = sx < boxX + 1.7 || sx > boxX + boxW - 1.7 || py < boxY + 1.7 || py > boxY + boxH - 1.7;
+            var onLed = sx >= boxX + 2.4 && sx <= boxX + 5.0 && py >= boxY + 2.6 && py <= boxY + 4.8;
+            var onBay = Math.abs(py - (boxY + boxH * 0.5)) < 1.0 || Math.abs(py - (boxY + boxH * 0.75)) < 0.9;
+            if (onLed) {
+              lum = 1.0;
+              color = palette.good;
+            } else if (onBoxEdge) {
+              lum = 0.96;
+              color = palette.inkStrong;
+            } else if (onBay) {
+              lum = 0.48;
+              color = palette.inkStrong;
+            } else {
+              lum = 0.18;
+              color = palette.inkStrong;
+            }
+          }
+
+          /* Wrench when installing */
+          if (pose === 'install') {
+            var tipX = fHandX + 5.4;
+            var tipY = fHandY - (frameIdx % 2 === 1 ? 1.4 : 4.6);
+            if (distToSegment(sx, py, fHandX - 1.0, fHandY + 0.8, tipX, tipY) < 1.2) {
+              lum = 0.96;
+              color = sx > fHandX + 3.4 ? palette.accent : palette.inkStrong;
+            }
+          }
+
+          if (lum <= 0.05) continue;
+          var j = 1 + hash2(col, r, seed) * 0.08;
+          var v = Math.max(0, Math.min(1, lum * j));
+          var side = pitch * Math.min(1.08, Math.sqrt(v));
+          dots.push([px, py, side, color, Math.min(1, v * (palette.isLight ? 1.5 : 1.85))]);
+        }
+      }
+    }
+
+    /* Background halo keeps the technician readable when crossing other servers. */
+    g.fillStyle = palette.bg;
+    g.globalAlpha = 0.92;
+    for (var hi = 0; hi < dots.length; hi += 1) {
+      g.fillRect(dots[hi][0] - 1.8, dots[hi][1] - 1.8, 3.6, 3.6);
+    }
+    for (var di = 0; di < dots.length; di += 1) {
+      var dot = dots[di];
+      g.fillStyle = dot[3];
+      g.globalAlpha = dot[4];
+      g.fillRect(dot[0] - dot[2] * 0.5, dot[1] - dot[2] * 0.5, dot[2], dot[2]);
+    }
+    g.globalAlpha = 1;
+    return c;
+  }
+
   function setModeUi(fig, modeAttr, mode, announcement) {
     fig.dataset.mode = mode;
     var tabs = fig.querySelectorAll('[' + modeAttr + ']');
@@ -312,14 +736,21 @@
     var ARRIVAL_RATE = 28;
     var MAX_PARTICLES = 260;
     var INCOMING_VX = 185;
+    var CLICKS_TO_BLOW = 3;
+    var CRACK_PAD = 8;
+    var SHAKE_MAX = 0.24;
+    var TECH_W = 48;
+    var TECH_H = 44;
     var dpr = 1;
     var palette = readPalette();
     var bladeW = 114;
     var bladeH = 82;
     var plateActive = null;
     var plateStandby = null;
+    var crackedPlates = null;
     var wallHot = null;
     var wallCalm = null;
+    var techSprites = null;
     var blend = mode === 'rapira' ? 1 : 0;
     var time = 0;
     var arrivalAcc = 0;
@@ -328,16 +759,87 @@
     var particles = [];
     var sparks = [];
     var drops = [];
+    var debris = [];
+    var impactRings = [];
+    var arcs = [];
+    var blastHalves = [];
+    var explosions = [];
+    var technicians = [];
+    var popups = [];
+    var shakeTime = 0;
+    var replacedCount = 0;
+
+    function resetRack(rk) {
+      rk.state = 'intact';
+      rk.stateTimer = 0;
+      rk.cracks = 0;
+      rk.recoil = 0;
+      rk.recoilDir = rk.id % 2 === 0 ? 1 : -1;
+      rk.crackAnim = 1;
+      rk.flash = 0;
+      rk.installFlash = 0;
+      rk.arcTimer = 0;
+    }
 
     /* 3x2 fleet coordinates; col 1 (indices 2 & 3) stay active in Rapira mode. */
     var racks = [
-      { cx: 438, cy: 96, center: false, phase: 0.4 },
-      { cx: 438, cy: 204, center: false, phase: 1.7 },
-      { cx: 616, cy: 96, center: true, phase: 2.9 },
-      { cx: 616, cy: 204, center: true, phase: 4.1 },
-      { cx: 794, cy: 96, center: false, phase: 5.2 },
-      { cx: 794, cy: 204, center: false, phase: 0.9 },
+      { id: 0, cx: 438, cy: 96, center: false, phase: 0.4 },
+      { id: 1, cx: 438, cy: 204, center: false, phase: 1.7 },
+      { id: 2, cx: 616, cy: 96, center: true, phase: 2.9 },
+      { id: 3, cx: 616, cy: 204, center: true, phase: 4.1 },
+      { id: 4, cx: 794, cy: 96, center: false, phase: 5.2 },
+      { id: 5, cx: 794, cy: 204, center: false, phase: 0.9 },
     ];
+    for (var initRi = 0; initRi < racks.length; initRi += 1) resetRack(racks[initRi]);
+
+    function bakeCrackedBank() {
+      return {
+        a1f0: bakeServerPlate(bladeW, bladeH, palette, false, 1, false),
+        a1f1: bakeServerPlate(bladeW, bladeH, palette, false, 1, true),
+        a2f0: bakeServerPlate(bladeW, bladeH, palette, false, 2, false),
+        a2f1: bakeServerPlate(bladeW, bladeH, palette, false, 2, true),
+        s1f0: bakeServerPlate(bladeW, bladeH, palette, true, 1, false),
+        s1f1: bakeServerPlate(bladeW, bladeH, palette, true, 1, true),
+        s2f0: bakeServerPlate(bladeW, bladeH, palette, true, 2, false),
+        s2f1: bakeServerPlate(bladeW, bladeH, palette, true, 2, true),
+      };
+    }
+
+    function ensureCrackedPlates() {
+      if (!crackedPlates) crackedPlates = bakeCrackedBank();
+      return crackedPlates;
+    }
+
+    function pickRackPlate(rk, isActive) {
+      if (!rk.cracks) return { plate: isActive ? plateActive : plateStandby, pad: 0 };
+      var cracked = ensureCrackedPlates()[(isActive ? 'a' : 's') + (rk.cracks >= 2 ? '2' : '1') + 'f' + (rk.id % 2)];
+      return cracked ? { plate: cracked, pad: CRACK_PAD } : { plate: isActive ? plateActive : plateStandby, pad: 0 };
+    }
+
+    function bakeTechBank() {
+      var carry = [];
+      var install = [];
+      var bow = [];
+      var walk = [];
+      for (var ci = 0; ci < 4; ci += 1) {
+        carry.push(bakeTechPlate(TECH_W, TECH_H, palette, 'carry', ci, 4, -1));
+        walk.push(bakeTechPlate(TECH_W, TECH_H, palette, 'walk', ci, 4, 1));
+      }
+      for (var ii = 0; ii < 2; ii += 1) {
+        install.push(bakeTechPlate(TECH_W, TECH_H, palette, 'install', ii, 2, -1));
+      }
+      for (var bi = 0; bi < 3; bi += 1) {
+        bow.push(bakeTechPlate(TECH_W, TECH_H, palette, 'bow', bi, 3, -1));
+      }
+      return { carry: carry, install: install, bow: bow, walk: walk };
+    }
+
+    function ensureTechSprites() {
+      if (!techSprites) {
+        techSprites = bakeTechBank();
+      }
+      return techSprites;
+    }
 
     function rebake() {
       palette = readPalette();
@@ -345,6 +847,12 @@
       plateStandby = bakeServerPlate(bladeW, bladeH, palette, true);
       wallHot = bakeProxyWall(18, H - 56, palette, true);
       wallCalm = bakeProxyWall(18, H - 56, palette, false);
+      if (crackedPlates) {
+        crackedPlates = bakeCrackedBank();
+      }
+      if (techSprites) {
+        techSprites = bakeTechBank();
+      }
     }
 
     function resize() {
@@ -369,6 +877,244 @@
       };
     }
 
+    function pickIntactRack(preferred) {
+      if (preferred && preferred.state === 'intact') return preferred;
+      var rapiraOnly = mode === 'rapira';
+      for (var i = 0; i < racks.length; i += 1) {
+        var cand = racks[i];
+        if (cand.state !== 'intact') continue;
+        if (!rapiraOnly || cand.center) return cand;
+      }
+      return null;
+    }
+
+    function pushSmoke(x, y, spreadX, spreadY, minSize, lifeBase) {
+      var sz = minSize + Math.floor(Math.random() * 4);
+      debris.push({
+        x: x + (Math.random() - 0.5) * spreadX,
+        y: y + (Math.random() - 0.5) * spreadY,
+        vx: (Math.random() - 0.5) * 32,
+        vy: -24 - Math.random() * 38,
+        g: -15,
+        w: sz,
+        h: sz,
+        life: lifeBase + Math.random() * 0.28,
+        max: lifeBase + 0.28,
+        tone: 'muted',
+        smoke: true,
+      });
+    }
+
+    function spawnCrackDebris(rk, x, y, stage) {
+      var count = stage === 1 ? 12 : 20;
+      for (var i = 0; i < count; i += 1) {
+        var ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.7;
+        var spd = (stage === 1 ? 55 : 80) + Math.random() * 145;
+        var isDot = i % 2 === 0;
+        debris.push({
+          x: x + (Math.random() - 0.5) * 20,
+          y: y + (Math.random() - 0.5) * 18,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 52,
+          g: 390,
+          w: isDot ? 2.6 : (3 + Math.floor(Math.random() * 3)),
+          h: isDot ? 2.6 : (2.6 + Math.floor(Math.random() * 2.5)),
+          life: 0.32 + Math.random() * 0.3,
+          max: 0.62,
+          tone: i % 4 === 0 ? 'bad' : (i % 4 === 1 ? 'accent' : (i % 4 === 2 ? 'warn' : 'ink')),
+        });
+      }
+      var smokeCount = stage === 1 ? 3 : 7;
+      for (var sm = 0; sm < smokeCount; sm += 1) {
+        pushSmoke(rk.cx, rk.cy, 28, 16, 4, 0.42);
+      }
+      impactRings.push({ x: x, y: y, age: 0, dur: stage === 1 ? 0.18 : 0.24, maxR: stage === 1 ? 26 : 42, severe: stage >= 2 });
+    }
+
+    function spawnCrackArc(rk) {
+      var flip = rk.id % 2 === 1;
+      var y = 18 + Math.random() * 44;
+      var fx = crackFaultX(y);
+      var ax = rk.cx - bladeW * 0.5 + (flip ? (bladeW - fx) : fx);
+      var ay = rk.cy - bladeH * 0.5 + y;
+      var span = 8 + Math.random() * 6;
+      arcs.push({
+        x1: ax - span,
+        y1: ay + (Math.random() - 0.5) * 5,
+        mx: ax + (Math.random() - 0.5) * 5,
+        my: ay + (Math.random() - 0.5) * 9,
+        x2: ax + span,
+        y2: ay + (Math.random() - 0.5) * 5,
+        age: 0,
+        dur: 0.08 + Math.random() * 0.05,
+        hot: Math.random() < 0.55,
+      });
+    }
+
+    function explodeRack(rk) {
+      var isActive = (1 - blend) > 0.35 || rk.center;
+      var splitInfo = pickRackPlate(rk, isActive);
+      if (splitInfo.plate) {
+        for (var side = -1; side <= 1; side += 2) {
+          blastHalves.push({
+            plate: splitInfo.plate,
+            pad: splitInfo.pad,
+            side: side,
+            x: rk.cx - bladeW * 0.5 - splitInfo.pad,
+            y: rk.cy - bladeH * 0.5 - splitInfo.pad,
+            vx: side * (115 + Math.random() * 45),
+            vy: (side < 0 ? -75 : -55) - Math.random() * 35,
+            age: 0,
+            dur: 0.26,
+          });
+        }
+      }
+
+      resetRack(rk);
+      rk.state = 'exploding';
+      rk.stateTimer = 0.42;
+      shakeTime = SHAKE_MAX;
+      explosions.push({ x: rk.cx, y: rk.cy, age: 0, dur: 0.42 });
+
+      var tones = ['ink', 'ink', 'accent', 'bad', 'warn'];
+      for (var i = 0; i < 32; i += 1) {
+        var ang = (i / 32) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+        var spd = 95 + Math.random() * 205;
+        debris.push({
+          x: rk.cx + (Math.random() - 0.5) * 36,
+          y: rk.cy + (Math.random() - 0.5) * 24,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 70,
+          g: 420,
+          w: 2.6 + Math.floor(Math.random() * 4),
+          h: 2.6 + Math.floor(Math.random() * 3.5),
+          life: 0.48 + Math.random() * 0.42,
+          max: 0.9,
+          tone: tones[i % tones.length],
+        });
+      }
+      for (var sm = 0; sm < 12; sm += 1) {
+        pushSmoke(rk.cx, rk.cy, 44, 20, 6, 0.55);
+      }
+    }
+
+    function spawnTechnician(rk) {
+      rk.state = 'replacing';
+      ensureTechSprites();
+      technicians.push({
+        rack: rk,
+        x: W + 24,
+        y: rk.cy + bladeH * 0.5 + 4,
+        targetX: Math.min(W - 22, rk.cx + bladeW * 0.5 + 14),
+        phase: 'walkIn',
+        timer: 0,
+        walkPhase: 0,
+        installProgress: 0,
+      });
+    }
+
+    function completeReplacement(rk) {
+      resetRack(rk);
+      rk.installFlash = reducedMotion ? 0 : 1.0;
+      replacedCount += 1;
+      var entry = {
+        x: rk.cx,
+        y: rk.cy - bladeH * 0.5 - 6,
+        age: 0,
+        dur: 1.45,
+        text: '-1k$',
+      };
+      if (reducedMotion) {
+        popups = [entry];
+      } else {
+        popups.push(entry);
+      }
+      playSfx('kaching');
+      announce('Technician replaced a server. Cost: -1k$.');
+    }
+
+    function canvasPoint(e) {
+      if (typeof canvas.getBoundingClientRect !== 'function') return null;
+      var rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * W,
+        y: ((e.clientY - rect.top) / rect.height) * H,
+      };
+    }
+
+    function hitIntactRack(px, py) {
+      var pad = 4;
+      for (var i = 0; i < racks.length; i += 1) {
+        var rk = racks[i];
+        if (rk.state !== 'intact') continue;
+        if (
+          px >= rk.cx - bladeW * 0.5 - pad &&
+          px <= rk.cx + bladeW * 0.5 + pad &&
+          py >= rk.cy - bladeH * 0.5 - pad &&
+          py <= rk.cy + bladeH * 0.5 + pad
+        ) {
+          return rk;
+        }
+      }
+      return null;
+    }
+
+    function setHoverClass(active) {
+      if (canvas.classList && typeof canvas.classList.toggle === 'function') {
+        canvas.classList.toggle('is-rack-hover', Boolean(active));
+      }
+    }
+
+    function handleRackClick(rk, px, py) {
+      rk.cracks += 1;
+      if (rk.cracks < CLICKS_TO_BLOW) {
+        ensureCrackedPlates();
+        playSfx('crack');
+        if (reducedMotion) {
+          rk.crackAnim = 1;
+          render();
+          return;
+        }
+        rk.recoil = 1.0;
+        rk.recoilDir = px >= rk.cx ? -1 : 1;
+        rk.crackAnim = 0;
+        rk.flash = 1.0;
+        rk.arcTimer = 0.08;
+        shakeTime = Math.max(shakeTime, rk.cracks === 1 ? 0.09 : 0.14);
+        spawnCrackDebris(rk, px, py, rk.cracks);
+        spawnCrackArc(rk);
+        if (rk.cracks >= 2) spawnCrackArc(rk);
+        return;
+      }
+      playSfx('boom');
+      if (reducedMotion) {
+        completeReplacement(rk);
+        render();
+        return;
+      }
+      explodeRack(rk);
+      setHoverClass(false);
+    }
+
+    if (typeof canvas.addEventListener === 'function') {
+      canvas.addEventListener('pointermove', function (e) {
+        var pt = canvasPoint(e);
+        setHoverClass(pt ? hitIntactRack(pt.x, pt.y) : false);
+      });
+      canvas.addEventListener('pointerleave', function () {
+        setHoverClass(false);
+      });
+      canvas.addEventListener('click', function (e) {
+        var pt = canvasPoint(e);
+        if (!pt) return;
+        var rk = hitIntactRack(pt.x, pt.y);
+        if (rk) {
+          handleRackClick(rk, pt.x, pt.y);
+        }
+      });
+    }
+
     function reset() {
       time = 0;
       arrivalAcc = 0;
@@ -376,6 +1122,19 @@
       particles = [];
       sparks = [];
       drops = [];
+      debris = [];
+      impactRings = [];
+      arcs = [];
+      blastHalves = [];
+      explosions = [];
+      technicians = [];
+      popups = [];
+      shakeTime = 0;
+      replacedCount = 0;
+      setHoverClass(false);
+      for (var ri = 0; ri < racks.length; ri += 1) {
+        resetRack(racks[ri]);
+      }
       var prevReduced = reducedMotion;
       reducedMotion = false;
       for (var wi = 0; wi < 110; wi += 1) {
@@ -390,6 +1149,9 @@
 
     function step(dt) {
       time += dt;
+      if (shakeTime > 0) {
+        shakeTime = Math.max(0, shakeTime - dt);
+      }
       var targetBlend = mode === 'rapira' ? 1 : 0;
       if (reducedMotion) {
         blend = targetBlend;
@@ -436,9 +1198,19 @@
           }
         } else {
           /* Smooth laminar glide into active racks and exit */
-          var activeRack = mode === 'rapira'
+          var preferredRack = mode === 'rapira'
             ? (p.baseY < H * 0.5 ? racks[2] : racks[3])
             : racks[p.target];
+          var activeRack = pickIntactRack(preferredRack);
+          if (!activeRack) {
+            if (p.x > preferredRack.cx - 12 && p.x < preferredRack.cx + 12) {
+              drops.push({ x: preferredRack.cx, y: p.y, life: 0.36, max: 0.36 });
+              particles.splice(i, 1);
+              i -= 1;
+              continue;
+            }
+            activeRack = preferredRack;
+          }
           var aimY = p.x < activeRack.cx + 12
             ? activeRack.cy + ((i % 5) - 2) * 8
             : (p.baseY < H * 0.5 ? 92 : 204) + ((i % 7) - 3) * 11;
@@ -460,11 +1232,57 @@
         }
       }
 
-      /* Overload rising sparks and heat smoke on all 6 SAPI racks */
+      /* Rack damage recoil, crack propagation, short-circuit arcs, and explosion timers */
+      for (var rki = 0; rki < racks.length; rki += 1) {
+        var rack = racks[rki];
+        if (rack.recoil > 0) rack.recoil = Math.max(0, rack.recoil - dt * 5.8);
+        if (rack.crackAnim < 1) rack.crackAnim = Math.min(1, rack.crackAnim + dt * 6.5);
+        if (rack.flash > 0) rack.flash = Math.max(0, rack.flash - dt * 8.0);
+        if (rack.installFlash > 0) rack.installFlash = Math.max(0, rack.installFlash - dt * 2.2);
+        if (rack.state === 'intact' && rack.cracks === 1 && Math.random() < dt * 2.4) {
+          sparks.push({
+            x: rack.cx + (Math.random() - 0.5) * 18,
+            y: rack.cy - 18 + (Math.random() - 0.5) * 14,
+            vx: (Math.random() - 0.5) * 36,
+            vy: -28 - Math.random() * 34,
+            life: 0.24 + Math.random() * 0.2,
+            max: 0.44,
+            isRed: false,
+          });
+        } else if (rack.state === 'intact' && rack.cracks >= 2) {
+          rack.arcTimer -= dt;
+          if (rack.arcTimer <= 0) {
+            spawnCrackArc(rack);
+            rack.arcTimer = 0.16 + Math.random() * 0.22;
+          }
+          if (Math.random() < dt * 11) {
+            sparks.push({
+              x: rack.cx + (Math.random() - 0.5) * 24,
+              y: rack.cy + (Math.random() - 0.5) * 22,
+              vx: (Math.random() - 0.5) * 58,
+              vy: -32 - Math.random() * 52,
+              life: 0.32 + Math.random() * 0.26,
+              max: 0.58,
+              isRed: Math.random() < 0.72,
+            });
+          }
+          if (Math.random() < dt * 4.5) {
+            pushSmoke(rack.cx, rack.cy - 6, 18, 14, 4, 0.45);
+          }
+        } else if (rack.state === 'exploding') {
+          rack.stateTimer -= dt;
+          if (rack.stateTimer <= 0) {
+            spawnTechnician(rack);
+          }
+        }
+      }
+
+      /* Overload rising sparks and heat smoke on intact SAPI racks */
       if (sapiWeight > 0.15) {
         var emitCount = Math.random() < sapiWeight * 0.9 ? 2 : 0;
         for (var e = 0; e < emitCount; e += 1) {
           var rk = racks[Math.floor(Math.random() * racks.length)];
+          if (rk.state !== 'intact') continue;
           sparks.push({
             x: rk.cx + (Math.random() - 0.5) * (bladeW - 22),
             y: rk.cy - bladeH * 0.44,
@@ -489,6 +1307,127 @@
         drops[d].life -= dt;
         if (drops[d].life <= 0) drops.splice(d, 1);
       }
+
+      for (var db = debris.length - 1; db >= 0; db -= 1) {
+        var ch = debris[db];
+        ch.vy += ch.g * dt;
+        ch.x += ch.vx * dt;
+        ch.y += ch.vy * dt;
+        if (!ch.smoke) ch.vx *= 0.985;
+        ch.life -= dt;
+        if (ch.life <= 0) debris.splice(db, 1);
+      }
+
+      for (var ex = explosions.length - 1; ex >= 0; ex -= 1) {
+        explosions[ex].age += dt;
+        if (explosions[ex].age >= explosions[ex].dur) explosions.splice(ex, 1);
+      }
+
+      for (var ir = impactRings.length - 1; ir >= 0; ir -= 1) {
+        impactRings[ir].age += dt;
+        if (impactRings[ir].age >= impactRings[ir].dur) impactRings.splice(ir, 1);
+      }
+
+      for (var ai = arcs.length - 1; ai >= 0; ai -= 1) {
+        arcs[ai].age += dt;
+        if (arcs[ai].age >= arcs[ai].dur) arcs.splice(ai, 1);
+      }
+
+      for (var bh = blastHalves.length - 1; bh >= 0; bh -= 1) {
+        var half = blastHalves[bh];
+        half.vy += 320 * dt;
+        half.x += half.vx * dt;
+        half.y += half.vy * dt;
+        half.age += dt;
+        if (half.age >= half.dur) blastHalves.splice(bh, 1);
+      }
+
+      for (var ti = technicians.length - 1; ti >= 0; ti -= 1) {
+        var tech = technicians[ti];
+        if (tech.phase === 'walkIn') {
+          tech.x -= 430 * dt;
+          tech.walkPhase += dt * 14;
+          if (tech.x <= tech.targetX) {
+            tech.x = tech.targetX;
+            tech.phase = 'install';
+            tech.timer = 0;
+            tech.installProgress = 0;
+          }
+        } else if (tech.phase === 'install') {
+          tech.timer += dt;
+          tech.installProgress = Math.min(1, tech.timer / 0.52);
+          if (Math.random() < dt * 16) {
+            sparks.push({
+              x: tech.rack.cx + bladeW * 0.42 + (Math.random() - 0.5) * 10,
+              y: tech.rack.cy + (Math.random() - 0.5) * 26,
+              vx: 25 + Math.random() * 45,
+              vy: -35 - Math.random() * 40,
+              life: 0.22 + Math.random() * 0.14,
+              max: 0.36,
+              isRed: false,
+            });
+          }
+          if (tech.timer >= 0.52) {
+            completeReplacement(tech.rack);
+            tech.phase = 'bow';
+            tech.timer = 0;
+          }
+        } else if (tech.phase === 'bow') {
+          tech.timer += dt;
+          if (tech.timer >= 0.54) {
+            tech.phase = 'walkOut';
+            tech.timer = 0;
+            tech.walkPhase = 0;
+          }
+        } else if (tech.phase === 'walkOut') {
+          tech.x += 400 * dt;
+          tech.walkPhase += dt * 13;
+          if (tech.x > W + 34) {
+            technicians.splice(ti, 1);
+          }
+        }
+      }
+
+      for (var pi = popups.length - 1; pi >= 0; pi -= 1) {
+        popups[pi].age += dt;
+        if (popups[pi].age >= popups[pi].dur) popups.splice(pi, 1);
+      }
+    }
+
+    function drawRackDamageLive(rk, bx, by) {
+      var flip = rk.id % 2 === 1;
+      var coreX = bx + (flip ? bladeW - 52 : 52);
+      var coreY = by + 43;
+
+      /* Spark pulse moving along the fracture line */
+      if (rk.crackAnim < 1) {
+        var span = rk.crackAnim * 36;
+        var alpha = 1 - rk.crackAnim;
+        var yTop = Math.max(8, 43 - span);
+        var yBot = Math.min(rk.cracks >= 2 ? 76 : 56, 43 + span);
+        var fxTop = crackFaultX(yTop);
+        var fxBot = crackFaultX(yBot);
+        drawStarPulse(ctx, bx + (flip ? bladeW - fxTop : fxTop), by + yTop, 5.5, palette.warn, alpha);
+        drawStarPulse(ctx, bx + (flip ? bladeW - fxBot : fxBot), by + yBot, 5.5, palette.accent, alpha);
+      }
+
+      /* Stage 2 hot core dots inside the open fracture gap */
+      if (rk.cracks >= 2) {
+        var pulse = 0.55 + 0.45 * Math.sin(time * 24 + rk.phase);
+        ctx.save();
+        ctx.fillStyle = pulse > 0.78 ? palette.warn : palette.bad;
+        ctx.globalAlpha = pulse * 0.95;
+        ctx.fillRect(coreX - 2.6, coreY - 2.6, 5.2, 5.2);
+        ctx.fillStyle = palette.bad;
+        ctx.globalAlpha = pulse * 0.72;
+        ctx.fillRect(coreX + (flip ? -6 : 4), coreY - 12, 2.6, 2.6);
+        ctx.fillRect(coreX + (flip ? 5 : -7), coreY + 10, 2.6, 2.6);
+        ctx.restore();
+      }
+
+      if (rk.flash > 0) {
+        drawStarPulse(ctx, coreX, coreY, 8 + (1 - rk.flash) * 8, palette.warn, rk.flash * 0.95);
+      }
     }
 
     function render() {
@@ -496,6 +1435,9 @@
       ctx.scale(dpr, dpr);
       ctx.fillStyle = palette.bg;
       ctx.fillRect(0, 0, W, H);
+
+      var camX = shakeTime > 0 ? Math.sin(time * 95) * (shakeTime / SHAKE_MAX) * 2.6 : 0;
+      var camY = shakeTime > 0 ? Math.cos(time * 112) * (shakeTime / SHAKE_MAX) * 1.8 : 0;
 
       var sapiWeight = 1 - blend;
       var rapiraWeight = blend;
@@ -552,45 +1494,111 @@
       if (sapiWeight > 0.03 && wallHot) {
         ctx.save();
         ctx.globalAlpha = sapiWeight;
-        ctx.drawImage(wallHot, 272, 28, 18, H - 56);
+        ctx.drawImage(wallHot, 272 + camX, 28 + camY, 18, H - 56);
         ctx.fillStyle = palette.bad;
         ctx.globalAlpha = sapiWeight * (0.22 + 0.14 * Math.sin(time * 9));
-        ctx.fillRect(270, 32, 3, H - 64);
+        ctx.fillRect(270 + camX, 32 + camY, 3, H - 64);
         ctx.restore();
       }
       if (rapiraWeight > 0.03 && wallCalm) {
         ctx.save();
         ctx.globalAlpha = rapiraWeight;
-        ctx.drawImage(wallCalm, 272, 28, 18, H - 56);
+        ctx.drawImage(wallCalm, 272 + camX, 28 + camY, 18, H - 56);
         ctx.restore();
       }
 
-      /* 6 halftone server blades */
+      /* 6 halftone server blades (or empty bay / sliding replacement) */
       for (var ri = 0; ri < racks.length; ri += 1) {
         var rk = racks[ri];
         var isHot = sapiWeight > 0.35;
         var isActive = isHot || rk.center;
-        var shakeAmp = isHot ? sapiWeight * 1.9 : 0;
-        var sx = shakeAmp ? Math.sin(time * 38 + rk.phase * 7) * shakeAmp : 0;
-        var sy = shakeAmp ? Math.cos(time * 43 + rk.phase * 5) * shakeAmp * 0.65 : 0;
-        var bx = rk.cx - bladeW * 0.5 + sx;
-        var by = rk.cy - bladeH * 0.5 + sy;
+        var baseBx = rk.cx - bladeW * 0.5 + camX;
+        var baseBy = rk.cy - bladeH * 0.5 + camY;
 
-        var plate = isActive ? plateActive : plateStandby;
-        if (plate) {
+        if (rk.state !== 'intact') {
+          var installing = null;
+          for (var it = 0; it < technicians.length; it += 1) {
+            if (technicians[it].rack === rk && technicians[it].phase === 'install') {
+              installing = technicians[it];
+              break;
+            }
+          }
+          /* Dashed scorched bay footprint */
+          ctx.save();
+          ctx.strokeStyle = installing ? palette.good : palette.bad;
+          ctx.globalAlpha = 0.42;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+          strokeBox(ctx, baseBx + 3, baseBy + 14, bladeW - 14, bladeH - 18);
+          ctx.setLineDash([]);
+          ctx.fillStyle = palette.inkMuted;
+          ctx.globalAlpha = 0.58;
+          ctx.font = '500 10px ' + palette.mono;
+          var bayLabel = rk.state === 'exploding' ? 'OFFLINE' : (installing ? 'INSTALLING' : 'DISPATCHED');
+          ctx.fillText(bayLabel, baseBx + 16, rk.cy + 8 + camY);
+          ctx.restore();
+
+          var newPlate = isActive ? plateActive : plateStandby;
+          if (installing && newPlate) {
+            var ease = 1 - Math.pow(1 - installing.installProgress, 3);
+            var slideX = (1 - ease) * 28;
+            ctx.save();
+            ctx.globalAlpha = (isActive ? 1 : (0.55 + 0.45 * sapiWeight)) * (0.3 + 0.7 * ease);
+            ctx.drawImage(newPlate, baseBx + slideX, baseBy, bladeW, bladeH);
+            ctx.restore();
+            drawStarPulse(ctx, baseBx + bladeW - 12, rk.cy - 4 + camY, 4.5, palette.good, 0.4 + 0.5 * Math.sin(time * 28));
+          }
+          continue;
+        }
+
+        var stressAmp = rk.cracks >= 2 ? 2.1 : 0;
+        var shakeAmp = Math.max(isHot ? sapiWeight * 1.9 : 0, stressAmp);
+        var recoilPunch = rk.recoil > 0 ? Math.sin(rk.recoil * Math.PI) * 5.2 * rk.recoilDir : 0;
+        var recoilBuzz = rk.recoil > 0 ? Math.sin(rk.recoil * 26) * rk.recoil * 2.4 : 0;
+        var recoilY = rk.recoil > 0 ? Math.sin(rk.recoil * Math.PI) * 2.6 : 0;
+        var sx = (shakeAmp ? Math.sin(time * (rk.cracks >= 2 ? 56 : 38) + rk.phase * 7) * shakeAmp : 0) + recoilPunch + recoilBuzz;
+        var sy = (shakeAmp ? Math.cos(time * (rk.cracks >= 2 ? 61 : 43) + rk.phase * 5) * shakeAmp * 0.7 : 0) + recoilY;
+        var bx = baseBx + sx;
+        var by = baseBy + sy;
+
+        var plateInfo = pickRackPlate(rk, isActive);
+        if (plateInfo.plate) {
           ctx.save();
           ctx.globalAlpha = isActive ? 1 : (0.55 + 0.45 * sapiWeight);
-          ctx.drawImage(plate, bx, by, bladeW, bladeH);
+          ctx.drawImage(
+            plateInfo.plate,
+            bx - plateInfo.pad,
+            by - plateInfo.pad,
+            bladeW + plateInfo.pad * 2,
+            bladeH + plateInfo.pad * 2
+          );
           ctx.restore();
         }
 
-        /* Status LEDs on left column of front panel */
+        /* Status LEDs on left column of front panel (dead/glitching on cracked units) */
         if (isActive) {
+          var isFlipped = rk.id % 2 === 1;
           for (var led = 0; led < 4; led += 1) {
-            var ly = by + 23 + led * 15;
-            var lx = bx + 11;
-            var blink = Math.sin(time * (isHot ? 18 : 2.2) + rk.phase + led * 1.4) > (isHot ? -0.2 : 0.1);
-            if (isHot) {
+            if (rk.cracks >= 2 && led >= 2 && Math.sin(time * 34 + rk.phase + led * 3) > -0.25) continue;
+            var ledShiftX = 0;
+            var ledShiftY = 0;
+            if (rk.cracks === 1 && isFlipped && led < 2) {
+              ledShiftX = -2.0;
+              ledShiftY = 1.4;
+            } else if (rk.cracks >= 2) {
+              if (isFlipped) {
+                ledShiftX = led < 1 ? -4.6 : -3.8;
+                ledShiftY = led < 1 ? -2.0 : 2.6;
+              } else {
+                ledShiftX = led < 2 ? -1.8 : -2.2;
+                ledShiftY = led < 2 ? -1.0 : 1.4;
+              }
+            }
+            var ly = by + 23 + led * 15 + ledShiftY;
+            var lx = bx + 11 + ledShiftX;
+            var damaged = rk.cracks >= 2;
+            var blink = Math.sin(time * (isHot || damaged ? 18 : 2.2) + rk.phase + led * 1.4) > (isHot ? -0.2 : 0.1);
+            if (isHot || damaged) {
               ctx.fillStyle = led === 0 || blink ? palette.bad : palette.warn;
               ctx.globalAlpha = blink ? 0.95 : 0.45;
             } else {
@@ -601,22 +1609,189 @@
           }
           ctx.globalAlpha = 1;
         }
+
+        if (rk.cracks > 0) {
+          drawRackDamageLive(rk, bx, by);
+        }
+
+        if (rk.installFlash > 0) {
+          ctx.save();
+          ctx.strokeStyle = palette.good;
+          ctx.globalAlpha = rk.installFlash * 0.85;
+          ctx.lineWidth = 1.5;
+          strokeBox(ctx, bx + 1, by + 13, bladeW - 11, bladeH - 16);
+          ctx.restore();
+          drawStarPulse(ctx, bx + 6, by + 14, 5, palette.good, rk.installFlash);
+          drawStarPulse(ctx, bx + bladeW - 12, by + 14, 5, palette.warn, rk.installFlash);
+        }
       }
 
-      /* Overload sparks & rising heat smoke */
+      /* Blasted server halves flying apart on detonation */
+      for (var bhi = 0; bhi < blastHalves.length; bhi += 1) {
+        var bhItem = blastHalves[bhi];
+        var bt = Math.min(1, bhItem.age / bhItem.dur);
+        var fullW = bladeW + bhItem.pad * 2;
+        var fullH = bladeH + bhItem.pad * 2;
+        var halfW = fullW * 0.5;
+        var srcX = bhItem.side < 0 ? 0 : (bhItem.plate.width || fullW * 2) * 0.5;
+        var srcW = (bhItem.plate.width || fullW * 2) * 0.5;
+        var srcH = bhItem.plate.height || fullH * 2;
+        var dstX = bhItem.x + (bhItem.side < 0 ? 0 : halfW) + camX;
+        var dstY = bhItem.y + camY;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - bt);
+        ctx.drawImage(bhItem.plate, srcX, 0, srcW, srcH, dstX, dstY, halfW, fullH);
+        ctx.restore();
+      }
+
+      /* Click crack impact rings */
+      for (var iri = 0; iri < impactRings.length; iri += 1) {
+        var ring = impactRings[iri];
+        var rt = Math.min(1, ring.age / ring.dur);
+        var rr = 6 + rt * ring.maxR;
+        ctx.save();
+        ctx.strokeStyle = ring.severe ? palette.bad : palette.warn;
+        ctx.globalAlpha = (1 - rt) * 0.9;
+        ctx.lineWidth = ring.severe ? 1.8 : 1.3;
+        strokeBox(ctx, ring.x - rr + camX, ring.y - rr * 0.72 + camY, rr * 2, rr * 1.44);
+        ctx.restore();
+      }
+
+      /* Short-circuit electric arcs across split fissures */
+      for (var ari = 0; ari < arcs.length; ari += 1) {
+        var arc = arcs[ari];
+        var aa = Math.max(0, 1 - arc.age / arc.dur);
+        ctx.save();
+        ctx.strokeStyle = arc.hot ? palette.warn : palette.inkStrong;
+        ctx.globalAlpha = aa * 0.95;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(arc.x1 + camX, arc.y1 + camY);
+        ctx.lineTo(arc.mx + camX, arc.my + camY);
+        ctx.lineTo(arc.x2 + camX, arc.y2 + camY);
+        ctx.stroke();
+        ctx.fillStyle = palette.warn;
+        ctx.fillRect(arc.mx - 1.5 + camX, arc.my - 1.5 + camY, 3, 3);
+        ctx.restore();
+      }
+
+      /* Explosion shockwaves & bursts */
+      for (var exi = 0; exi < explosions.length; exi += 1) {
+        var exp = explosions[exi];
+        var et = Math.min(1, exp.age / exp.dur);
+        var rad = 14 + et * 64;
+        var ea = Math.max(0, 1 - et);
+        ctx.save();
+        ctx.strokeStyle = et < 0.35 ? palette.warn : palette.bad;
+        ctx.globalAlpha = ea * 0.92;
+        ctx.lineWidth = 2.2 * (1 - et * 0.6);
+        strokeBox(ctx, exp.x - rad + camX, exp.y - rad * 0.72 + camY, rad * 2, rad * 1.44);
+        ctx.beginPath();
+        for (var ray = 0; ray < 8; ray += 1) {
+          var ra = (ray / 8) * Math.PI * 2;
+          ctx.moveTo(exp.x + Math.cos(ra) * (rad * 0.45) + camX, exp.y + Math.sin(ra) * (rad * 0.38) + camY);
+          ctx.lineTo(exp.x + Math.cos(ra) * (rad * 1.12) + camX, exp.y + Math.sin(ra) * (rad * 0.92) + camY);
+        }
+        ctx.stroke();
+        if (et < 0.28) {
+          ctx.fillStyle = palette.warn;
+          ctx.globalAlpha = (1 - et / 0.28) * 0.85;
+          ctx.fillRect(exp.x - 18 + camX, exp.y - 14 + camY, 36, 28);
+        }
+        ctx.restore();
+      }
+
+      /* Flying server debris and smoke squares */
+      var toneMap = { accent: palette.accent, bad: palette.bad, warn: palette.warn, muted: palette.inkMuted, ink: palette.inkStrong };
+      for (var dbi = 0; dbi < debris.length; dbi += 1) {
+        var chunk = debris[dbi];
+        var da = Math.max(0, chunk.life / chunk.max);
+        ctx.fillStyle = toneMap[chunk.tone] || palette.inkStrong;
+        ctx.globalAlpha = chunk.smoke ? da * 0.45 : da * 0.95;
+        ctx.fillRect(chunk.x + camX, chunk.y + camY, chunk.w, chunk.h);
+      }
+      ctx.globalAlpha = 1;
+
+      /* Overload sparks and rising heat smoke */
       for (var si = 0; si < sparks.length; si += 1) {
         var sp = sparks[si];
         var sa = Math.max(0, sp.life / sp.max);
         ctx.fillStyle = sp.isRed ? palette.bad : palette.warn;
         ctx.globalAlpha = sa * 0.9;
-        ctx.fillRect(sp.x, sp.y, sp.isRed ? 3 : 2, sp.isRed ? 5 : 2);
+        ctx.fillRect(sp.x + camX, sp.y + camY, sp.isRed ? 3 : 2, sp.isRed ? 5 : 2);
       }
       ctx.globalAlpha = 1;
 
       /* Dropped and timed-out request X markers at proxy load-balancer wall */
       for (var di = 0; di < drops.length; di += 1) {
         var dr = drops[di];
-        drawBurstCross(ctx, dr.x, dr.y, 4.5, palette.bad, Math.max(0, dr.life / dr.max));
+        drawBurstCross(ctx, dr.x + camX, dr.y + camY, 4.5, palette.bad, Math.max(0, dr.life / dr.max));
+      }
+
+      /* Small halftone technicians replacing blown servers */
+      for (var ti = 0; ti < technicians.length; ti += 1) {
+        var tech = technicians[ti];
+        var drawX = tech.x + camX;
+        var drawY = tech.y + camY;
+        ctx.fillStyle = palette.outline;
+        ctx.globalAlpha = 0.65;
+        ctx.fillRect(drawX - 8, drawY - 1, 16, 3);
+        ctx.globalAlpha = 1;
+
+        var bank = null;
+        var idx = 0;
+        if (techSprites) {
+          if (tech.phase === 'walkIn') {
+            bank = techSprites.carry;
+            idx = Math.floor(tech.walkPhase) % bank.length;
+          } else if (tech.phase === 'install') {
+            bank = techSprites.install;
+            idx = Math.floor(tech.timer * 10) % bank.length;
+          } else if (tech.phase === 'bow') {
+            bank = techSprites.bow;
+            idx = tech.timer < 0.09 ? 0
+              : (tech.timer < 0.16 ? 1
+              : (tech.timer < 0.39 ? 2
+              : (tech.timer < 0.46 ? 1 : 0)));
+          } else {
+            bank = techSprites.walk;
+            idx = Math.floor(tech.walkPhase) % bank.length;
+          }
+        }
+        var sprite = bank && bank[idx];
+        if (sprite) {
+          ctx.drawImage(sprite, drawX - TECH_W * 0.5, drawY - TECH_H + 4, TECH_W, TECH_H);
+        } else {
+          ctx.fillStyle = palette.inkStrong;
+          ctx.fillRect(drawX - 4, drawY - 24, 8, 24);
+          ctx.fillStyle = palette.accent;
+          ctx.fillRect(drawX - 5, drawY - 27, 10, 4);
+        }
+      }
+
+      /* Floating -1k$ replacement cost popups */
+      for (var pi = 0; pi < popups.length; pi += 1) {
+        var pop = popups[pi];
+        var pt = Math.min(1, pop.age / pop.dur);
+        var lift = (1 - Math.pow(1 - pt, 2)) * 28;
+        var py = Math.max(26, pop.y - lift);
+        var pa = pt < 0.6 ? 1 : Math.max(0, 1 - (pt - 0.6) / 0.4);
+        ctx.save();
+        ctx.globalAlpha = pa;
+        ctx.fillStyle = palette.bg;
+        ctx.fillRect(pop.x - 27, py - 11, 54, 20);
+        ctx.strokeStyle = palette.bad;
+        ctx.lineWidth = 1.25;
+        strokeBox(ctx, pop.x - 27, py - 11, 54, 20);
+        ctx.font = '700 12px ' + palette.mono;
+        ctx.fillStyle = palette.bad;
+        ctx.fillText(pop.text, pop.x - 14, py + 3.5);
+        ctx.restore();
+        if (pt < 0.28) {
+          var gl = 1 - pt / 0.28;
+          drawStarPulse(ctx, pop.x - 33, py - 3, 4.2, palette.warn, gl);
+          drawStarPulse(ctx, pop.x + 33, py - 1, 4.2, palette.accent, gl);
+        }
       }
 
       /* Minimal inline canvas captions */
@@ -640,6 +1815,10 @@
         ctx.fillStyle = palette.good;
         ctx.fillText('200 OK', W - 64, 22);
         ctx.restore();
+      }
+      if (replacedCount > 0) {
+        ctx.fillStyle = palette.bad;
+        ctx.fillText('COST -' + replacedCount + 'k$', W - 104, H - 10);
       }
 
       ctx.restore();
@@ -681,6 +1860,26 @@
       onReplay: function () {
         playSfx('toggle');
         reset();
+      },
+      onReducedMotion: function () {
+        debris = [];
+        impactRings = [];
+        arcs = [];
+        blastHalves = [];
+        explosions = [];
+        technicians = [];
+        shakeTime = 0;
+        for (var ri = 0; ri < racks.length; ri += 1) {
+          if (racks[ri].state !== 'intact') {
+            completeReplacement(racks[ri]);
+          } else {
+            racks[ri].recoil = 0;
+            racks[ri].crackAnim = 1;
+            racks[ri].flash = 0;
+            racks[ri].installFlash = 0;
+          }
+        }
+        render();
       },
     };
   }
@@ -1630,9 +2829,14 @@
   if (reducedMql && typeof reducedMql.addEventListener === 'function') {
     reducedMql.addEventListener('change', function (e) {
       reducedMotion = Boolean(e.matches);
-      if (reducedMotion && rafId && typeof window.cancelAnimationFrame === 'function') {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
+      if (reducedMotion) {
+        if (rafId && typeof window.cancelAnimationFrame === 'function') {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        for (var i = 0; i < sims.length; i += 1) {
+          if (typeof sims[i].onReducedMotion === 'function') sims[i].onReducedMotion();
+        }
       } else {
         startLoop();
       }

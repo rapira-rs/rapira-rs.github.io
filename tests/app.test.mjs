@@ -2083,6 +2083,7 @@ test('home-sim server click cracks, explodes, dispatches technician replacement 
   const sfx = [];
   const texts = [];
   const assignedColors = [];
+  const invalidAlphas = [];
   const drawCalls = [];
   const crossXs = [];
   let offscreenCount = 0;
@@ -2091,7 +2092,12 @@ test('home-sim server click cracks, explodes, dispatches technician replacement 
     let curMoveX = null;
     let curMoveY = null;
     return {
-      _fill: '', _stroke: '', lineWidth: 1, globalAlpha: 1, font: '',
+      _fill: '', _stroke: '', _alpha: 1, lineWidth: 1, font: '',
+      set globalAlpha(v) {
+        this._alpha = v;
+        if (typeof v !== 'number' || Number.isNaN(v) || v < 0 || v > 1) invalidAlphas.push(v);
+      },
+      get globalAlpha() { return this._alpha; },
       set fillStyle(v) { this._fill = v; assignedColors.push(String(v)); },
       get fillStyle() { return this._fill; },
       set strokeStyle(v) { this._stroke = v; assignedColors.push(String(v)); },
@@ -2246,6 +2252,7 @@ test('home-sim server click cracks, explodes, dispatches technician replacement 
   assert.equal(sawCost, true, 'running cost counter displays COST -1k$');
   assert.match(h.liveStatus.textContent, /-1k\$/, 'screen reader status announces -1k$ replacement');
   assert.ok(assignedColors.every((c) => !c.includes('light-dark(')), 'never assigns raw light-dark() strings across main or offscreen canvases');
+  assert.deepEqual(invalidAlphas, [], 'every globalAlpha assignment stays within [0, 1]');
 
   // Newly installed server can be clicked and cracked again
   const beforeReclick = sfx.length;

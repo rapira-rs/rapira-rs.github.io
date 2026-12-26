@@ -1438,7 +1438,7 @@
             ctx.globalAlpha = (isActive ? 1 : (0.55 + 0.45 * sapiWeight)) * (0.3 + 0.7 * ease);
             ctx.drawImage(newPlate, baseBx + slideX, baseBy, bladeW, bladeH);
             ctx.restore();
-            drawStarPulse(ctx, baseBx + bladeW - 12, rk.cy - 4 + camY, 4.5, palette.good, 0.4 + 0.5 * Math.sin(time * 28));
+            drawStarPulse(ctx, baseBx + bladeW - 12, rk.cy - 4 + camY, 4.5, palette.good, 0.5 + 0.4 * Math.sin(time * 28));
           }
           continue;
         }

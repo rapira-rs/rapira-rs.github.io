@@ -1,4 +1,5 @@
-headline = "PHP application server in Rust."
+headline = "A postmodern PHP application server."
+byline = "Created by the RoadRunner maintainers"
 summary = "Embeds ZTS PHP directly over the C ABI on a Tokio and hyper runtime. One binary, zero external proxy."
 primary_cta = "Get started"
 primary_cta_url = "/docs/intro/"

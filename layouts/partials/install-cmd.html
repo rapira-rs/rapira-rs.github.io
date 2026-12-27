@@ -1,0 +1,31 @@
+{{- $tokens := split (trim . " \t\r\n") " " -}}
+{{- $afterPipe := true -}}
+{{- $justCmd := false -}}
+{{- $emitted := 0 -}}
+{{- range $tokens -}}
+  {{- $tok := trim . " \t" -}}
+  {{- if not $tok -}}{{- continue -}}{{- end -}}
+  {{- if gt $emitted 0 }} {{ end -}}
+  {{- $emitted = add $emitted 1 -}}
+  {{- $wasCmd := $justCmd -}}
+  {{- $justCmd = false -}}
+  {{- if eq $tok "|" -}}
+    <span class="o">|</span>
+    {{- $afterPipe = true -}}
+  {{- else if $afterPipe -}}
+    <span class="nb">{{ $tok }}</span>
+    {{- $afterPipe = false -}}
+    {{- $justCmd = true -}}
+  {{- else if and $wasCmd (not (hasPrefix $tok "-")) (not (strings.Contains $tok "/")) (not (strings.Contains $tok ":")) -}}
+    <span class="k">{{ $tok }}</span>
+  {{- else if hasPrefix $tok "-" -}}
+    <span class="na">{{ $tok }}</span>
+  {{- else if findRE `^[0-9]+:[0-9]+$` $tok -}}
+    {{- $parts := split $tok ":" -}}
+    <span class="m">{{ index $parts 0 }}</span><span class="p">:</span><span class="m">{{ index $parts 1 }}</span>
+  {{- else if and (hasPrefix $tok "\"") (hasSuffix $tok "\"") (strings.Contains $tok "$PWD") -}}
+    <span class="s">{{ replace (htmlEscape $tok) "$PWD" `<span class="nv">$PWD</span>` | safeHTML }}</span>
+  {{- else -}}
+    <span class="s">{{ $tok }}</span>
+  {{- end -}}
+{{- end -}}

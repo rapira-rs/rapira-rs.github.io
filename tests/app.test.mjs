@@ -2044,17 +2044,29 @@ test('kaching preloads /audio/kaching.mp3 lazily when enabled, caches buffer, sk
 
   // HTTP 404 falls back to procedural Web Audio synthesis without refetching on later hits
   let failFetches = 0;
+  let failArrayBuffers = 0;
+  const failPlayed = [];
   const hFail = createHarness({ stored: { 'rapira-sfx': 'on' } });
-  attachDecodedAudio(hFail);
-  hFail.win.fetch = () => { failFetches += 1; return Promise.resolve({ ok: false, status: 404 }); };
+  attachDecodedAudio(hFail, (buf) => failPlayed.push(buf));
+  hFail.win.fetch = () => {
+    failFetches += 1;
+    return Promise.resolve({
+      ok: false,
+      status: 404,
+      arrayBuffer: () => { failArrayBuffers += 1; return Promise.resolve(new ArrayBuffer(16)); },
+    });
+  };
   hFail.run(APP_JS);
   hFail.win.rapiraSfx.play('kaching');
   await new Promise((r) => setImmediate(r));
-  assert.ok(hFail.audioEvents.length > 0, 'HTTP 404 sample fetch falls back to procedural kaching synthesis');
+  assert.equal(failArrayBuffers, 0, 'HTTP 404 response stops at !res.ok before calling arrayBuffer()');
+  assert.equal(failPlayed.length, 0, 'HTTP 404 response never plays decoded buffer');
+  assert.ok(hFail.audioEvents.some((e) => e.type === 'osc'), 'HTTP 404 sample fetch falls back to procedural kaching synthesis');
   hFail.win.rapiraSfx.play('crack');
   hFail.win.rapiraSfx.play('kaching');
   await new Promise((r) => setImmediate(r));
   assert.equal(failFetches, 1, 'failed /audio/kaching.mp3 fetch does not retry on later clicks');
+  assert.equal(failPlayed.length, 0, 'later kaching clicks after HTTP 404 never play decoded buffer');
 
   // decodeAudioData rejection enters catch, falls back cleanly, and does not retry
   let decFetches = 0;
@@ -2070,7 +2082,7 @@ test('kaching preloads /audio/kaching.mp3 lazily when enabled, caches buffer, sk
   hDecFail.run(APP_JS);
   hDecFail.win.rapiraSfx.play('kaching');
   await new Promise((r) => setImmediate(r));
-  assert.ok(hDecFail.audioEvents.length > 0, 'decodeAudioData rejection falls back to procedural synthesis');
+  assert.ok(hDecFail.audioEvents.some((e) => e.type === 'osc'), 'decodeAudioData rejection falls back to procedural synthesis');
   hDecFail.win.rapiraSfx.play('boom');
   hDecFail.win.rapiraSfx.play('kaching');
   await new Promise((r) => setImmediate(r));

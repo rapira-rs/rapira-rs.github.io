@@ -8,6 +8,20 @@
     <p class="post-meta tabular">{{ .Date.Format "2006-01-02" }} · {{ .Params.author | default "Rapira Team" }} · {{ $mins }} min read</p>
     {{ partial "tag-list.html" .Params.tags }}
   </header>
+  {{- with .Params.image }}
+  {{- $lightCfg := false -}}
+  {{- if fileExists (printf "static%s" .) }}{{- $lightCfg = imageConfig (printf "static%s" .) -}}{{- end -}}
+  <figure class="blog-cover">
+    {{- if $.Params.imageDark }}
+    {{- $darkCfg := false -}}
+    {{- if fileExists (printf "static%s" $.Params.imageDark) }}{{- $darkCfg = imageConfig (printf "static%s" $.Params.imageDark) -}}{{- end -}}
+    <img class="theme-img-light" src="{{ . }}" alt="{{ $.Title }}"{{ with $lightCfg }} width="{{ .Width }}" height="{{ .Height }}"{{ end }} decoding="async">
+    <img class="theme-img-dark" src="{{ $.Params.imageDark }}" alt="{{ $.Title }}"{{ with $darkCfg }} width="{{ .Width }}" height="{{ .Height }}"{{ end }} decoding="async">
+    {{- else }}
+    <img src="{{ . }}" alt="{{ $.Title }}"{{ with $lightCfg }} width="{{ .Width }}" height="{{ .Height }}"{{ end }} decoding="async">
+    {{- end }}
+  </figure>
+  {{- end }}
   <div class="prose">
     {{ .Content }}
   </div>

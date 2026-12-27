@@ -149,7 +149,7 @@ test('banned remnants (Buhta, GA, legacy themes, IBM Plex Sans, FrankenPHP on ho
     if (rel === 'index.html' || rel.startsWith('docs/')) {
       assert.ok(!lower.includes('frankenphp'), `found frankenphp in ${rel}`);
     }
-    if (rel === 'index.html' || rel.startsWith('blog/')) {
+    if (rel === 'index.html' || rel === 'blog/index.html') {
       assert.ok(!lower.includes('blog-cover'), `found blog-cover in ${rel}`);
     }
   }
@@ -257,6 +257,13 @@ class HomeParser(HTMLParser):
         super().__init__()
         self.div_stack = []
         self.in_docker_code = False
+        self.in_h1 = False
+        self.in_byline = False
+        self.in_install_code = False
+        self.h1_chunks = []
+        self.byline_chunks = []
+        self.install_cmds = []
+        self.cur_install = None
         self.dispatcher_chunks = []
         self.docker_chunks = []
         self.scripts = []
@@ -266,20 +273,50 @@ class HomeParser(HTMLParser):
         classes = set(m.get('class', '').split())
         if tag == 'input' and m.get('id') == 'search-input':
             self.search_input = m
+        elif tag == 'h1' and 'home-title' in classes:
+            self.in_h1 = True
+        elif tag == 'p' and 'home-byline' in classes:
+            self.in_byline = True
         elif tag == 'div':
             parent_disp = self.div_stack[-1][0] if self.div_stack else False
             parent_dock = self.div_stack[-1][1] if self.div_stack else False
             self.div_stack.append((parent_disp or ('m-dispatcher' in classes), parent_dock or (m.get('data-tab-label') == 'Docker')))
+        elif tag == 'code' and 'install-cmd' in classes:
+            self.in_install_code = True
+            self.cur_install = {'chroma': 'chroma' in classes, 'spans': 0, 'chunks': []}
+            if self.div_stack and self.div_stack[-1][1]:
+                self.in_docker_code = True
+        elif tag == 'span' and self.in_install_code and self.cur_install is not None:
+            if classes:
+                self.cur_install['spans'] += 1
         elif tag == 'code' and self.div_stack and self.div_stack[-1][1]:
             self.in_docker_code = True
         elif tag == 'script' and (m.get('src') or '').startswith('/js/home-sim.min.'):
             self.scripts.append({k.lower(): v for k, v in attrs})
     def handle_endtag(self, tag):
-        if tag == 'code':
+        if tag == 'h1':
+            self.in_h1 = False
+        elif tag == 'p':
+            self.in_byline = False
+        elif tag == 'code':
+            if self.in_install_code and self.cur_install is not None:
+                self.install_cmds.append({
+                    'chroma': self.cur_install['chroma'],
+                    'spans': self.cur_install['spans'],
+                    'text': ''.join(self.cur_install['chunks']),
+                })
+                self.cur_install = None
+                self.in_install_code = False
             self.in_docker_code = False
         elif tag == 'div' and self.div_stack:
             self.div_stack.pop()
     def handle_data(self, data):
+        if self.in_h1:
+            self.h1_chunks.append(data)
+        if self.in_byline:
+            self.byline_chunks.append(data)
+        if self.in_install_code and self.cur_install is not None:
+            self.cur_install['chunks'].append(data)
         if self.div_stack and self.div_stack[-1][0]:
             self.dispatcher_chunks.append(data)
         if self.in_docker_code:
@@ -289,6 +326,9 @@ p = HomeParser()
 with open(sys.argv[1], 'r', encoding='utf-8') as fh:
     p.feed(fh.read())
 print(json.dumps({
+    'h1': ''.join(p.h1_chunks).strip(),
+    'byline': ''.join(p.byline_chunks).strip(),
+    'installCmds': p.install_cmds,
     'dispatcher': ''.join(p.dispatcher_chunks),
     'docker': ''.join(p.docker_chunks).strip(),
     'scripts': p.scripts,
@@ -296,6 +336,15 @@ print(json.dumps({
 }))
 `;
   const parsedHome = JSON.parse(runPython(['-c', pyHome, join(PUBLIC, 'index.html')]));
+  assert.equal(parsedHome.h1, 'A postmodern PHP application server.');
+  assert.ok(!parsedHome.h1.toLowerCase().includes('rust'), 'hero h1 must not mention Rust');
+  assert.ok(parsedHome.byline.includes('Created by the RoadRunner maintainers'), `missing hero byline: ${parsedHome.byline}`);
+  assert.equal(parsedHome.installCmds.length, 4, 'expected 4 highlighted install commands');
+  for (const cmd of parsedHome.installCmds) {
+    assert.equal(cmd.chroma, true, `install cmd must have chroma class: ${cmd.text}`);
+    assert.ok(cmd.spans >= 3, `install cmd must contain syntax highlight spans: ${cmd.text}`);
+    assert.equal(cmd.text, cmd.text.trim(), `install cmd must have no leading/trailing whitespace: ${JSON.stringify(cmd.text)}`);
+  }
   assert.ok(parsedHome.searchInput, 'expected #search-input in index.html');
   assert.equal(parsedHome.searchInput.type, 'text', '#search-input must use type="text" for combobox role');
   assert.equal(parsedHome.searchInput.enterkeyhint, 'search');
@@ -429,6 +478,83 @@ test('compiled CSS omits cross-document view transitions and active font-weight 
     }
     assert.ok(matches >= 1, `expected at least 1 rule matching ${variants.join(' or ')}`);
   }
+});
+
+test('blog article pages render cover pictures with light/dark theme variants and valid assets', () => {
+  const py = `
+import json, os, sys
+from html.parser import HTMLParser
+
+pub = sys.argv[1]
+blog_dir = os.path.join(pub, 'blog')
+articles = []
+errors = []
+
+class CoverParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.in_article = False
+        self.in_cover = False
+        self.imgs = []
+    def handle_starttag(self, tag, attrs):
+        m = {k.lower(): (v or '') for k, v in attrs}
+        classes = set(m.get('class', '').split())
+        if tag == 'article':
+            self.in_article = True
+        elif tag == 'figure' and self.in_article and 'blog-cover' in classes:
+            self.in_cover = True
+        elif tag == 'img' and self.in_cover:
+            self.imgs.append({
+                'src': m.get('src', ''),
+                'classes': sorted(classes),
+                'alt': m.get('alt', ''),
+                'width': m.get('width', ''),
+                'height': m.get('height', ''),
+            })
+    def handle_endtag(self, tag):
+        if tag == 'figure' and self.in_cover:
+            self.in_cover = False
+        elif tag == 'article':
+            self.in_article = False
+
+for entry in sorted(os.listdir(blog_dir)):
+    idx = os.path.join(blog_dir, entry, 'index.html')
+    if not os.path.isfile(idx):
+        continue
+    p = CoverParser()
+    with open(idx, 'r', encoding='utf-8') as fh:
+        p.feed(fh.read())
+    articles.append({'slug': entry, 'imgs': p.imgs})
+    if not p.imgs:
+        errors.append(f"blog/{entry}: missing .blog-cover <img> inside <article>")
+    for img in p.imgs:
+        if not img['src'].startswith('/blog/'):
+            errors.append(f"blog/{entry}: unexpected cover src {img['src']}")
+        elif not os.path.isfile(os.path.join(pub, img['src'].lstrip('/'))):
+            errors.append(f"blog/{entry}: missing cover file {img['src']}")
+        if not img['alt'].strip():
+            errors.append(f"blog/{entry}: empty alt on cover image")
+        if not (img['width'].isdigit() and int(img['width']) > 0 and img['height'].isdigit() and int(img['height']) > 0):
+            errors.append(f"blog/{entry}: missing numeric width/height on cover image")
+
+print(json.dumps({'articles': articles, 'errors': errors}))
+`;
+  const res = JSON.parse(runPython(['-c', py, PUBLIC]));
+  assert.ok(res.articles.length >= 11, `expected >=11 blog articles, found ${res.articles.length}`);
+  assert.deepEqual(res.errors, [], `blog cover errors:\n${res.errors.join('\n')}`);
+  const bySlug = new Map(res.articles.map((a) => [a.slug, a.imgs]));
+  for (const dual of ['homebrew-tap', 'laravel-rust-benchmark', 'make-it-faster-the-correct-way', 'rapira-pack', 'why-opentelemetry']) {
+    const imgs = bySlug.get(dual) || [];
+    assert.equal(imgs.length, 2, `${dual} must render light and dark cover images`);
+    assert.ok(imgs.some((i) => i.classes.includes('theme-img-light')), `${dual} missing .theme-img-light`);
+    assert.ok(imgs.some((i) => i.classes.includes('theme-img-dark')), `${dual} missing .theme-img-dark`);
+  }
+  const single = bySlug.get('hello') || [];
+  assert.equal(single.length, 1, 'hello post renders one cover image');
+  const cssFiles = walkFiles(join(PUBLIC, 'css'), (f) => f.endsWith('.css'));
+  const css = readFileSync(cssFiles[0], 'utf8');
+  assert.ok(css.includes('.blog-cover'), 'compiled CSS must style .blog-cover');
+  assert.ok(css.includes('.theme-img-dark'), 'compiled CSS must style .theme-img-dark');
 });
 
 test('header, mobile nav, and footer use fixed shell-wide width and preload condensed font', () => {

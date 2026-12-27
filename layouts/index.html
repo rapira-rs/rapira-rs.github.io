@@ -28,24 +28,26 @@
   <section class="band band-first">
     <p class="band-label"><span class="live-dot" aria-hidden="true"></span><span>Rapira · <span class="tabular">{{ $release }}</span></span></p>
     <h1 class="home-title">{{ $home.headline }}</h1>
+    <p class="home-byline">{{ $home.byline }} <span class="home-heart" aria-hidden="true">&#x2665;&#xFE0E;</span></p>
     <p class="home-summary">{{ $home.summary }}</p>
 
     <div class="install-bar" data-install-bar>
       <div class="install-tabs" role="tablist" aria-label="Install method"></div>
       <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.homebrew_label }}">
-        <code class="install-cmd">{{ $home.install.homebrew_cmd }}</code>
+        <code class="install-cmd chroma">{{ partial "install-cmd.html" $home.install.homebrew_cmd }}</code>
         <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
       </div>
       <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.linux_label }}" hidden>
-        <code class="install-cmd">curl -LO {{ $staticURL }}</code>
+        {{- $linuxCmd := printf "curl -LO %s" $staticURL -}}
+        <code class="install-cmd chroma">{{ partial "install-cmd.html" $linuxCmd }}</code>
         <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
       </div>
       <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.docker_label }}" hidden>
-        <code class="install-cmd">{{ $home.install.docker_cmd }}</code>
+        <code class="install-cmd chroma">{{ partial "install-cmd.html" $home.install.docker_cmd }}</code>
         <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
       </div>
       <div class="install-panel" role="tabpanel" data-tab-label="{{ $home.install.windows_label }}" hidden>
-        <code class="install-cmd">{{ $home.install.windows_cmd }}</code>
+        <code class="install-cmd chroma">{{ partial "install-cmd.html" $home.install.windows_cmd }}</code>
         <button type="button" class="inline-action" data-copy-code data-label="Copy" data-copied="Copied">Copy</button>
       </div>
     </div>

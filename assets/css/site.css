@@ -3540,12 +3540,10 @@ h4:hover .heading-anchor,
     break-inside: avoid;
   }
 
-  :root[data-theme="dark"] .blog-cover .theme-img-light,
   :root:not([data-theme="light"]) .blog-cover .theme-img-light {
     display: block;
   }
 
-  :root[data-theme="dark"] .blog-cover .theme-img-dark,
   :root:not([data-theme="light"]) .blog-cover .theme-img-dark {
     display: none;
   }

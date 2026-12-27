@@ -1322,6 +1322,26 @@
       if (p.x > rack.cx + 30) p.served = true;
     }
 
+    var WALL_X = 278;
+    var SAPI_QUEUE_CFG = {
+      minVx: 18, drag: 0.86, wobbleFreq: 24, wobbleAmp: 90,
+      minQueue: 0.16, releaseRate: 2.2, hotOnly: true, dropChance: 0.55,
+      passVxBase: 140, passVxSpan: 90,
+      onDrop: function (pt) { drops.push({ x: WALL_X - 4, y: pt.y, life: 0.42, max: 0.42 }); },
+    };
+    var OUTAGE_QUEUE_CFG = {
+      minVx: 20, drag: 0.85, wobbleFreq: 26, wobbleAmp: 95,
+      minQueue: 0.12, releaseRate: 3.8, hotOnly: false, dropChance: 0.72,
+      passVxBase: 155, passVxSpan: 50,
+      onDrop: function (pt) { spawn500Error(WALL_X - 4, pt.y, true); },
+    };
+    var DEGRADED_QUEUE_CFG = {
+      minVx: 52, drag: 0.91, wobbleFreq: 22, wobbleAmp: 65,
+      minQueue: 0.09, releaseRate: 4.5, hotOnly: true, dropChance: 0.38,
+      passVxBase: 165, passVxSpan: 55,
+      onDrop: function (pt) { spawn500Error(WALL_X - 4, pt.y, false); },
+    };
+
     function stepProxyQueue(p, idx, dt, cfg) {
       p.queued += dt;
       p.vx = Math.max(cfg.minVx, p.vx * cfg.drag);
@@ -1376,7 +1396,6 @@
         }
       }
 
-      var wallX = 278;
       var sapiWeight = 1 - blend;
       var topActive = null;
       var botActive = null;
@@ -1386,35 +1405,16 @@
         botActive = swap ? activeRacks[0] : activeRacks[1];
       }
 
-      var sapiQueueCfg = {
-        minVx: 18, drag: 0.86, wobbleFreq: 24, wobbleAmp: 90,
-        minQueue: 0.16, releaseRate: 2.2, hotOnly: true, dropChance: 0.55,
-        passVxBase: 140, passVxSpan: 90,
-        onDrop: function (pt) { drops.push({ x: wallX - 4, y: pt.y, life: 0.42, max: 0.42 }); },
-      };
-      var outageQueueCfg = {
-        minVx: 20, drag: 0.85, wobbleFreq: 26, wobbleAmp: 95,
-        minQueue: 0.12, releaseRate: 3.8, hotOnly: false, dropChance: 0.72,
-        passVxBase: 155, passVxSpan: 50,
-        onDrop: function (pt) { spawn500Error(wallX - 4, pt.y, true); },
-      };
-      var degradedQueueCfg = {
-        minVx: 52, drag: 0.91, wobbleFreq: 22, wobbleAmp: 65,
-        minQueue: 0.09, releaseRate: 4.5, hotOnly: true, dropChance: 0.38,
-        passVxBase: 165, passVxSpan: 55,
-        onDrop: function (pt) { spawn500Error(wallX - 4, pt.y, false); },
-      };
-
       for (var i = 0; i < particles.length; i += 1) {
         var p = particles[i];
-        if (p.x < wallX - 18) {
+        if (p.x < WALL_X - 18) {
           /* Identical pre-proxy approach in both modes. */
           p.vx = INCOMING_VX;
           p.vy = 0;
         } else if (sapiWeight > 0.45 && !p.passed) {
           /* SAPI choke wall congestion and timeout drops */
-          if (p.x <= wallX + 6) {
-            if (stepProxyQueue(p, i, dt, sapiQueueCfg)) {
+          if (p.x <= WALL_X + 6) {
+            if (stepProxyQueue(p, i, dt, SAPI_QUEUE_CFG)) {
               particles.splice(i, 1);
               i -= 1;
               continue;
@@ -1425,8 +1425,8 @@
         } else if (mode === 'rapira' && activeCount === 0) {
           /* Outage: all Rapira servers destroyed -> proxy congestion and 500 errors */
           p.failed = true;
-          if (!p.passed && p.x <= wallX + 10) {
-            if (stepProxyQueue(p, i, dt, outageQueueCfg)) {
+          if (!p.passed && p.x <= WALL_X + 10) {
+            if (stepProxyQueue(p, i, dt, OUTAGE_QUEUE_CFG)) {
               particles.splice(i, 1);
               i -= 1;
               continue;
@@ -1445,8 +1445,8 @@
           /* Degraded: < 2 Rapira servers -> slight proxy queueing and occasional 500 errors */
           var survivor = activeRacks[0];
           p.failed = false;
-          if (!p.passed && p.x <= wallX + 8) {
-            if (stepProxyQueue(p, i, dt, degradedQueueCfg)) {
+          if (!p.passed && p.x <= WALL_X + 8) {
+            if (stepProxyQueue(p, i, dt, DEGRADED_QUEUE_CFG)) {
               particles.splice(i, 1);
               i -= 1;
               continue;
@@ -1592,7 +1592,7 @@
           });
         } else if (activeCount === 0) {
           sparks.push({
-            x: 278 + (Math.random() - 0.5) * 16,
+            x: WALL_X + (Math.random() - 0.5) * 16,
             y: 44 + Math.random() * (H - 88),
             vx: (Math.random() - 0.5) * 42,
             vy: -28 - Math.random() * 42,
@@ -1983,7 +1983,13 @@
       }
     }
 
+    var FAILOVER_POPUP_STYLE = { width: 62, height: 16, minY: 24, lift: 16, hold: 0.55, maxAlpha: 1, lineW: 1, fontPx: 10, colorKey: 'good', textDx: -24, textDy: 2.5 };
+    var ERROR_POPUP_STYLE = { width: 28, height: 14, minY: 26, lift: 18, hold: 0.5, maxAlpha: 0.94, lineW: 1, fontPx: 10, colorKey: 'bad', textDx: -9, textDy: 2.5 };
+    var COST_POPUP_STYLE = { width: 54, height: 20, minY: 26, lift: 28, hold: 0.6, maxAlpha: 1, lineW: 1.25, fontPx: 12, colorKey: 'bad', textDx: -14, textDy: 3.5, sparkle: true };
+
     function drawPopupList(list, style) {
+      if (!list.length) return;
+      var color = palette[style.colorKey];
       for (var i = 0; i < list.length; i += 1) {
         var item = list[i];
         var t = Math.min(1, item.age / item.dur);
@@ -1993,11 +1999,11 @@
         ctx.globalAlpha = clamp01(alpha);
         ctx.fillStyle = palette.bg;
         ctx.fillRect(item.x - style.width * 0.5, py - style.height * 0.5 - 1, style.width, style.height);
-        ctx.strokeStyle = style.color;
+        ctx.strokeStyle = color;
         ctx.lineWidth = style.lineW;
         ctx.strokeRect(item.x - style.width * 0.5, py - style.height * 0.5 - 1, style.width, style.height);
         ctx.font = '700 ' + style.fontPx + 'px ' + palette.mono;
-        ctx.fillStyle = style.color;
+        ctx.fillStyle = color;
         ctx.fillText(item.text, item.x + style.textDx, py + style.textDy);
         ctx.restore();
         if (style.sparkle && t < 0.28) {
@@ -2009,9 +2015,9 @@
     }
 
     function drawPopups() {
-      drawPopupList(failoverPopups, { width: 62, height: 16, minY: 24, lift: 16, hold: 0.55, maxAlpha: 1, lineW: 1, fontPx: 10, color: palette.good, textDx: -24, textDy: 2.5 });
-      drawPopupList(errorPopups, { width: 28, height: 14, minY: 26, lift: 18, hold: 0.5, maxAlpha: 0.94, lineW: 1, fontPx: 10, color: palette.bad, textDx: -9, textDy: 2.5 });
-      drawPopupList(popups, { width: 54, height: 20, minY: 26, lift: 28, hold: 0.6, maxAlpha: 1, lineW: 1.25, fontPx: 12, color: palette.bad, textDx: -14, textDy: 3.5, sparkle: true });
+      drawPopupList(failoverPopups, FAILOVER_POPUP_STYLE);
+      drawPopupList(errorPopups, ERROR_POPUP_STYLE);
+      drawPopupList(popups, COST_POPUP_STYLE);
     }
 
     function render() {
@@ -2349,26 +2355,27 @@
     var fFootY = isHit ? 40.4 : (40.4 - Math.max(0, cs) * 1.4);
     var bFootX = isHit ? 31.8 : (26.8 - sn * 4.4);
     var bFootY = isHit ? 40.4 : (40.4 - Math.max(0, -cs) * 1.4);
-    var fHipX = 21.8;
-    var bHipX = 27.2;
-    var fKneeX = (fHipX + fFootX) * 0.5 - 1.2;
-    var fKneeY = (hipY + fFootY) * 0.5 - 0.4;
-    var bKneeX = (bHipX + bFootX) * 0.5 - 0.6;
-    var bKneeY = (hipY + bFootY) * 0.5 - 0.4;
+    var frontLeg = {
+      hipX: 21.8, kneeX: (21.8 + fFootX) * 0.5 - 1.2, kneeY: (hipY + fFootY) * 0.5 - 0.4,
+      footX: fFootX, footY: fFootY, isFront: true,
+    };
+    var backLeg = {
+      hipX: 27.2, kneeX: (27.2 + bFootX) * 0.5 - 0.6, kneeY: (hipY + bFootY) * 0.5 - 0.4,
+      footX: bFootX, footY: bFootY, isFront: false,
+    };
 
-    var uShX = 19.6 + ox * 0.45;
-    var uShY = 18.4 + bob;
-    var uElbX = isHit ? 14.8 : (14.0 + sn * 0.6);
-    var uElbY = isHit ? 17.4 : (17.6 + bob - cs * 0.45);
-    var uWrX = isHit ? 10.6 : (9.2 + sn * 0.9);
-    var uWrY = isHit ? 14.2 : (17.5 + bob - cs * 0.6);
-
-    var nShX = 25.0 + ox * 0.45;
-    var nShY = 20.2 + bob;
-    var nElbX = isHit ? 22.8 : (20.2 - sn * 0.5);
-    var nElbY = isHit ? 25.2 : (24.2 + bob + cs * 0.45);
-    var nWrX = isHit ? 14.6 : (13.2 - sn * 0.8);
-    var nWrY = isHit ? 23.2 : (22.6 + bob + cs * 0.55);
+    var farArm = {
+      shX: 19.6 + ox * 0.45, shY: 18.4 + bob,
+      elbX: isHit ? 14.8 : (14.0 + sn * 0.6), elbY: isHit ? 17.4 : (17.6 + bob - cs * 0.45),
+      wrX: isHit ? 10.6 : (9.2 + sn * 0.9), wrY: isHit ? 14.2 : (17.5 + bob - cs * 0.6),
+      isNear: false,
+    };
+    var nearArm = {
+      shX: 25.0 + ox * 0.45, shY: 20.2 + bob,
+      elbX: isHit ? 22.8 : (20.2 - sn * 0.5), elbY: isHit ? 25.2 : (24.2 + bob + cs * 0.45),
+      wrX: isHit ? 14.6 : (13.2 - sn * 0.8), wrY: isHit ? 23.2 : (22.6 + bob + cs * 0.55),
+      isNear: true,
+    };
 
     var tb = isHit ? 0 : cs * 0.45;
     var trunkPts = isHit
@@ -2393,13 +2400,16 @@
         : { lum: 0, color: palette.inkStrong, cap: 1 };
     }
 
-    function sampleHand(px, py, wx, wy, mode, isNear) {
+    function sampleHand(px, py, arm) {
+      var wx = arm.wrX;
+      var wy = arm.wrY;
+      var isNear = arm.isNear;
       var inWrist = distToSegment(px, py, wx + 0.8, wy, wx - 0.8, wy + 0.1) < (isNear ? 1.0 : 0.92);
       var palmX = wx - 1.2;
-      var palmY = wy + (mode === 'brace' ? -0.2 : 0.35);
+      var palmY = wy + (isHit ? -0.2 : 0.35);
       var inPalm = Math.hypot((px - palmX) * 0.9, (py - palmY) * 1.15) < (isNear ? 1.2 : 1.1);
       var fTop, fMid, thumb;
-      if (mode === 'brace') {
+      if (isHit) {
         fTop = distToSegment(px, py, palmX - 0.5, palmY - 0.5, palmX - 2.0, palmY - 1.5) < 0.55;
         fMid = distToSegment(px, py, palmX - 0.7, palmY + 0.3, palmX - 2.3, palmY + 0.2) < 0.55;
         thumb = distToSegment(px, py, palmX + 0.2, palmY - 0.6, palmX + 0.1, palmY - 1.9) < 0.52;
@@ -2419,31 +2429,32 @@
       };
     }
 
-    function sampleLegBoot(px, py, hipX, kneeX, kneeY, footX, footY, isFront) {
+    function sampleLegBoot(px, py, leg) {
       var res = null;
+      var isFront = leg.isFront;
       var legD = Math.min(
-        distToSegment(px, py, hipX, hipY, kneeX, kneeY),
-        distToSegment(px, py, kneeX, kneeY, footX, footY)
+        distToSegment(px, py, leg.hipX, hipY, leg.kneeX, leg.kneeY),
+        distToSegment(px, py, leg.kneeX, leg.kneeY, leg.footX, leg.footY)
       );
-      if (legD < (isFront ? 2.6 : 2.45) && py >= hipY - 0.8 && py <= footY + (isFront ? 0.3 : 0.4)) {
-        if (isFront && Math.hypot(px - (kneeX - 0.8), py - kneeY) < 1.3) {
+      if (legD < (isFront ? 2.6 : 2.45) && py >= hipY - 0.8 && py <= leg.footY + (isFront ? 0.3 : 0.4)) {
+        if (isFront && Math.hypot(px - (leg.kneeX - 0.8), py - leg.kneeY) < 1.3) {
           res = { lum: 0.92, color: palette.sage, cap: skinCap };
         } else {
           res = {
-            lum: isFront ? (px < kneeX + 0.6 ? 0.90 : 0.66) : (px < kneeX ? 0.56 : 0.40),
+            lum: isFront ? (px < leg.kneeX + 0.6 ? 0.90 : 0.66) : (px < leg.kneeX ? 0.56 : 0.40),
             color: palette.slate,
             cap: isFront ? coatCap : (palette.isLight ? 0.68 : 0.72),
           };
         }
       }
-      var bootL = footX - (isFront ? 5.4 : 5.0);
-      var bootR = footX + (isFront ? 2.2 : 2.4);
-      if (py >= footY - 1.0 && py <= footY + (isFront ? 2.9 : 2.8) && px >= bootL && px <= bootR) {
-        var inArch = py >= footY + 1.8 && px >= footX - (isFront ? 1.4 : 1.1) && px <= footX + (isFront ? 0.3 : 0.4);
+      var bootL = leg.footX - (isFront ? 5.4 : 5.0);
+      var bootR = leg.footX + (isFront ? 2.2 : 2.4);
+      if (py >= leg.footY - 1.0 && py <= leg.footY + (isFront ? 2.9 : 2.8) && px >= bootL && px <= bootR) {
+        var inArch = py >= leg.footY + 1.8 && px >= leg.footX - (isFront ? 1.4 : 1.1) && px <= leg.footX + (isFront ? 0.3 : 0.4);
         if (!inArch) {
-          var isSole = py >= footY + 1.3;
-          var isBuckle = isFront && px >= footX - 2.5 && px <= footX - 0.8 && py >= footY - 0.4 && py <= footY + 0.7;
-          var isToe = isFront && px <= footX - 3.3 && py >= footY && py < footY + 1.3;
+          var isSole = py >= leg.footY + 1.3;
+          var isBuckle = isFront && px >= leg.footX - 2.5 && px <= leg.footX - 0.8 && py >= leg.footY - 0.4 && py <= leg.footY + 0.7;
+          var isToe = isFront && px <= leg.footX - 3.3 && py >= leg.footY && py < leg.footY + 1.3;
           if (isBuckle) {
             res = { lum: 0.98, color: palette.warn, cap: 0.96 };
           } else {
@@ -2458,24 +2469,25 @@
       return res;
     }
 
-    function sampleArm(px, py, shX, shY, elbX, elbY, wrX, wrY, isNear) {
-      var res = sampleHand(px, py, wrX, wrY, isHit ? 'brace' : 'shamble', isNear);
+    function sampleArm(px, py, arm) {
+      var isNear = arm.isNear;
+      var res = sampleHand(px, py, arm);
       var armD = Math.min(
-        distToSegment(px, py, shX, shY, elbX, elbY),
-        distToSegment(px, py, elbX, elbY, wrX + (isNear ? 0.9 : 0.8), wrY)
+        distToSegment(px, py, arm.shX, arm.shY, arm.elbX, arm.elbY),
+        distToSegment(px, py, arm.elbX, arm.elbY, arm.wrX + (isNear ? 0.9 : 0.8), arm.wrY)
       );
-      if (isNear && armD >= 1.68 && armD < 2.25 && px >= wrX + 1.0 && px <= shX + 1.5 && py >= shY) {
+      if (isNear && armD >= 1.68 && armD < 2.25 && px >= arm.wrX + 1.0 && px <= arm.shX + 1.5 && py >= arm.shY) {
         return darkRecess(0.76, 0.75);
       }
-      if (armD < (isNear ? 1.68 : 1.55) && px >= wrX + 0.2) {
-        var onRim = px <= wrX + (isNear ? 1.5 : 1.4);
+      if (armD < (isNear ? 1.68 : 1.55) && px >= arm.wrX + 0.2) {
+        var onRim = px <= arm.wrX + (isNear ? 1.5 : 1.4);
         if (onRim) {
           res = { lum: isNear ? 0.74 : 0.56, color: darkTone, cap: isNear ? 0.90 : 0.78 };
-        } else if (isNear && Math.hypot(px - elbX, py - (elbY - 0.5)) < 0.75) {
+        } else if (isNear && Math.hypot(px - arm.elbX, py - (arm.elbY - 0.5)) < 0.75) {
           res = { lum: 0.50, color: darkTone, cap: 0.84 };
         } else {
           res = {
-            lum: isNear ? (py < elbY ? 0.96 : 0.76) : (py < elbY ? 0.64 : 0.46),
+            lum: isNear ? (py < arm.elbY ? 0.96 : 0.76) : (py < arm.elbY ? 0.64 : 0.46),
             color: palette.slate,
             cap: isNear ? coatCap : 0.78,
           };
@@ -2616,14 +2628,14 @@
       var offset = (r % 2 === 1) ? pitch * 0.5 : 0;
       for (var col = 0; col < cols; col += 1) {
         var px = col * pitch + offset + pitch * 0.5;
-        var hit = sampleLegBoot(px, py, bHipX, bKneeX, bKneeY, bFootX, bFootY, false);
-        hit = sampleArm(px, py, uShX, uShY, uElbX, uElbY, uWrX, uWrY, false) || hit;
-        hit = sampleLegBoot(px, py, fHipX, fKneeX, fKneeY, fFootX, fFootY, true) || hit;
+        var hit = sampleLegBoot(px, py, backLeg);
+        hit = sampleArm(px, py, farArm) || hit;
+        hit = sampleLegBoot(px, py, frontLeg) || hit;
         hit = sampleCoat(px, py) || hit;
         hit = sampleNeckAndBolts(px, py) || hit;
         hit = sampleHead(px, py) || hit;
         hit = sampleTrunk(px, py) || hit;
-        hit = sampleArm(px, py, nShX, nShY, nElbX, nElbY, nWrX, nWrY, true) || hit;
+        hit = sampleArm(px, py, nearArm) || hit;
         if (!hit || hit.lum <= 0.04) continue;
         var j = 1 + hash2(col, r, isHit ? 89 : (71 + idx * 5)) * 0.10;
         var v = clamp01(hit.lum * j);

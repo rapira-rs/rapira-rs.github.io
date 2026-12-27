@@ -2404,7 +2404,13 @@ test('home-sim Rapira failover turns on standby on live destroy, ignores standby
   }
 
   let offId = 0;
+  let rngState = 1337;
+  const seededRandom = () => {
+    rngState = (Math.imul(rngState, 1664525) + 1013904223) >>> 0;
+    return rngState / 4294967296;
+  };
   const h = createHarness({ reducedMotion: false });
+  h.win.Math = Object.assign(Object.create(Math), { random: seededRandom });
   h.win.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
   h.win.cancelAnimationFrame = () => { rafCb = null; };
   h.win.rapiraSfx = { play(name) { sfx.push(name); } };
@@ -2510,6 +2516,7 @@ test('home-sim Rapira failover turns on standby on live destroy, ignores standby
     assert.ok(texts.includes('2 ACTIVE · 3 STANDBY'), 'readout updates to 2 ACTIVE · 3 STANDBY');
     assert.ok(texts.includes('200 OK'), 'status remains 200 OK on standby destroy');
     assert.ok(!texts.includes('500 ERR') && !texts.includes('500'), 'standby destroy emits no 500 errors');
+    assert.ok(!texts.includes('FAILOVER'), 'standby destroy does not trigger FAILOVER popup');
   }
   assert.equal(dropCrosses.length, 0, 'standby destroy drops zero requests');
   assert.equal(centerXsDuringStandbyBlast.size, 1, 'live servers do not shake when a standby server is destroyed');
@@ -2521,13 +2528,18 @@ test('home-sim Rapira failover turns on standby on live destroy, ignores standby
   replayBtn.click();
   dropCrosses.length = 0;
   destroyAt(616, 96);
-  stepFrames(5);
+  let sawFailoverPopup = false;
+  for (let i = 0; i < 5; i += 1) {
+    stepFrames(1);
+    if (texts.includes('FAILOVER')) sawFailoverPopup = true;
+  }
   const activeAfterFailover = rackDraws.filter((d) => d.id === activePlateId);
   assert.equal(activeAfterFailover.length, 2, 'a standby server immediately turns on to keep 2 active servers');
   assert.ok(
     activeAfterFailover.some((d) => Math.abs(d.dx - (438 - 57)) < 4 || Math.abs(d.dx - (794 - 57)) < 4),
     'outer standby slot is now rendered with the active server plate',
   );
+  assert.equal(sawFailoverPopup, true, 'live destroy displays FAILOVER popup on activated standby');
   assert.ok(texts.includes('2 ACTIVE · 3 STANDBY'), 'live destroy failover shows 2 ACTIVE · 3 STANDBY');
   assert.ok(texts.includes('200 OK'), 'live destroy failover maintains 200 OK');
   assert.ok(!texts.includes('500 ERR') && !texts.includes('500'), 'live destroy failover emits no 500 errors');
@@ -2542,19 +2554,20 @@ test('home-sim Rapira failover turns on standby on live destroy, ignores standby
   assert.ok(texts.includes('200 OK'), '2 active racks with 0 standby still return 200 OK');
   assert.match(copy.textContent, /with 0 on standby\./, '0-standby HUD uses clean wording');
 
-  // 3) Destroying 5 servers (leaving < 2, i.e., 1 intact) causes shaking and a little 500 errors
+  // 3) Destroying 5 servers (leaving < 2, i.e., 1 intact) causes sustained shaking and 500 errors after blast shake decays
   replayBtn.click();
-  dropCrosses.length = 0;
   const targets5 = [
     [438, 96], [438, 204], [616, 96], [616, 204], [794, 96],
   ];
   for (const [tx, ty] of targets5) destroyAt(tx, ty);
+  stepFrames(8);
+  dropCrosses.length = 0;
 
   let saw500TextOneLeft = false;
   let saw500ErrHeaderOneLeft = false;
   let sawOneActiveReadout = false;
   const survivorPositions = new Set();
-  for (let i = 0; i < 45; i += 1) {
+  for (let i = 0; i < 40; i += 1) {
     stepFrames(1);
     if (texts.includes('500')) saw500TextOneLeft = true;
     if (texts.includes('500 ERR')) saw500ErrHeaderOneLeft = true;
@@ -2566,27 +2579,30 @@ test('home-sim Rapira failover turns on standby on live destroy, ignores standby
   assert.equal(saw500ErrHeaderOneLeft, true, 'leaving < 2 servers switches status to 500 ERR');
   assert.equal(saw500TextOneLeft, true, 'leaving < 2 servers emits floating 500 error markers');
   assert.ok(dropCrosses.length > 0, 'leaving < 2 servers drops failing requests');
-  assert.ok(survivorPositions.size >= 5, `surviving single server must shake like SAPI, got ${survivorPositions.size} positions`);
+  assert.ok(survivorPositions.size >= 5, `surviving single server must shake after blast decays, got ${survivorPositions.size} positions`);
   assert.equal(hudNodes.textContent, '1 node');
   assert.equal(hudQueue.textContent, '500 errors');
   assert.equal(stamp.textContent, 'DEGRADED');
 
-  // 4) Destroying the 6th server (all 0 remaining) triggers outage 500 errors and proxy shaking
+  // 4) Destroying all 6 servers from a clean reset triggers fresh outage 500 errors and sustained proxy shaking
+  replayBtn.click();
+  for (const [tx, ty] of [...targets5, [794, 204]]) destroyAt(tx, ty);
+  stepFrames(8);
   dropCrosses.length = 0;
-  destroyAt(794, 204);
+
   let sawZeroActive = false;
   let saw500AllDown = false;
   const wallPositions = new Set();
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 36; i += 1) {
     stepFrames(1);
     if (texts.includes('0 ACTIVE · 0 STANDBY')) sawZeroActive = true;
     if (texts.includes('500')) saw500AllDown = true;
     for (const wd of wallDraws) wallPositions.add(`${wd.dx.toFixed(2)}:${wd.dy.toFixed(2)}`);
   }
   assert.equal(sawZeroActive, true, 'all servers destroyed displays 0 ACTIVE · 0 STANDBY');
-  assert.equal(saw500AllDown, true, 'all servers destroyed emits 500 errors');
+  assert.equal(saw500AllDown, true, 'all servers destroyed emits fresh 500 errors');
   assert.ok(dropCrosses.length > 0, 'all servers destroyed drops requests');
-  assert.ok(wallPositions.size >= 4, `all servers destroyed shakes proxy/stage, got ${wallPositions.size} positions`);
+  assert.ok(wallPositions.size >= 4, `all servers destroyed shakes proxy after blast decays, got ${wallPositions.size} positions`);
   assert.equal(hudNodes.textContent, '0 nodes');
   assert.equal(stamp.textContent, 'OUTAGE');
 
@@ -2600,18 +2616,36 @@ test('home-sim Rapira failover turns on standby on live destroy, ignores standby
     }
   }
   assert.equal(recovered, true, 'fleet recovers to 200 OK and CALM once 2 nodes return');
+
+  // 5) Dynamic prefers-reduced-motion during Rapira outage recovers immediately to 200 OK and CALM
+  replayBtn.click();
+  for (const [tx, ty] of [...targets5, [794, 204]]) destroyAt(tx, ty);
+  stepFrames(12);
+  assert.equal(stamp.textContent, 'OUTAGE');
+  texts.length = 0;
+  h.triggerMedia('(prefers-reduced-motion: reduce)', true);
+  assert.ok(texts.includes('200 OK'), 'reduced-motion recovery in Rapira restores 200 OK');
+  assert.ok(!texts.includes('500') && !texts.includes('FAILOVER'), 'reduced-motion recovery clears 500 and FAILOVER popups');
+  assert.equal(stamp.textContent, 'CALM', 'reduced-motion recovery restores CALM stamp');
+  assert.equal(hudNodes.textContent, '2 nodes', 'reduced-motion recovery restores 2 active nodes in HUD');
+  h.triggerMedia('(prefers-reduced-motion: reduce)', false);
+
   assert.ok(assignedColors.every((c) => !c.includes('light-dark(')), 'no unresolved light-dark() tokens');
   assert.deepEqual(invalidAlphas, [], 'all globalAlpha values stay in [0, 1]');
 });
 
-test('home-sim mode-lanes bakes higher-detail zombie sprites in both light and dark themes', () => {
+test('home-sim mode-lanes bakes distinct zombie poses, cycles shamble and hit frames, and caches rebakes by palette', () => {
   const noop = () => {};
   for (const theme of ['dark', 'light']) {
     const offscreens = [];
     const invalidAlphas = [];
     const assignedColors = [];
-    const h = createHarness({ reducedMotion: true });
+    const mainDraws = [];
+    let rafCb = null;
+    const h = createHarness({ reducedMotion: false });
     h.root.dataset.theme = theme;
+    h.win.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
+    h.win.cancelAnimationFrame = () => { rafCb = null; };
     h.win.getComputedStyle = () => ({
       getPropertyValue(name) {
         if (name === '--bg-subtle') return 'light-dark(#dedcd6, #181714)';
@@ -2630,7 +2664,7 @@ test('home-sim mode-lanes bakes higher-detail zombie sprites in both light and d
     h.doc.createElement = (tag) => {
       const el = origCreate(tag);
       if (tag === 'canvas') {
-        const rec = { el, dots: 0, colors: new Set(), trunkDots: 0 };
+        const rec = { el, dots: 0, colors: new Set(), trunkDots: 0, coords: [] };
         offscreens.push(rec);
         el.getContext = () => ({
           _fill: '', _stroke: '', _alpha: 1, lineWidth: 1, font: '',
@@ -2648,6 +2682,7 @@ test('home-sim mode-lanes bakes higher-detail zombie sprites in both light and d
           fillRect(x, y) {
             rec.dots += 1;
             rec.colors.add(this._fill);
+            rec.coords.push(`${x.toFixed(1)},${y.toFixed(1)},${this._fill}`);
             if (x >= 6 && x <= 17 && y >= 4 && y <= 15.5) rec.trunkDots += 1;
           },
         });
@@ -2658,7 +2693,7 @@ test('home-sim mode-lanes bakes higher-detail zombie sprites in both light and d
     const fig = h.doc.createElement('figure');
     fig.setAttribute('data-figure', 'home-modes');
     fig.setAttribute('data-sim', 'mode-lanes');
-    fig.setAttribute('data-mode', 'dispatcher');
+    fig.setAttribute('data-mode', 'classic');
     const canvas = h.doc.createElement('canvas');
     canvas.getContext = () => ({
       _fill: '', _stroke: '', _alpha: 1, lineWidth: 1, font: '',
@@ -2672,7 +2707,8 @@ test('home-sim mode-lanes bakes higher-detail zombie sprites in both light and d
       set strokeStyle(v) { this._stroke = v; assignedColors.push(String(v)); },
       get strokeStyle() { return this._stroke; },
       save: noop, restore: noop, scale: noop, beginPath: noop, moveTo: noop, lineTo: noop,
-      stroke: noop, strokeRect: noop, fillRect: noop, drawImage: noop, setLineDash: noop, fillText: noop,
+      stroke: noop, strokeRect: noop, fillRect: noop, setLineDash: noop, fillText: noop,
+      drawImage(img) { mainDraws.push(img); },
     });
     fig.appendChild(canvas);
     h.body.appendChild(fig);
@@ -2680,12 +2716,43 @@ test('home-sim mode-lanes bakes higher-detail zombie sprites in both light and d
     h.run(HOME_SIM_JS);
 
     const zombieCanvases = offscreens.filter((o) => o.el !== canvas && o.el.width >= 88 && o.el.height >= 84 && o.el.width <= 120 && o.el.height <= 120);
-    assert.ok(zombieCanvases.length >= 5, `${theme}: expected 5 higher-resolution zombie sprites (4 shamble + 1 hit), found ${zombieCanvases.length}`);
+    assert.equal(zombieCanvases.length, 5, `${theme}: expected 5 zombie sprites (4 shamble + 1 hit), found ${zombieCanvases.length}`);
+    const fingerprints = new Set();
     for (const zc of zombieCanvases) {
       assert.ok(zc.dots >= 400, `${theme}: expected detailed halftone zombie with >=400 dots, got ${zc.dots}`);
       assert.ok(zc.colors.size >= 4, `${theme}: expected zombie sprite to use >=4 distinct palette colors, got ${zc.colors.size}`);
       assert.ok(zc.trunkDots >= 18, `${theme}: expected zombie trunk dots in front of face (>=18), got ${zc.trunkDots}`);
+      fingerprints.add(zc.coords.join(';'));
     }
+    assert.equal(fingerprints.size, 5, `${theme}: all 4 shamble frames and hit frame must render distinct pixel poses`);
+
+    // Step animation frames to verify all 4 shamble sprites and the hit sprite are drawn
+    const drawnZombies = new Set();
+    const zombieSet = new Set(zombieCanvases.map((z) => z.el));
+    let simMs = 0;
+    for (let f = 1; f <= 80; f += 1) {
+      mainDraws.length = 0;
+      simMs += 40;
+      const next = rafCb;
+      rafCb = null;
+      assert.ok(next, `${theme}: mode-lanes rAF keeps scheduling`);
+      next(simMs);
+      for (const img of mainDraws) {
+        if (zombieSet.has(img)) drawnZombies.add(img);
+      }
+    }
+    assert.equal(drawnZombies.size, 5, `${theme}: live loop must draw all 4 shamble frames and the hit sprite`);
+
+    // Unchanged theme on pageshow and theme-change reuses cached sprites; theme flip rebakes
+    const offBeforeUnchanged = offscreens.length;
+    h.win.dispatchEvent({ type: 'pageshow' });
+    h.win.dispatchEvent({ type: 'rapira:theme-change' });
+    assert.equal(offscreens.length, offBeforeUnchanged, `${theme}: unchanged palette reuses cached sprites`);
+
+    h.root.dataset.theme = theme === 'dark' ? 'light' : 'dark';
+    h.win.dispatchEvent({ type: 'rapira:theme-change' });
+    assert.equal(offscreens.length, offBeforeUnchanged + 7, `${theme}: theme switch rebakes 2 warriors + 5 zombies`);
+
     assert.ok(assignedColors.every((c) => !c.includes('light-dark(')), `${theme}: no raw light-dark() strings`);
     assert.deepEqual(invalidAlphas, [], `${theme}: all globalAlpha assignments stay in [0, 1]`);
   }

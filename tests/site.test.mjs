@@ -345,6 +345,20 @@ print(json.dumps({
     assert.ok(cmd.spans >= 3, `install cmd must contain syntax highlight spans: ${cmd.text}`);
     assert.equal(cmd.text, cmd.text.trim(), `install cmd must have no leading/trailing whitespace: ${JSON.stringify(cmd.text)}`);
   }
+  const homeTomlRaw = readFileSync(resolve('data/home.toml'), 'utf8');
+  const readTomlStr = (key) => {
+    const m = homeTomlRaw.match(new RegExp(`^${key}\\s*=\\s*("(?:[^"\\\\]|\\\\.)*")\\s*$`, 'm'));
+    assert.ok(m, `missing ${key} in data/home.toml`);
+    return JSON.parse(m[1]);
+  };
+  assert.equal(parsedHome.installCmds[0].text, readTomlStr('homebrew_cmd'), 'Homebrew install text must match data/home.toml');
+  assert.match(
+    parsedHome.installCmds[1].text,
+    /^curl -LO https:\/\/github\.com\/rapira-rs\/rapira\/releases\/download\/\S+-linux-x86_64-static\.tar\.gz$/,
+    `Linux static install text malformed: ${parsedHome.installCmds[1].text}`,
+  );
+  assert.equal(parsedHome.installCmds[2].text, readTomlStr('docker_cmd'), 'Docker install text must match data/home.toml');
+  assert.equal(parsedHome.installCmds[3].text, readTomlStr('windows_cmd'), 'Windows install text must match data/home.toml');
   assert.ok(parsedHome.searchInput, 'expected #search-input in index.html');
   assert.equal(parsedHome.searchInput.type, 'text', '#search-input must use type="text" for combobox role');
   assert.equal(parsedHome.searchInput.enterkeyhint, 'search');
@@ -486,9 +500,29 @@ import json, os, sys
 from html.parser import HTMLParser
 
 pub = sys.argv[1]
+src_blog = sys.argv[2]
 blog_dir = os.path.join(pub, 'blog')
 articles = []
+expected = {}
 errors = []
+
+for name in sorted(os.listdir(src_blog)):
+    if not name.endswith('.md') or name == '_index.md':
+        continue
+    slug = name[:-3]
+    meta = {}
+    with open(os.path.join(src_blog, name), 'r', encoding='utf-8') as fh:
+        lines = fh.read().splitlines()
+    if lines and lines[0].strip() == '---':
+        for line in lines[1:]:
+            if line.strip() == '---':
+                break
+            if ':' in line:
+                k, v = line.split(':', 1)
+                k = k.strip()
+                if k in ('image', 'imageDark'):
+                    meta[k] = v.strip().strip('"').strip("'")
+    expected[slug] = meta
 
 class CoverParser(HTMLParser):
     def __init__(self):
@@ -517,40 +551,52 @@ class CoverParser(HTMLParser):
         elif tag == 'article':
             self.in_article = False
 
-for entry in sorted(os.listdir(blog_dir)):
-    idx = os.path.join(blog_dir, entry, 'index.html')
+for slug, meta in sorted(expected.items()):
+    idx = os.path.join(blog_dir, slug, 'index.html')
     if not os.path.isfile(idx):
+        errors.append(f"blog/{slug}: missing rendered index.html")
         continue
     p = CoverParser()
     with open(idx, 'r', encoding='utf-8') as fh:
         p.feed(fh.read())
-    articles.append({'slug': entry, 'imgs': p.imgs})
-    if not p.imgs:
-        errors.append(f"blog/{entry}: missing .blog-cover <img> inside <article>")
+    articles.append({'slug': slug, 'imgs': p.imgs})
+    if not meta.get('image'):
+        if p.imgs:
+            errors.append(f"blog/{slug}: unexpected cover image when frontmatter omits image")
+        continue
     for img in p.imgs:
         if not img['src'].startswith('/blog/'):
-            errors.append(f"blog/{entry}: unexpected cover src {img['src']}")
+            errors.append(f"blog/{slug}: unexpected cover src {img['src']}")
         elif not os.path.isfile(os.path.join(pub, img['src'].lstrip('/'))):
-            errors.append(f"blog/{entry}: missing cover file {img['src']}")
+            errors.append(f"blog/{slug}: missing cover file {img['src']}")
         if not img['alt'].strip():
-            errors.append(f"blog/{entry}: empty alt on cover image")
+            errors.append(f"blog/{slug}: empty alt on cover image")
         if not (img['width'].isdigit() and int(img['width']) > 0 and img['height'].isdigit() and int(img['height']) > 0):
-            errors.append(f"blog/{entry}: missing numeric width/height on cover image")
+            errors.append(f"blog/{slug}: missing numeric width/height on cover image")
+    if meta.get('imageDark'):
+        if len(p.imgs) != 2:
+            errors.append(f"blog/{slug}: expected 2 cover images, found {len(p.imgs)}")
+        else:
+            light = [i for i in p.imgs if 'theme-img-light' in i['classes']]
+            dark = [i for i in p.imgs if 'theme-img-dark' in i['classes']]
+            if len(light) != 1 or light[0]['src'] != meta['image']:
+                errors.append(f"blog/{slug}: light cover mismatch ({light} vs {meta['image']})")
+            if len(dark) != 1 or dark[0]['src'] != meta['imageDark']:
+                errors.append(f"blog/{slug}: dark cover mismatch ({dark} vs {meta['imageDark']})")
+    else:
+        if len(p.imgs) != 1:
+            errors.append(f"blog/{slug}: expected 1 cover image, found {len(p.imgs)}")
+        else:
+            if p.imgs[0]['src'] != meta['image']:
+                errors.append(f"blog/{slug}: cover src mismatch ({p.imgs[0]['src']} vs {meta['image']})")
+            if 'theme-img-light' in p.imgs[0]['classes'] or 'theme-img-dark' in p.imgs[0]['classes']:
+                errors.append(f"blog/{slug}: single cover must omit theme-hiding classes ({p.imgs[0]['classes']})")
 
 print(json.dumps({'articles': articles, 'errors': errors}))
 `;
-  const res = JSON.parse(runPython(['-c', py, PUBLIC]));
+  const res = JSON.parse(runPython(['-c', py, PUBLIC, resolve('content/blog')]));
   assert.ok(res.articles.length >= 11, `expected >=11 blog articles, found ${res.articles.length}`);
   assert.deepEqual(res.errors, [], `blog cover errors:\n${res.errors.join('\n')}`);
-  const bySlug = new Map(res.articles.map((a) => [a.slug, a.imgs]));
-  for (const dual of ['homebrew-tap', 'laravel-rust-benchmark', 'make-it-faster-the-correct-way', 'rapira-pack', 'why-opentelemetry']) {
-    const imgs = bySlug.get(dual) || [];
-    assert.equal(imgs.length, 2, `${dual} must render light and dark cover images`);
-    assert.ok(imgs.some((i) => i.classes.includes('theme-img-light')), `${dual} missing .theme-img-light`);
-    assert.ok(imgs.some((i) => i.classes.includes('theme-img-dark')), `${dual} missing .theme-img-dark`);
-  }
-  const single = bySlug.get('hello') || [];
-  assert.equal(single.length, 1, 'hello post renders one cover image');
   const cssFiles = walkFiles(join(PUBLIC, 'css'), (f) => f.endsWith('.css'));
   const css = readFileSync(cssFiles[0], 'utf8');
   assert.ok(css.includes('.blog-cover'), 'compiled CSS must style .blog-cover');

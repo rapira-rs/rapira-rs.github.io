@@ -2918,6 +2918,11 @@ h4:hover .heading-anchor,
 
 .sim-canvas-load {
   aspect-ratio: 960 / 296;
+  touch-action: manipulation;
+}
+
+.sim-canvas-load.is-rack-hover {
+  cursor: pointer;
 }
 
 .sim-canvas-modes {

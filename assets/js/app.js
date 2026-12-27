@@ -159,11 +159,15 @@
     }
   });
 
-  /* Procedural Web Audio SFX */
+  /* Procedural Web Audio SFX and CC0 1.0 cash-register foley (Freesound 184438 by CapsLok) */
+  var KACHING_URL = '/audio/kaching.mp3';
   var soundEnabled = storageGet(SFX_KEY) === 'on';
   var audioCtx = null;
   var masterGain = null;
   var noiseBuffer = null;
+  var kachingBuffer = null;
+  var kachingLoading = null;
+  var kachingFailed = false;
   var lastTickAt = 0;
   var unlockAttached = false;
 
@@ -206,7 +210,7 @@
         masterGain.gain.value = MASTER_GAIN;
         masterGain.connect(comp);
         comp.connect(audioCtx.destination);
-        var len = Math.floor(audioCtx.sampleRate * 0.12);
+        var len = Math.floor(audioCtx.sampleRate * 0.5);
         noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
         var data = noiseBuffer.getChannelData(0);
         for (var i = 0; i < len; i += 1) {
@@ -252,11 +256,11 @@
     src.stop(t + dur);
   }
 
-  function playSineSweep(t, startFreq, endFreq, dur, peak) {
+  function playSineSweep(t, startFreq, endFreq, dur, peak, waveType) {
     var ctx = audioCtx;
     if (!ctx || !masterGain) return;
     var osc = ctx.createOscillator();
-    osc.type = 'sine';
+    osc.type = waveType || 'sine';
     osc.frequency.setValueAtTime(startFreq, t);
     osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
     var gain = ctx.createGain();
@@ -297,7 +301,99 @@
     } else if (name === 'rise') {
       playSineSweep(t, 330, 520, 0.14, 0.13);
       playNoiseBurst(t, 5200, 2.0, 0.05, 0.06, 'bandpass');
+    } else if (name === 'crack') {
+      loadKaching(ctx);
+      /* Heavy chassis impact, metal tear, and fracture snap */
+      playSineSweep(t, 280, 44, 0.12, 1.3, 'triangle');
+      playSineSweep(t, 860, 115, 0.10, 0.9, 'sawtooth');
+      playSineSweep(t + 0.012, 1920, 380, 0.06, 0.55, 'square');
+      playNoiseBurst(t, 1400, 0.65, 0.09, 1.4, 'lowpass');
+      playNoiseBurst(t + 0.005, 3000, 0.95, 0.08, 1.3, 'bandpass');
+      playNoiseBurst(t + 0.03, 5000, 1.4, 0.065, 1.1, 'bandpass');
+      playNoiseBurst(t + 0.054, 7600, 1.8, 0.05, 0.7, 'bandpass');
+    } else if (name === 'boom') {
+      loadKaching(ctx);
+      /* Low-frequency blast drop, wide explosion noise, and debris bursts */
+      playSineSweep(t, 210, 24, 0.44, 1.2, 'triangle');
+      playSineSweep(t, 480, 42, 0.26, 0.7, 'sawtooth');
+      playNoiseBurst(t, 720, 0.65, 0.46, 1.2, 'lowpass');
+      playNoiseBurst(t + 0.01, 2400, 0.95, 0.20, 0.95, 'bandpass');
+      playNoiseBurst(t + 0.055, 5200, 1.5, 0.15, 0.6, 'bandpass');
+    } else if (name === 'kaching') {
+      if (kachingBuffer) {
+        playDecodedBuffer(ctx, kachingBuffer, 1.15);
+      } else if (canFetchKaching(ctx)) {
+        loadKaching(ctx).then(function (buf) {
+          if (!soundEnabled || ctx.state !== 'running') return;
+          if (buf) playDecodedBuffer(ctx, buf, 1.15);
+          else playKachingFallback(ctx.currentTime);
+        });
+      } else {
+        playKachingFallback(t);
+      }
     }
+  }
+
+  function canFetchKaching(ctx) {
+    return !kachingFailed && typeof window.fetch === 'function' && typeof ctx.decodeAudioData === 'function';
+  }
+
+  function loadKaching(ctx) {
+    if (kachingBuffer) return Promise.resolve(kachingBuffer);
+    if (kachingLoading) return kachingLoading;
+    if (!canFetchKaching(ctx)) return Promise.resolve(null);
+    kachingLoading = window.fetch(KACHING_URL).then(function (res) {
+      if (!res || !res.ok) return null;
+      return res.arrayBuffer();
+    }).then(function (ab) {
+      if (!ab) return null;
+      return ctx.decodeAudioData(ab);
+    }).then(function (decoded) {
+      if (decoded) kachingBuffer = decoded;
+      else kachingFailed = true;
+      kachingLoading = null;
+      return kachingBuffer;
+    }).catch(function () {
+      kachingFailed = true;
+      kachingLoading = null;
+      return null;
+    });
+    return kachingLoading;
+  }
+
+  function playDecodedBuffer(ctx, buf, peak) {
+    if (!masterGain) return;
+    var src = ctx.createBufferSource();
+    src.buffer = buf;
+    var gain = ctx.createGain();
+    gain.gain.setValueAtTime(peak, ctx.currentTime);
+    src.connect(gain);
+    gain.connect(masterGain);
+    src.start(ctx.currentTime);
+  }
+
+  function playKachingFallback(t) {
+    playNoiseBurst(t, 1650, 1.6, 0.022, 0.78, 'bandpass');
+    playNoiseBurst(t + 0.004, 4200, 2.2, 0.018, 0.62, 'bandpass');
+    playNoiseBurst(t + 0.042, 2600, 1.4, 0.042, 0.72, 'bandpass');
+    playNoiseBurst(t + 0.072, 5400, 2.0, 0.052, 0.65, 'highpass');
+    playNoiseBurst(t + 0.105, 1900, 1.2, 0.028, 0.85, 'bandpass');
+    playSineSweep(t + 0.088, 5420, 5405, 0.14, 0.10);
+    playSineSweep(t + 0.088, 9120, 9090, 0.09, 0.055);
+    playSineSweep(t + 0.112, 6180, 6160, 0.15, 0.11);
+    playSineSweep(t + 0.112, 10240, 10200, 0.09, 0.055);
+    playNoiseBurst(t + 0.128, 8600, 2.6, 0.018, 0.52, 'bandpass');
+    playSineSweep(t + 0.128, 2637, 2634, 1.22, 0.34);
+    playSineSweep(t + 0.128, 2644, 2640, 1.15, 0.19);
+    playSineSweep(t + 0.128, 5274, 5266, 0.58, 0.12);
+    playSineSweep(t + 0.128, 7280, 7260, 0.28, 0.065);
+    playSineSweep(t + 0.128, 7911, 7892, 0.22, 0.045);
+    playSineSweep(t + 0.158, 4860, 4848, 0.17, 0.095);
+    playSineSweep(t + 0.158, 8320, 8295, 0.10, 0.05);
+    playSineSweep(t + 0.205, 6540, 6525, 0.16, 0.085);
+    playSineSweep(t + 0.205, 10680, 10640, 0.09, 0.045);
+    playSineSweep(t + 0.265, 5690, 5678, 0.15, 0.07);
+    playSineSweep(t + 0.33, 6220, 6208, 0.14, 0.05);
   }
 
   window.rapiraSfx = {

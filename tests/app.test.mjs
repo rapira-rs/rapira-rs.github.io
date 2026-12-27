@@ -1907,3 +1907,448 @@ test('roadmap-sim derives milestones from tabs, caches unchanged rebakes, and re
   replayBtn.dispatchEvent({ type: 'click', bubbles: true });
   assert.equal(txSamples.join(','), initCoords, 'replay resets moving entities to initial coordinates');
 });
+
+test('SFX synthesizes crack, boom, and kaching cues when enabled and stays silent when off', () => {
+  const cases = [
+    {
+      cue: 'crack',
+      minNoise: 4,
+      minOsc: 2,
+      check(events) {
+        const oscs = events.filter((e) => e.type === 'osc');
+        assert.ok(oscs.some((e) => e.freqs[0] > e.freqs[1] && e.freqs[1] <= 80), 'crack includes low-frequency impact drop');
+      },
+    },
+    {
+      cue: 'boom',
+      minNoise: 3,
+      minOsc: 2,
+      check(events) {
+        const oscs = events.filter((e) => e.type === 'osc');
+        assert.ok(oscs.some((e) => e.freqs[1] < 40), 'boom includes deep sub-bass drop');
+      },
+    },
+    {
+      cue: 'kaching',
+      minNoise: 5,
+      minOsc: 10,
+      check(events) {
+        const oscs = events.filter((e) => e.type === 'osc');
+        assert.ok(oscs.some((e) => e.freqs[0] >= 2500 && e.freqs[0] <= 2800), 'kaching rings bright brass register bell fundamental');
+        assert.ok(oscs.some((e) => e.freqs[0] >= 5000 && e.freqs[0] <= 5500), 'kaching includes bright bell shimmer overtone');
+        assert.ok(oscs.some((e) => e.freqs[0] >= 7000 && e.freqs[0] <= 7600), 'kaching includes inharmonic brass partial');
+        assert.ok(oscs.filter((e) => e.freqs[0] >= 4800).length >= 8, 'kaching includes cascading silver coin clinks');
+      },
+    },
+  ];
+
+  for (const tc of cases) {
+    const hOn = createHarness({ stored: { 'rapira-sfx': 'on' } });
+    hOn.run(APP_JS);
+    hOn.win.rapiraSfx.play(tc.cue);
+    const noises = hOn.audioEvents.filter((e) => e.type === 'noise').length;
+    const oscs = hOn.audioEvents.filter((e) => e.type === 'osc').length;
+    assert.ok(noises >= tc.minNoise, `${tc.cue}: expected >=${tc.minNoise} noise bursts, got ${noises}`);
+    assert.ok(oscs >= tc.minOsc, `${tc.cue}: expected >=${tc.minOsc} oscillators, got ${oscs}`);
+    tc.check(hOn.audioEvents);
+
+    const hOff = createHarness({ stored: {} });
+    hOff.run(APP_JS);
+    hOff.win.rapiraSfx.play(tc.cue);
+    assert.equal(hOff.audioEvents.length, 0, `${tc.cue}: must stay silent when sound is off`);
+    assert.equal(hOff.getAudioCtx(), null, `${tc.cue}: must not create AudioContext when sound is off`);
+  }
+});
+
+test('kaching preloads /audio/kaching.mp3 lazily when enabled, caches buffer, skips when muted, and handles async error and mute paths', async () => {
+  const fakeDecoded = { isKachingSample: true };
+
+  function attachDecodedAudio(h, onPlay) {
+    const BaseAC = h.win.AudioContext;
+    h.win.AudioContext = class extends BaseAC {
+      decodeAudioData() { return Promise.resolve(fakeDecoded); }
+      createBufferSource() {
+        const src = super.createBufferSource();
+        const origStart = src.start.bind(src);
+        src.start = () => {
+          if (src.buffer === fakeDecoded && onPlay) onPlay(src.buffer);
+          origStart();
+        };
+        return src;
+      }
+    };
+  }
+
+  // Muted default must not fetch audio asset even when decodeAudioData exists
+  const mutedFetches = [];
+  const hMuted = createHarness({ stored: {} });
+  attachDecodedAudio(hMuted);
+  hMuted.win.fetch = (url) => { mutedFetches.push(url); return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }); };
+  hMuted.run(APP_JS);
+  hMuted.win.rapiraSfx.play('crack');
+  hMuted.win.rapiraSfx.play('kaching');
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(mutedFetches, [], 'muted sound must never fetch /audio/kaching.mp3');
+
+  // Enabled sound preloads once on crack and plays cached decoded buffer on kaching
+  const fetches = [];
+  const playedBuffers = [];
+  const h = createHarness({ stored: { 'rapira-sfx': 'on' } });
+  attachDecodedAudio(h, (buf) => playedBuffers.push(buf));
+  h.win.fetch = (url) => {
+    fetches.push(url);
+    return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(16)) });
+  };
+  h.run(APP_JS);
+  h.win.rapiraSfx.play('crack');
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(fetches, ['/audio/kaching.mp3'], 'crack preloads /audio/kaching.mp3 once');
+
+  h.win.rapiraSfx.play('kaching');
+  h.win.rapiraSfx.play('kaching');
+  assert.deepEqual(fetches, ['/audio/kaching.mp3'], 'cached kaching sample does not refetch');
+  assert.equal(playedBuffers.length, 2, 'cached kaching sample plays on each kaching cue');
+
+  // Concurrent kaching calls while fetch is pending share one request and play decoded buffer once resolved
+  let concFetches = 0;
+  let resolveConcFetch = null;
+  const concPlayed = [];
+  const hConc = createHarness({ stored: { 'rapira-sfx': 'on' } });
+  attachDecodedAudio(hConc, (buf) => concPlayed.push(buf));
+  hConc.win.fetch = () => {
+    concFetches += 1;
+    return new Promise((r) => { resolveConcFetch = () => r({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(16)) }); });
+  };
+  hConc.run(APP_JS);
+  hConc.win.rapiraSfx.play('kaching');
+  hConc.win.rapiraSfx.play('kaching');
+  assert.equal(concFetches, 1, 'concurrent kaching loads share one in-flight fetch');
+  resolveConcFetch();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(concPlayed.length, 2, 'pending kaching calls play decoded buffer after load resolves');
+
+  // Muting before pending fetch resolves suppresses deferred playback
+  let resolveMuteFetch = null;
+  const mutePlayed = [];
+  const hMidMute = createHarness({ stored: { 'rapira-sfx': 'on' } });
+  attachDecodedAudio(hMidMute, (buf) => mutePlayed.push(buf));
+  hMidMute.win.fetch = () => new Promise((r) => {
+    resolveMuteFetch = () => r({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(16)) });
+  });
+  hMidMute.run(APP_JS);
+  hMidMute.win.rapiraSfx.play('kaching');
+  hMidMute.soundBtn.dispatchEvent({ type: 'click', bubbles: true });
+  resolveMuteFetch();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(mutePlayed.length, 0, 'muting while fetch is pending blocks deferred kaching playback');
+
+  // HTTP 404 falls back to procedural Web Audio synthesis without refetching on later hits
+  let failFetches = 0;
+  let failArrayBuffers = 0;
+  const failPlayed = [];
+  const hFail = createHarness({ stored: { 'rapira-sfx': 'on' } });
+  attachDecodedAudio(hFail, (buf) => failPlayed.push(buf));
+  hFail.win.fetch = () => {
+    failFetches += 1;
+    return Promise.resolve({
+      ok: false,
+      status: 404,
+      arrayBuffer: () => { failArrayBuffers += 1; return Promise.resolve(new ArrayBuffer(16)); },
+    });
+  };
+  hFail.run(APP_JS);
+  hFail.win.rapiraSfx.play('kaching');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(failArrayBuffers, 0, 'HTTP 404 response stops at !res.ok before calling arrayBuffer()');
+  assert.equal(failPlayed.length, 0, 'HTTP 404 response never plays decoded buffer');
+  assert.ok(hFail.audioEvents.some((e) => e.type === 'osc'), 'HTTP 404 sample fetch falls back to procedural kaching synthesis');
+  hFail.win.rapiraSfx.play('crack');
+  hFail.win.rapiraSfx.play('kaching');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(failFetches, 1, 'failed /audio/kaching.mp3 fetch does not retry on later clicks');
+  assert.equal(failPlayed.length, 0, 'later kaching clicks after HTTP 404 never play decoded buffer');
+
+  // decodeAudioData rejection enters catch, falls back cleanly, and does not retry
+  let decFetches = 0;
+  const hDecFail = createHarness({ stored: { 'rapira-sfx': 'on' } });
+  const DecAC = hDecFail.win.AudioContext;
+  hDecFail.win.AudioContext = class extends DecAC {
+    decodeAudioData() { return Promise.reject(new Error('corrupt audio')); }
+  };
+  hDecFail.win.fetch = () => {
+    decFetches += 1;
+    return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(16)) });
+  };
+  hDecFail.run(APP_JS);
+  hDecFail.win.rapiraSfx.play('kaching');
+  await new Promise((r) => setImmediate(r));
+  assert.ok(hDecFail.audioEvents.some((e) => e.type === 'osc'), 'decodeAudioData rejection falls back to procedural synthesis');
+  hDecFail.win.rapiraSfx.play('boom');
+  hDecFail.win.rapiraSfx.play('kaching');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(decFetches, 1, 'decodeAudioData rejection marks kaching sample failed without retrying');
+});
+
+test('home-sim server click cracks, explodes, dispatches technician replacement with bow, -1k$, rapira drops, and replay reset', () => {
+  const noop = () => {};
+  let rafCb = null;
+  const sfx = [];
+  const texts = [];
+  const assignedColors = [];
+  const invalidAlphas = [];
+  const drawCalls = [];
+  const crossXs = [];
+  let offscreenCount = 0;
+
+  function makeRecordingCtx(isMain, textSink) {
+    let curMoveX = null;
+    let curMoveY = null;
+    return {
+      _fill: '', _stroke: '', _alpha: 1, lineWidth: 1, font: '',
+      set globalAlpha(v) {
+        this._alpha = v;
+        if (typeof v !== 'number' || Number.isNaN(v) || v < 0 || v > 1) invalidAlphas.push(v);
+      },
+      get globalAlpha() { return this._alpha; },
+      set fillStyle(v) { this._fill = v; assignedColors.push(String(v)); },
+      get fillStyle() { return this._fill; },
+      set strokeStyle(v) { this._stroke = v; assignedColors.push(String(v)); },
+      get strokeStyle() { return this._stroke; },
+      save: noop, restore: noop, scale: noop, beginPath: noop,
+      moveTo(x, y) { curMoveX = x; curMoveY = y; },
+      lineTo(x, y) {
+        if (isMain && curMoveX !== null && Math.abs((x - curMoveX) - 9) < 0.2 && Math.abs((y - curMoveY) - 9) < 0.2) {
+          crossXs.push((curMoveX + x) * 0.5);
+        }
+      },
+      stroke: noop, strokeRect: noop, fillRect: noop, setLineDash: noop,
+      drawImage(...args) {
+        if (!isMain) return;
+        const img = args[0];
+        const dx = args.length >= 9 ? args[5] : args[1];
+        drawCalls.push({ img, dx, argCount: args.length, w: img && img.width, h: img && img.height });
+      },
+      fillText(t) { if (textSink) textSink.push(String(t)); },
+    };
+  }
+
+  const ctx = makeRecordingCtx(true, texts);
+  const h = createHarness({ reducedMotion: false });
+  h.win.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
+  h.win.cancelAnimationFrame = () => { rafCb = null; };
+  h.win.rapiraSfx = { play(name) { sfx.push(name); } };
+  h.win.getComputedStyle = () => ({
+    getPropertyValue(name) {
+      if (name === '--bg-subtle') return 'light-dark(#dedcd6, #181714)';
+      if (name === '--ink-strong') return 'light-dark(#141311, #f5f3ef)';
+      if (name === '--ink-muted') return 'light-dark(#5c5850, #989288)';
+      if (name === '--accent') return 'light-dark(#a8421a, #e87344)';
+      if (name === '--bad') return 'light-dark(#b82924, #f2544b)';
+      if (name === '--warn') return 'light-dark(#8c500c, #e5a349)';
+      if (name === '--good') return 'light-dark(#1f7339, #5fd38d)';
+      if (name === '--tag-grpc-fg') return 'light-dark(#0d5c75, #66c9e8)';
+      return '';
+    },
+  });
+
+  // Attach recording 2D contexts to all offscreen canvases so plate and technician baking execute
+  const origCreate = h.doc.createElement.bind(h.doc);
+  h.doc.createElement = (tag) => {
+    const el = origCreate(tag);
+    if (tag === 'canvas') {
+      offscreenCount += 1;
+      el._offId = offscreenCount;
+      el.getContext = () => makeRecordingCtx(false);
+    }
+    return el;
+  };
+
+  const fig = h.doc.createElement('figure');
+  fig.setAttribute('data-figure', 'server-load');
+  fig.setAttribute('data-sim', 'server-load');
+  fig.setAttribute('data-mode', 'sapi');
+  const sapiBtn = h.doc.createElement('button');
+  sapiBtn.setAttribute('data-sim-mode', 'sapi');
+  const rapiraBtn = h.doc.createElement('button');
+  rapiraBtn.setAttribute('data-sim-mode', 'rapira');
+  const replayBtn = h.doc.createElement('button');
+  replayBtn.setAttribute('data-sim-replay', '');
+  const canvas = h.doc.createElement('canvas');
+  canvas._rect = { left: 0, top: 0, right: 960, bottom: 296, width: 960, height: 296 };
+  canvas.getContext = () => ctx;
+  fig.appendChild(sapiBtn);
+  fig.appendChild(rapiraBtn);
+  fig.appendChild(replayBtn);
+  fig.appendChild(canvas);
+  h.body.appendChild(fig);
+
+  h.run(HOME_SIM_JS);
+  const offAfterInit = offscreenCount;
+
+  // Hover toggles cursor class only over an intact server rack
+  canvas.dispatchEvent({ type: 'pointermove', clientX: 80, clientY: 140, bubbles: false });
+  assert.equal(canvas.classList.contains('is-rack-hover'), false, 'empty canvas space has no rack hover class');
+  canvas.dispatchEvent({ type: 'pointermove', clientX: 794, clientY: 96, bubbles: false });
+  assert.equal(canvas.classList.contains('is-rack-hover'), true, 'hovering over a server rack adds hover class');
+  canvas.dispatchEvent({ type: 'pointerleave', bubbles: false });
+  assert.equal(canvas.classList.contains('is-rack-hover'), false, 'pointerleave clears hover class');
+
+  // Clicks 1 and 2 crack the server and bake cracked plates lazily
+  canvas.dispatchEvent({ type: 'click', clientX: 794, clientY: 96, bubbles: true });
+  canvas.dispatchEvent({ type: 'click', clientX: 798, clientY: 92, bubbles: true });
+  assert.deepEqual(sfx, ['crack', 'crack'], 'first two clicks crack the server');
+  assert.ok(offscreenCount > offAfterInit, 'cracking lazily bakes cracked offscreen plates');
+  assert.ok(!texts.includes('-1k$'), 'cracked server does not trigger -1k$ yet');
+
+  // Theme switch while cracked rebakes cracked plates with resolved tokens
+  const offBeforeCrackTheme = offscreenCount;
+  h.root.dataset.theme = 'dark';
+  h.win.dispatchEvent({ type: 'rapira:theme-change', detail: { theme: 'dark' } });
+  assert.ok(offscreenCount >= offBeforeCrackTheme + 8, 'theme change rebakes cracked plate bank');
+
+  // Click 3 blows the server up; extra click on empty bay is ignored
+  canvas.dispatchEvent({ type: 'click', clientX: 794, clientY: 96, bubbles: true });
+  assert.deepEqual(sfx, ['crack', 'crack', 'boom'], 'third click explodes the server');
+  canvas.dispatchEvent({ type: 'click', clientX: 794, clientY: 96, bubbles: true });
+  assert.deepEqual(sfx, ['crack', 'crack', 'boom'], 'clicking an empty bay while replacing is ignored');
+
+  // Step frames to verify blast halves, theme rebake with active technician, stationary bow sprites, and rightward exit
+  texts.length = 0;
+  let sawPopup = false;
+  let sawCost = false;
+  let sawBlastHalfDraw = false;
+  let kachingFrame = -1;
+  let themeSwitchedWithTech = false;
+  let offBeforeTechTheme = 0;
+  const bowSpriteIds = new Set();
+  const bowXs = [];
+  const walkOutXs = [];
+  let finalTechDraws = -1;
+  let simMs = 0;
+
+  for (let i = 1; i <= 110; i += 1) {
+    drawCalls.length = 0;
+    simMs += 40;
+    const next = rafCb;
+    rafCb = null;
+    assert.ok(next, `frame ${i} keeps scheduling`);
+    next(simMs);
+    if (drawCalls.some((c) => c.argCount === 9)) sawBlastHalfDraw = true;
+    const techCalls = drawCalls.filter((c) => c.w === 96 && c.h === 88);
+    if (!themeSwitchedWithTech && techCalls.length > 0) {
+      offBeforeTechTheme = offscreenCount;
+      h.root.dataset.theme = 'light';
+      h.win.dispatchEvent({ type: 'rapira:theme-change', detail: { theme: 'light' } });
+      assert.ok(offscreenCount >= offBeforeTechTheme + 13, 'theme change rebakes active technician sprites');
+      themeSwitchedWithTech = true;
+    }
+    if (kachingFrame < 0 && sfx.includes('kaching')) kachingFrame = i;
+    if (kachingFrame > 0 && i > kachingFrame && i <= kachingFrame + 11 && techCalls.length > 0) {
+      bowSpriteIds.add(techCalls[0].img._offId);
+      bowXs.push(techCalls[0].dx);
+    } else if (kachingFrame > 0 && i > kachingFrame + 14 && techCalls.length > 0) {
+      walkOutXs.push(techCalls[0].dx);
+    }
+    if (i === 110) finalTechDraws = techCalls.length;
+    if (texts.includes('-1k$')) sawPopup = true;
+    if (texts.some((t) => /COST\s+-1k\$/i.test(t))) sawCost = true;
+  }
+
+  assert.equal(sawBlastHalfDraw, true, 'explosion renders flying blast halves via 9-arg drawImage');
+  assert.equal(sfx.filter((x) => x === 'kaching').length, 1, 'server installation plays kaching once');
+  assert.ok(bowSpriteIds.size >= 2, `bow phase cycles distinct baked bow sprites, got ${bowSpriteIds.size}`);
+  assert.ok(bowXs.length >= 6 && Math.max(...bowXs) - Math.min(...bowXs) < 2, 'technician stays stationary beside rack while bowing');
+  assert.ok(walkOutXs.length >= 2 && walkOutXs.at(-1) > walkOutXs[0] + 15, 'technician walks right offscreen after bowing');
+  assert.equal(finalTechDraws, 0, 'technician exits canvas and is removed after walkOut');
+  assert.equal(sawPopup, true, 'server installation displays -1k$ popup');
+  assert.equal(sawCost, true, 'running cost counter displays COST -1k$');
+  assert.match(h.liveStatus.textContent, /-1k\$/, 'screen reader status announces -1k$ replacement');
+
+  // Newly installed server can be clicked and cracked again
+  const beforeReclick = sfx.length;
+  canvas.dispatchEvent({ type: 'click', clientX: 794, clientY: 96, bubbles: true });
+  assert.equal(sfx[beforeReclick], 'crack', 'newly installed server is clickable again');
+
+  // Dynamic prefers-reduced-motion switch mid-explosion completes active rack instead of stranding it
+  canvas.dispatchEvent({ type: 'click', clientX: 794, clientY: 96, bubbles: true });
+  canvas.dispatchEvent({ type: 'click', clientX: 794, clientY: 96, bubbles: true });
+  canvas.dispatchEvent({ type: 'click', clientX: 794, clientY: 96, bubbles: true });
+  h.triggerMedia('(prefers-reduced-motion: reduce)', true);
+  const afterReduceSfx = sfx.length;
+  canvas.dispatchEvent({ type: 'click', clientX: 794, clientY: 96, bubbles: true });
+  assert.equal(sfx[afterReduceSfx], 'crack', 'rack remains clickable after enabling reduced motion mid-replacement');
+  h.triggerMedia('(prefers-reduced-motion: reduce)', false);
+
+  // Replay resets cost counter and popups on rendered frame
+  texts.length = 0;
+  replayBtn.dispatchEvent({ type: 'click', bubbles: true });
+  simMs += 40;
+  const replayNext = rafCb;
+  rafCb = null;
+  assert.ok(replayNext, 'replay leaves rAF loop active');
+  replayNext(simMs);
+  assert.ok(texts.length > 0, 'replay frame rendered canvas captions');
+  assert.ok(texts.every((t) => t !== '-1k$' && !/COST\s+-/i.test(t)), 'replay clears -1k$ popup and running COST readout');
+
+  // Rapira mode: blowing both center racks drops traffic at center racks and preserves replacements across mode switches
+  rapiraBtn.dispatchEvent({ type: 'click', bubbles: true });
+  crossXs.length = 0;
+  for (const ry of [96, 204]) {
+    for (let k = 0; k < 3; k += 1) {
+      canvas.dispatchEvent({ type: 'click', clientX: 616, clientY: ry, bubbles: true });
+    }
+  }
+  const kachingBeforeRapira = sfx.filter((x) => x === 'kaching').length;
+  texts.length = 0;
+  let sawCenterDrops = false;
+  for (let i = 1; i <= 95; i += 1) {
+    simMs += 40;
+    const next = rafCb;
+    rafCb = null;
+    assert.ok(next, `rapira frame ${i} keeps scheduling`);
+    next(simMs);
+    if (crossXs.some((x) => Math.abs(x - 616) < 8)) sawCenterDrops = true;
+    if (i === 18) sapiBtn.dispatchEvent({ type: 'click', bubbles: true });
+    if (i === 28) rapiraBtn.dispatchEvent({ type: 'click', bubbles: true });
+  }
+  assert.equal(sawCenterDrops, true, 'all center racks down in rapira mode drops traffic at center racks');
+  assert.equal(sfx.filter((x) => x === 'kaching').length, kachingBeforeRapira + 2, 'both center replacements complete across mode switches');
+  assert.ok(texts.some((t) => t === 'COST -2k$'), 'running cost updates to COST -2k$ after both center replacements');
+
+  // Reduced motion handles repeated replacement cycles without accumulating popups or starting rAF
+  const redSfx = [];
+  const redTexts = [];
+  let redRafs = 0;
+  const hRed = createHarness({ reducedMotion: true });
+  hRed.win.requestAnimationFrame = () => { redRafs += 1; return 1; };
+  hRed.win.rapiraSfx = { play(name) { redSfx.push(name); } };
+  hRed.win.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  const origRedCreate = hRed.doc.createElement.bind(hRed.doc);
+  hRed.doc.createElement = (tag) => {
+    const el = origRedCreate(tag);
+    if (tag === 'canvas') el.getContext = () => makeRecordingCtx(false);
+    return el;
+  };
+  const redCtx = makeRecordingCtx(false, redTexts);
+  const rFig = hRed.doc.createElement('figure');
+  rFig.setAttribute('data-sim', 'server-load');
+  rFig.setAttribute('data-mode', 'sapi');
+  const rCanvas = hRed.doc.createElement('canvas');
+  rCanvas._rect = { left: 0, top: 0, right: 960, bottom: 296, width: 960, height: 296 };
+  rCanvas.getContext = () => redCtx;
+  rFig.appendChild(rCanvas);
+  hRed.body.appendChild(rFig);
+  hRed.run(HOME_SIM_JS);
+  for (let cycle = 0; cycle < 2; cycle += 1) {
+    rCanvas.dispatchEvent({ type: 'click', clientX: 616, clientY: 96, bubbles: true });
+    rCanvas.dispatchEvent({ type: 'click', clientX: 616, clientY: 96, bubbles: true });
+    redTexts.length = 0;
+    rCanvas.dispatchEvent({ type: 'click', clientX: 616, clientY: 96, bubbles: true });
+  }
+  assert.deepEqual(redSfx, ['crack', 'crack', 'boom', 'kaching', 'crack', 'crack', 'boom', 'kaching']);
+  assert.equal(redTexts.filter((t) => t === '-1k$').length, 1, 'reduced motion keeps one active -1k$ popup');
+  assert.ok(redTexts.includes('COST -2k$'), 'reduced motion updates total cost');
+  assert.equal(redRafs, 0, 'reduced motion never starts requestAnimationFrame');
+  assert.ok(assignedColors.every((c) => !c.includes('light-dark(')), 'never assigns raw light-dark() strings across main or offscreen canvases');
+  assert.deepEqual(invalidAlphas, [], 'every globalAlpha assignment stays within [0, 1]');
+});

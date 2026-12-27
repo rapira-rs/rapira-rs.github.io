@@ -81,6 +81,7 @@ test('required outputs, redirects, fonts, and static contracts exist', () => {
     'fonts/openmono-500.woff2',
     'fonts/openmono-700.woff2',
     'fonts/openmono-cond-500.woff2',
+    'audio/kaching.mp3',
   ];
   for (const rel of required) {
     assert.ok(existsSync(join(PUBLIC, rel)), `missing ${rel}`);

@@ -2088,7 +2088,7 @@ test('home-sim server click cracks, explodes, dispatches technician replacement 
   const crossXs = [];
   let offscreenCount = 0;
 
-  function makeRecordingCtx(isMain) {
+  function makeRecordingCtx(isMain, textSink) {
     let curMoveX = null;
     let curMoveY = null;
     return {
@@ -2116,11 +2116,11 @@ test('home-sim server click cracks, explodes, dispatches technician replacement 
         const dx = args.length >= 9 ? args[5] : args[1];
         drawCalls.push({ img, dx, argCount: args.length, w: img && img.width, h: img && img.height });
       },
-      fillText(t) { if (isMain) texts.push(String(t)); },
+      fillText(t) { if (textSink) textSink.push(String(t)); },
     };
   }
 
-  const ctx = makeRecordingCtx(true);
+  const ctx = makeRecordingCtx(true, texts);
   const h = createHarness({ reducedMotion: false });
   h.win.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
   h.win.cancelAnimationFrame = () => { rafCb = null; };
@@ -2251,8 +2251,6 @@ test('home-sim server click cracks, explodes, dispatches technician replacement 
   assert.equal(sawPopup, true, 'server installation displays -1k$ popup');
   assert.equal(sawCost, true, 'running cost counter displays COST -1k$');
   assert.match(h.liveStatus.textContent, /-1k\$/, 'screen reader status announces -1k$ replacement');
-  assert.ok(assignedColors.every((c) => !c.includes('light-dark(')), 'never assigns raw light-dark() strings across main or offscreen canvases');
-  assert.deepEqual(invalidAlphas, [], 'every globalAlpha assignment stays within [0, 1]');
 
   // Newly installed server can be clicked and cracked again
   const beforeReclick = sfx.length;
@@ -2313,12 +2311,13 @@ test('home-sim server click cracks, explodes, dispatches technician replacement 
   hRed.win.requestAnimationFrame = () => { redRafs += 1; return 1; };
   hRed.win.rapiraSfx = { play(name) { redSfx.push(name); } };
   hRed.win.getComputedStyle = () => ({ getPropertyValue: () => '' });
-  const redCtx = {
-    fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1, font: '',
-    save: noop, restore: noop, scale: noop, beginPath: noop, moveTo: noop, lineTo: noop,
-    stroke: noop, strokeRect: noop, fillRect: noop, drawImage: noop, setLineDash: noop,
-    fillText(t) { redTexts.push(String(t)); },
+  const origRedCreate = hRed.doc.createElement.bind(hRed.doc);
+  hRed.doc.createElement = (tag) => {
+    const el = origRedCreate(tag);
+    if (tag === 'canvas') el.getContext = () => makeRecordingCtx(false);
+    return el;
   };
+  const redCtx = makeRecordingCtx(false, redTexts);
   const rFig = hRed.doc.createElement('figure');
   rFig.setAttribute('data-sim', 'server-load');
   rFig.setAttribute('data-mode', 'sapi');
@@ -2338,4 +2337,6 @@ test('home-sim server click cracks, explodes, dispatches technician replacement 
   assert.equal(redTexts.filter((t) => t === '-1k$').length, 1, 'reduced motion keeps one active -1k$ popup');
   assert.ok(redTexts.includes('COST -2k$'), 'reduced motion updates total cost');
   assert.equal(redRafs, 0, 'reduced motion never starts requestAnimationFrame');
+  assert.ok(assignedColors.every((c) => !c.includes('light-dark(')), 'never assigns raw light-dark() strings across main or offscreen canvases');
+  assert.deepEqual(invalidAlphas, [], 'every globalAlpha assignment stays within [0, 1]');
 });

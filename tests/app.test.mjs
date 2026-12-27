@@ -2290,7 +2290,7 @@ test('home-sim server click cracks, explodes, dispatches technician replacement 
   assert.ok(texts.length > 0, 'replay frame rendered canvas captions');
   assert.ok(texts.every((t) => t !== '-1k$' && !/COST\s+-/i.test(t)), 'replay clears -1k$ popup and running COST readout');
 
-  // Rapira mode: blowing both center racks drops traffic at center racks and preserves replacements across mode switches
+  // Rapira mode: blowing both center racks activates standby servers without drops, and preserves replacements across mode switches
   rapiraBtn.dispatchEvent({ type: 'click', bubbles: true });
   crossXs.length = 0;
   for (const ry of [96, 204]) {
@@ -2301,7 +2301,7 @@ test('home-sim server click cracks, explodes, dispatches technician replacement 
   const kachingBeforeRapira = sfx.filter((x) => x === 'kaching').length;
   texts.length = 0;
   let sawCenterDrops = false;
-  for (let i = 1; i <= 95; i += 1) {
+  for (let i = 1; i <= 220; i += 1) {
     simMs += 40;
     const next = rafCb;
     rafCb = null;
@@ -2311,7 +2311,7 @@ test('home-sim server click cracks, explodes, dispatches technician replacement 
     if (i === 18) sapiBtn.dispatchEvent({ type: 'click', bubbles: true });
     if (i === 28) rapiraBtn.dispatchEvent({ type: 'click', bubbles: true });
   }
-  assert.equal(sawCenterDrops, true, 'all center racks down in rapira mode drops traffic at center racks');
+  assert.equal(sawCenterDrops, false, 'blowing both center racks in rapira mode fails over to standby without dropping traffic');
   assert.equal(sfx.filter((x) => x === 'kaching').length, kachingBeforeRapira + 2, 'both center replacements complete across mode switches');
   assert.ok(texts.some((t) => t === 'COST -2k$'), 'running cost updates to COST -2k$ after both center replacements');
 
@@ -2351,4 +2351,342 @@ test('home-sim server click cracks, explodes, dispatches technician replacement 
   assert.equal(redRafs, 0, 'reduced motion never starts requestAnimationFrame');
   assert.ok(assignedColors.every((c) => !c.includes('light-dark(')), 'never assigns raw light-dark() strings across main or offscreen canvases');
   assert.deepEqual(invalidAlphas, [], 'every globalAlpha assignment stays within [0, 1]');
+});
+
+test('home-sim Rapira failover turns on standby on live destroy, ignores standby destroy, and triggers 500 errors and shaking when < 2 or 0 remain', () => {
+  const noop = () => {};
+  let rafCb = null;
+  let simMs = 0;
+  const sfx = [];
+  const texts = [];
+  const invalidAlphas = [];
+  const assignedColors = [];
+  const dropCrosses = [];
+  const rackDraws = [];
+  const wallDraws = [];
+
+  function makeCtx(isMain) {
+    let curMoveX = null;
+    let curMoveY = null;
+    return {
+      _fill: '', _stroke: '', _alpha: 1, lineWidth: 1, font: '',
+      set globalAlpha(v) {
+        this._alpha = v;
+        if (typeof v !== 'number' || Number.isNaN(v) || v < 0 || v > 1) invalidAlphas.push(v);
+      },
+      get globalAlpha() { return this._alpha; },
+      set fillStyle(v) { this._fill = v; assignedColors.push(String(v)); },
+      get fillStyle() { return this._fill; },
+      set strokeStyle(v) { this._stroke = v; assignedColors.push(String(v)); },
+      get strokeStyle() { return this._stroke; },
+      save: noop, restore: noop, scale: noop, beginPath: noop,
+      moveTo(x, y) { curMoveX = x; curMoveY = y; },
+      lineTo(x, y) {
+        if (isMain && curMoveX !== null && Math.abs((x - curMoveX) - 9) < 0.2 && Math.abs((y - curMoveY) - 9) < 0.2) {
+          dropCrosses.push({ x: (curMoveX + x) * 0.5, y: (curMoveY + y) * 0.5 });
+        }
+      },
+      stroke: noop, strokeRect: noop, fillRect: noop, setLineDash: noop,
+      drawImage(...args) {
+        if (!isMain) return;
+        const img = args[0];
+        if (args.length === 5) {
+          const [, dx, dy, dw, dh] = args;
+          if (dw === 114 && dh === 82) {
+            rackDraws.push({ id: img && img._offId, dx, dy, alpha: this._alpha });
+          } else if (dw === 18 && dh === 240) {
+            wallDraws.push({ id: img && img._offId, dx, dy, alpha: this._alpha });
+          }
+        }
+      },
+      fillText(t) { if (isMain) texts.push(String(t)); },
+    };
+  }
+
+  let offId = 0;
+  const h = createHarness({ reducedMotion: false });
+  h.win.requestAnimationFrame = (cb) => { rafCb = cb; return 1; };
+  h.win.cancelAnimationFrame = () => { rafCb = null; };
+  h.win.rapiraSfx = { play(name) { sfx.push(name); } };
+  h.win.getComputedStyle = () => ({
+    getPropertyValue(name) {
+      if (name === '--bg-subtle') return 'light-dark(#dedcd6, #181714)';
+      if (name === '--ink-strong') return 'light-dark(#141311, #f5f3ef)';
+      if (name === '--ink-muted') return 'light-dark(#5c5850, #989288)';
+      if (name === '--accent') return 'light-dark(#a8421a, #e87344)';
+      if (name === '--bad') return 'light-dark(#b82924, #f2544b)';
+      if (name === '--warn') return 'light-dark(#8c500c, #e5a349)';
+      if (name === '--good') return 'light-dark(#1f7339, #5fd38d)';
+      if (name === '--tag-grpc-fg') return 'light-dark(#0d5c75, #66c9e8)';
+      return '';
+    },
+  });
+  const origCreate = h.doc.createElement.bind(h.doc);
+  h.doc.createElement = (tag) => {
+    const el = origCreate(tag);
+    if (tag === 'canvas') {
+      offId += 1;
+      el._offId = offId;
+      el.getContext = () => makeCtx(false);
+    }
+    return el;
+  };
+
+  const fig = h.doc.createElement('figure');
+  fig.setAttribute('data-figure', 'server-load');
+  fig.setAttribute('data-sim', 'server-load');
+  fig.setAttribute('data-mode', 'rapira');
+  const hudNodes = h.doc.createElement('span');
+  hudNodes.setAttribute('data-rapira-nodes', '');
+  hudNodes.textContent = '2 nodes';
+  const hudCpu = h.doc.createElement('strong');
+  hudCpu.setAttribute('data-rapira-cpu', '');
+  hudCpu.className = 'pin-good';
+  hudCpu.textContent = '24%';
+  const hudQueue = h.doc.createElement('strong');
+  hudQueue.setAttribute('data-rapira-queue', '');
+  hudQueue.className = 'pin-good';
+  hudQueue.textContent = 'calm';
+  const stamp = h.doc.createElement('span');
+  stamp.setAttribute('data-rapira-stamp', '');
+  stamp.className = 'sim-stamp is-good';
+  stamp.textContent = 'CALM';
+  const copy = h.doc.createElement('span');
+  copy.setAttribute('data-rapira-copy', '');
+  const replayBtn = h.doc.createElement('button');
+  replayBtn.setAttribute('data-sim-replay', '');
+  const canvas = h.doc.createElement('canvas');
+  canvas._rect = { left: 0, top: 0, right: 960, bottom: 296, width: 960, height: 296 };
+  canvas.getContext = () => makeCtx(true);
+  fig.appendChild(hudNodes);
+  fig.appendChild(hudCpu);
+  fig.appendChild(hudQueue);
+  fig.appendChild(stamp);
+  fig.appendChild(copy);
+  fig.appendChild(replayBtn);
+  fig.appendChild(canvas);
+  h.body.appendChild(fig);
+
+  h.run(HOME_SIM_JS);
+
+  function stepFrames(n) {
+    for (let i = 0; i < n; i += 1) {
+      texts.length = 0;
+      rackDraws.length = 0;
+      wallDraws.length = 0;
+      simMs += 40;
+      const next = rafCb;
+      rafCb = null;
+      assert.ok(next, 'rAF loop keeps running');
+      next(simMs);
+    }
+  }
+
+  function destroyAt(x, y) {
+    for (let k = 0; k < 3; k += 1) {
+      canvas.dispatchEvent({ type: 'click', clientX: x, clientY: y, bubbles: true });
+    }
+  }
+
+  // Record active plate id (alpha === 1) vs standby plate id (alpha < 1) at initial calm state
+  stepFrames(1);
+  const activePlateId = rackDraws.find((d) => Math.abs(d.dx - (616 - 57)) < 2).id;
+  const standbyPlateId = rackDraws.find((d) => Math.abs(d.dx - (438 - 57)) < 2).id;
+  assert.notEqual(activePlateId, standbyPlateId, 'active and standby use distinct plates');
+  assert.ok(texts.includes('2 ACTIVE · 4 STANDBY'));
+  assert.ok(texts.includes('200 OK'));
+
+  // 1) Destroying a standby server (col 0 top: 438, 96) does NOT affect traffic, active servers, or shaking
+  dropCrosses.length = 0;
+  destroyAt(438, 96);
+  const centerXsDuringStandbyBlast = new Set();
+  for (let i = 0; i < 20; i += 1) {
+    stepFrames(1);
+    const activeDraws = rackDraws.filter((d) => d.id === activePlateId);
+    assert.equal(activeDraws.length, 2, 'exactly 2 original live servers stay active during standby destroy');
+    const cTop = activeDraws.find((d) => Math.abs(d.dx - (616 - 57)) < 5 && Math.abs(d.dy - (96 - 41)) < 5);
+    assert.ok(cTop, 'original center top server stays live');
+    centerXsDuringStandbyBlast.add(cTop.dx.toFixed(2));
+    assert.ok(texts.includes('2 ACTIVE · 3 STANDBY'), 'readout updates to 2 ACTIVE · 3 STANDBY');
+    assert.ok(texts.includes('200 OK'), 'status remains 200 OK on standby destroy');
+    assert.ok(!texts.includes('500 ERR') && !texts.includes('500'), 'standby destroy emits no 500 errors');
+  }
+  assert.equal(dropCrosses.length, 0, 'standby destroy drops zero requests');
+  assert.equal(centerXsDuringStandbyBlast.size, 1, 'live servers do not shake when a standby server is destroyed');
+  assert.equal(hudNodes.textContent, '2 nodes');
+  assert.equal(hudQueue.textContent, 'calm');
+  assert.equal(stamp.textContent, 'CALM');
+
+  // 2) Destroying a live server (col 1 top: 616, 96) immediately turns on a standby server
+  replayBtn.click();
+  dropCrosses.length = 0;
+  destroyAt(616, 96);
+  stepFrames(5);
+  const activeAfterFailover = rackDraws.filter((d) => d.id === activePlateId);
+  assert.equal(activeAfterFailover.length, 2, 'a standby server immediately turns on to keep 2 active servers');
+  assert.ok(
+    activeAfterFailover.some((d) => Math.abs(d.dx - (438 - 57)) < 4 || Math.abs(d.dx - (794 - 57)) < 4),
+    'outer standby slot is now rendered with the active server plate',
+  );
+  assert.ok(texts.includes('2 ACTIVE · 3 STANDBY'), 'live destroy failover shows 2 ACTIVE · 3 STANDBY');
+  assert.ok(texts.includes('200 OK'), 'live destroy failover maintains 200 OK');
+  assert.ok(!texts.includes('500 ERR') && !texts.includes('500'), 'live destroy failover emits no 500 errors');
+  assert.equal(dropCrosses.length, 0, 'live destroy failover drops zero requests');
+  assert.equal(stamp.textContent, 'CALM');
+
+  // Destroying all 4 standby racks keeps 2 active racks healthy with 0-standby copy
+  replayBtn.click();
+  for (const [sx, sy] of [[438, 96], [438, 204], [794, 96], [794, 204]]) destroyAt(sx, sy);
+  stepFrames(3);
+  assert.ok(texts.includes('2 ACTIVE · 0 STANDBY'), '4 destroyed standby racks show 2 ACTIVE · 0 STANDBY');
+  assert.ok(texts.includes('200 OK'), '2 active racks with 0 standby still return 200 OK');
+  assert.match(copy.textContent, /with 0 on standby\./, '0-standby HUD uses clean wording');
+
+  // 3) Destroying 5 servers (leaving < 2, i.e., 1 intact) causes shaking and a little 500 errors
+  replayBtn.click();
+  dropCrosses.length = 0;
+  const targets5 = [
+    [438, 96], [438, 204], [616, 96], [616, 204], [794, 96],
+  ];
+  for (const [tx, ty] of targets5) destroyAt(tx, ty);
+
+  let saw500TextOneLeft = false;
+  let saw500ErrHeaderOneLeft = false;
+  let sawOneActiveReadout = false;
+  const survivorPositions = new Set();
+  for (let i = 0; i < 45; i += 1) {
+    stepFrames(1);
+    if (texts.includes('500')) saw500TextOneLeft = true;
+    if (texts.includes('500 ERR')) saw500ErrHeaderOneLeft = true;
+    if (texts.includes('1 ACTIVE · 0 STANDBY')) sawOneActiveReadout = true;
+    const survivor = rackDraws.find((d) => d.id === activePlateId);
+    if (survivor) survivorPositions.add(`${survivor.dx.toFixed(2)}:${survivor.dy.toFixed(2)}`);
+  }
+  assert.equal(sawOneActiveReadout, true, 'leaving 1 server displays 1 ACTIVE · 0 STANDBY');
+  assert.equal(saw500ErrHeaderOneLeft, true, 'leaving < 2 servers switches status to 500 ERR');
+  assert.equal(saw500TextOneLeft, true, 'leaving < 2 servers emits floating 500 error markers');
+  assert.ok(dropCrosses.length > 0, 'leaving < 2 servers drops failing requests');
+  assert.ok(survivorPositions.size >= 5, `surviving single server must shake like SAPI, got ${survivorPositions.size} positions`);
+  assert.equal(hudNodes.textContent, '1 node');
+  assert.equal(hudQueue.textContent, '500 errors');
+  assert.equal(stamp.textContent, 'DEGRADED');
+
+  // 4) Destroying the 6th server (all 0 remaining) triggers outage 500 errors and proxy shaking
+  dropCrosses.length = 0;
+  destroyAt(794, 204);
+  let sawZeroActive = false;
+  let saw500AllDown = false;
+  const wallPositions = new Set();
+  for (let i = 0; i < 40; i += 1) {
+    stepFrames(1);
+    if (texts.includes('0 ACTIVE · 0 STANDBY')) sawZeroActive = true;
+    if (texts.includes('500')) saw500AllDown = true;
+    for (const wd of wallDraws) wallPositions.add(`${wd.dx.toFixed(2)}:${wd.dy.toFixed(2)}`);
+  }
+  assert.equal(sawZeroActive, true, 'all servers destroyed displays 0 ACTIVE · 0 STANDBY');
+  assert.equal(saw500AllDown, true, 'all servers destroyed emits 500 errors');
+  assert.ok(dropCrosses.length > 0, 'all servers destroyed drops requests');
+  assert.ok(wallPositions.size >= 4, `all servers destroyed shakes proxy/stage, got ${wallPositions.size} positions`);
+  assert.equal(hudNodes.textContent, '0 nodes');
+  assert.equal(stamp.textContent, 'OUTAGE');
+
+  // Stepping forward lets technician restore >= 2 nodes and recover to 200 OK / CALM
+  let recovered = false;
+  for (let i = 0; i < 250; i += 1) {
+    stepFrames(1);
+    if (texts.includes('200 OK') && stamp.textContent === 'CALM') {
+      recovered = true;
+      break;
+    }
+  }
+  assert.equal(recovered, true, 'fleet recovers to 200 OK and CALM once 2 nodes return');
+  assert.ok(assignedColors.every((c) => !c.includes('light-dark(')), 'no unresolved light-dark() tokens');
+  assert.deepEqual(invalidAlphas, [], 'all globalAlpha values stay in [0, 1]');
+});
+
+test('home-sim mode-lanes bakes higher-detail zombie sprites in both light and dark themes', () => {
+  const noop = () => {};
+  for (const theme of ['dark', 'light']) {
+    const offscreens = [];
+    const invalidAlphas = [];
+    const assignedColors = [];
+    const h = createHarness({ reducedMotion: true });
+    h.root.dataset.theme = theme;
+    h.win.getComputedStyle = () => ({
+      getPropertyValue(name) {
+        if (name === '--bg-subtle') return 'light-dark(#dedcd6, #181714)';
+        if (name === '--ink-strong') return 'light-dark(#141311, #f5f3ef)';
+        if (name === '--ink-muted') return 'light-dark(#5c5850, #989288)';
+        if (name === '--accent') return 'light-dark(#a8421a, #e87344)';
+        if (name === '--bad') return 'light-dark(#b82924, #f2544b)';
+        if (name === '--warn') return 'light-dark(#8c500c, #e5a349)';
+        if (name === '--good') return 'light-dark(#1f7339, #5fd38d)';
+        if (name === '--tag-release-fg') return 'light-dark(#455c1c, #a5cc66)';
+        if (name === '--tag-grpc-fg') return 'light-dark(#0d5c75, #66c9e8)';
+        return '';
+      },
+    });
+    const origCreate = h.doc.createElement.bind(h.doc);
+    h.doc.createElement = (tag) => {
+      const el = origCreate(tag);
+      if (tag === 'canvas') {
+        const rec = { el, dots: 0, colors: new Set(), trunkDots: 0 };
+        offscreens.push(rec);
+        el.getContext = () => ({
+          _fill: '', _stroke: '', _alpha: 1, lineWidth: 1, font: '',
+          set globalAlpha(v) {
+            this._alpha = v;
+            if (typeof v !== 'number' || Number.isNaN(v) || v < 0 || v > 1) invalidAlphas.push(v);
+          },
+          get globalAlpha() { return this._alpha; },
+          set fillStyle(v) { this._fill = v; assignedColors.push(String(v)); },
+          get fillStyle() { return this._fill; },
+          set strokeStyle(v) { this._stroke = v; assignedColors.push(String(v)); },
+          get strokeStyle() { return this._stroke; },
+          save: noop, restore: noop, scale: noop, beginPath: noop, moveTo: noop, lineTo: noop,
+          stroke: noop, strokeRect: noop, drawImage: noop, setLineDash: noop, fillText: noop,
+          fillRect(x, y) {
+            rec.dots += 1;
+            rec.colors.add(this._fill);
+            if (x >= 6 && x <= 17 && y >= 4 && y <= 15.5) rec.trunkDots += 1;
+          },
+        });
+      }
+      return el;
+    };
+
+    const fig = h.doc.createElement('figure');
+    fig.setAttribute('data-figure', 'home-modes');
+    fig.setAttribute('data-sim', 'mode-lanes');
+    fig.setAttribute('data-mode', 'dispatcher');
+    const canvas = h.doc.createElement('canvas');
+    canvas.getContext = () => ({
+      _fill: '', _stroke: '', _alpha: 1, lineWidth: 1, font: '',
+      set globalAlpha(v) {
+        this._alpha = v;
+        if (typeof v !== 'number' || Number.isNaN(v) || v < 0 || v > 1) invalidAlphas.push(v);
+      },
+      get globalAlpha() { return this._alpha; },
+      set fillStyle(v) { this._fill = v; assignedColors.push(String(v)); },
+      get fillStyle() { return this._fill; },
+      set strokeStyle(v) { this._stroke = v; assignedColors.push(String(v)); },
+      get strokeStyle() { return this._stroke; },
+      save: noop, restore: noop, scale: noop, beginPath: noop, moveTo: noop, lineTo: noop,
+      stroke: noop, strokeRect: noop, fillRect: noop, drawImage: noop, setLineDash: noop, fillText: noop,
+    });
+    fig.appendChild(canvas);
+    h.body.appendChild(fig);
+
+    h.run(HOME_SIM_JS);
+
+    const zombieCanvases = offscreens.filter((o) => o.el !== canvas && o.el.width >= 88 && o.el.height >= 84 && o.el.width <= 120 && o.el.height <= 120);
+    assert.ok(zombieCanvases.length >= 5, `${theme}: expected 5 higher-resolution zombie sprites (4 shamble + 1 hit), found ${zombieCanvases.length}`);
+    for (const zc of zombieCanvases) {
+      assert.ok(zc.dots >= 400, `${theme}: expected detailed halftone zombie with >=400 dots, got ${zc.dots}`);
+      assert.ok(zc.colors.size >= 4, `${theme}: expected zombie sprite to use >=4 distinct palette colors, got ${zc.colors.size}`);
+      assert.ok(zc.trunkDots >= 18, `${theme}: expected zombie trunk dots in front of face (>=18), got ${zc.trunkDots}`);
+    }
+    assert.ok(assignedColors.every((c) => !c.includes('light-dark(')), `${theme}: no raw light-dark() strings`);
+    assert.deepEqual(invalidAlphas, [], `${theme}: all globalAlpha assignments stay in [0, 1]`);
+  }
 });

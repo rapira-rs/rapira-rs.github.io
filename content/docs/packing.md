@@ -95,7 +95,9 @@ If the supplied path names a directory, PHP throws `LogicException` before the s
 
 VFS hooks cover plain-file streams (`fopen`, `file_get_contents`, `parse_ini_file`, `fseek`, `feof`, shared `flock` with `LOCK_SH`/`LOCK_UN`), `stat` functions, `copy`, `linkinfo`, `realpath`, `readlink`, `SplFileInfo`, and `SplFileObject`. Directory iteration covers `opendir`, `scandir`, `DirectoryIterator`, `FilesystemIterator`, and `RecursiveDirectoryIterator`. Pattern matching supports `glob()`, `glob://`, and `GlobIterator` (`GLOB_MARK`, `GLOB_NOSORT`, `GLOB_NOCHECK`, `GLOB_NOESCAPE`, `GLOB_BRACE`, `GLOB_ONLYDIR`). Exclusive `flock(..., LOCK_EX)` fails with `EROFS`.
 
-With `GLOB_BRACE`, `glob()` processes the alternatives in order and keeps duplicate matches. By default, it sorts the matches for each alternative separately. `GLOB_NOCHECK` keeps each unmatched pattern in its original position. PHP then applies `open_basedir` and `GLOB_ONLYDIR` to all results, including these patterns.
+With `GLOB_BRACE`, `glob()` processes the alternatives in order and keeps duplicate matches. By default, it sorts the matches for each alternative separately. `GLOB_NOCHECK` keeps each unmatched pattern in its original position. PHP then applies `open_basedir` and `GLOB_ONLYDIR` to all results, including these patterns. `glob()` uses PHP's bundled `php_glob` and caps `GLOB_BRACE` alternatives and VFS visits at `65,536` each, returning `false` when exceeded.
+
+`symlink()` and `link()` treat `file://` arguments as literal relative paths. Non-UTF-8 paths under `/app` stay confined to the `/app` mount. Rapira skips non-UTF-8 host entries in `open_basedir`.
 
 The `/app` VFS exists only inside Rapira and PHP. Subprocesses started with `proc_open()`, `exec()`, or native extensions see only the host filesystem and inherit the host process working directory.
 
@@ -117,7 +119,7 @@ These keys always use writable host paths:
 
 When `http.static.root` points under `/app`, the [static file middleware](/docs/static-files) serves immutable VFS bytes directly from memory. It avoids disk syscalls and bypasses the disk file cache limits (1-second TTL, 256 KiB per file, 16 MiB total).
 
-In Dispatcher mode, [`Exchange::sendFile()`](/docs/dispatcher#send-a-file) resolves `/app` roots and relative paths against the VFS working directory and streams bytes from memory. VFS and host roots stay isolated: `/app` roots reject host paths and host roots reject `/app` paths.
+In Dispatcher mode, [`Exchange::sendFile()`](/docs/dispatcher#send-a-file) resolves `/app` roots and relative paths against the VFS working directory and streams bytes from memory. VFS and host roots stay isolated: `/app` roots reject host paths and host roots reject `/app` paths. `file://` paths bypass VFS lookup and resolve on the host filesystem, so an `/app` root rejects them.
 
 ## `php.ini` and OPcache {#php-ini-opcache}
 
@@ -130,7 +132,7 @@ When you set a non-empty `PHPRC`, host `PHPRC` and `PHP_INI_SCAN_DIR` override t
 
 In VFS mode, Rapira configures OPcache automatically before initialization:
 
-- Sets `opcache.validate_timestamps = 0`, `opcache.validate_permission = 0`, `opcache.file_update_protection = 0`, and `opcache.revalidate_path = 1`.
+- Sets `opcache.validate_timestamps = 0`, `opcache.validate_permission = 0`, and `opcache.file_update_protection = 0`. `opcache.revalidate_path` stays at the PHP default `0`; OPcache wrappers resolve relative paths against the virtual working directory.
 - Installs all VFS hooks before `opcache.preload` runs, so preload scripts inside `/app` work.
 - Mixes the manifest SHA-256 into `zend_system_id` so `opcache.file_cache` entries never collide across bundle versions.
 

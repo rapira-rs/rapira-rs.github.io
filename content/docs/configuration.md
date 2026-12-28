@@ -162,13 +162,13 @@ Rapira compresses only `2xx` responses other than `204` through `206`. It skips 
 
 ### The `[http.sendfile]` table {#the-http-sendfile-table}
 
-Restricts which directory `Rapira\Http\Exchange::sendFile()` may read in Dispatcher mode. Classic and Worker modes accept this table without effect. Rapira resolves the root once per app instance on the first `sendFile()` call and resolves each requested path on every call. Symlink changes to the root take effect on the next app start or reload.
+Restricts which directory `Rapira\Http\Exchange::sendFile()` may read in Dispatcher mode. Classic and Worker modes reject this table at startup. Rapira resolves the root once per app instance on the first `sendFile()` call and resolves each requested path on every call. Symlink changes to the root take effect on the next app start or reload.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `root` | string | `http.pool.entrypoint` directory | Allowed root directory for `sendFile()`. Relative paths use the configuration file directory as their base. |
 
-If the root does not exist on the first `sendFile()` call, Rapira logs a warning. It then rejects every path until the next app start or reload. Create the directory before starting Rapira.
+`root` must exist, be a directory, and grant search permission at startup (on host disk or inside `/app` in VFS mode).
 
 ### The `[http.uploads]` table {#the-http-uploads-table}
 
@@ -274,7 +274,7 @@ Configures OTLP trace export for host HTTP and gRPC server spans and PHP `Rapira
 | `endpoint` | string | unset | OTLP `http://` or `https://` URL with host. Appends `/v1/traces` on empty or `/` paths for HTTP protocols, and removes a trailing `/` for `grpc`. Overrides `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and `OTEL_EXPORTER_OTLP_ENDPOINT`. |
 | `protocol` | `"http/protobuf"` \| `"http/json"` \| `"grpc"` | `"http/protobuf"` | OTLP transport protocol. Overrides `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` and `OTEL_EXPORTER_OTLP_PROTOCOL`. |
 | `service_name` | string | unset | Non-empty `service.name` resource attribute. Overrides `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES`. Defaults to `unknown_service:<executable>` (typically `unknown_service:rapira`) when all three are unset. |
-| `[otel.headers]` | table of string to string | empty | HTTP or gRPC metadata headers sent with OTLP exports. Merges with `OTEL_EXPORTER_OTLP_TRACES_HEADERS` (or `OTEL_EXPORTER_OTLP_HEADERS` when unset); environment headers override matching keys. |
+| `[otel.headers]` | table of string to string | empty | HTTP or gRPC metadata headers sent with OTLP exports. Merges with `OTEL_EXPORTER_OTLP_TRACES_HEADERS` (or `OTEL_EXPORTER_OTLP_HEADERS` when unset); `[otel.headers]` overrides matching environment keys. |
 
 Rapira activates OpenTelemetry when `[otel]` is present, `OTEL_TRACES_EXPORTER=otlp`, or an OTLP endpoint variable is non-empty, unless `OTEL_SDK_DISABLED=true` or `OTEL_TRACES_EXPORTER=none`. Configure sampling, batching, compression, export timeouts, span limits, and resource attributes through standard `OTEL_*` environment variables. See [Configuration and `OTEL_*` environment variables](/docs/opentelemetry/#configuration).
 

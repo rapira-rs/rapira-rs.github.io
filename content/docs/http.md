@@ -133,7 +133,7 @@ $mailer->sendConfirmation($order);
 $metrics->flush();
 ```
 
-`rapira_finish_request()` works in Classic and Worker modes and throws `\Error` in Dispatcher mode (finalize the exchange instead). See [`rapira.stub.php`](https://github.com/rapira-rs/rapira/blob/main/crates/sapi/rapira.stub.php).
+`rapira_finish_request()` works in Classic and Worker modes. It throws `\Error` in Dispatcher mode (finalize the exchange instead) and in CLI mode. See [`rapira.stub.php`](https://github.com/rapira-rs/rapira/blob/main/crates/sapi/rapira.stub.php).
 
 Three limits apply:
 

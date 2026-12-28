@@ -45,13 +45,13 @@ Values in `rapira.toml` interact with environment variables as follows:
 - **Endpoint:** `otel.endpoint` overrides `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and `OTEL_EXPORTER_OTLP_ENDPOINT`.
 - **Protocol:** `otel.protocol` overrides `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` and `OTEL_EXPORTER_OTLP_PROTOCOL`. Supported values are `"http/protobuf"` (default), `"http/json"`, and `"grpc"`.
 - **Service name:** `otel.service_name` overrides `OTEL_SERVICE_NAME` and `service.name` in `OTEL_RESOURCE_ATTRIBUTES`. When all three are unset, the SDK sets `service.name` to `unknown_service:<executable>` (typically `unknown_service:rapira`). When `otel.service_name` is unset and both `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` set `service.name`, `OTEL_RESOURCE_ATTRIBUTES` takes precedence in OpenTelemetry Rust SDK `0.33.1`.
-- **Headers:** `[otel.headers]` merges with `OTEL_EXPORTER_OTLP_TRACES_HEADERS` (or `OTEL_EXPORTER_OTLP_HEADERS` when `OTEL_EXPORTER_OTLP_TRACES_HEADERS` is unset). When both set the same header name, the environment variable overrides `[otel.headers]`.
+- **Headers:** `[otel.headers]` merges with `OTEL_EXPORTER_OTLP_TRACES_HEADERS` (or `OTEL_EXPORTER_OTLP_HEADERS` when `OTEL_EXPORTER_OTLP_TRACES_HEADERS` is unset). When both set the same header name, `[otel.headers]` overrides the environment variable.
 
 `otel.endpoint` in `rapira.toml` requires an `http://` or `https://` URL with a host. For `http/protobuf` and `http/json`, Rapira appends `/v1/traces` only when the URL path is empty or `/`; non-root paths stay unchanged. For `grpc`, Rapira removes a trailing `/` when the query and fragment are empty.
 
 When `otel.endpoint` is unset, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` uses its full URL unchanged, and `OTEL_EXPORTER_OTLP_ENDPOINT` appends `/v1/traces` for HTTP protocols. When no endpoint is configured, the SDK defaults to `http://localhost:4318/v1/traces` for HTTP and `http://localhost:4317` for gRPC.
 
-HTTP exporters use TLS for `https://` endpoints and plain TCP for `http://` endpoints using the system certificate store. For `grpc`, Rapira always enables TLS with the system certificate store on `https://` endpoints. On schemeless environment endpoints, Rapira enables TLS unless the active `INSECURE` variable is `"true"`: `OTEL_EXPORTER_OTLP_TRACES_INSECURE` overrides `OTEL_EXPORTER_OTLP_INSECURE` whenever it is set (even if empty or `"false"`). Plain `http://` gRPC endpoints, `unix:` or `unix://` environment endpoints, and the default `http://localhost:4317` do not use TLS. Rapira does not read `OTEL_EXPORTER_OTLP_CERTIFICATE`, `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE`, or `OTEL_EXPORTER_OTLP_CLIENT_KEY`; add private root CAs to the operating system trust store.
+HTTP exporters use TLS for `https://` endpoints and plain TCP for `http://` endpoints using the system certificate store. For `grpc`, Rapira always enables TLS with the system certificate store on `https://` endpoints. On schemeless environment endpoints, Rapira enables TLS unless the active `INSECURE` variable is `"true"`: `OTEL_EXPORTER_OTLP_TRACES_INSECURE` overrides `OTEL_EXPORTER_OTLP_INSECURE` whenever it is set (even if empty or `"false"`). Explicit non-`https` endpoints with `://` (such as `http://`, `unix://`, or `dns:///`) and the default `http://localhost:4317` do not use TLS. Endpoints without `://` (including `unix:` without `//`) count as schemeless and enable TLS unless the active `INSECURE` variable is `"true"`. Rapira does not read `OTEL_EXPORTER_OTLP_CERTIFICATE`, `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE`, or `OTEL_EXPORTER_OTLP_CLIENT_KEY`; add private root CAs to the operating system trust store.
 
 Signal-specific `OTEL_EXPORTER_OTLP_TRACES_*` variables override generic `OTEL_EXPORTER_OTLP_*` variables:
 
@@ -61,7 +61,7 @@ Signal-specific `OTEL_EXPORTER_OTLP_TRACES_*` variables override generic `OTEL_E
 | `OTEL_TRACES_EXPORTER` | unset | Set `"otlp"` to activate without `[otel]`, or `"none"` to disable. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | `http://localhost:4318/v1/traces` (`http/*`), `http://localhost:4317` (`grpc`) | Base or signal-specific collector URL when `otel.endpoint` is unset. |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` / `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` | `"http/protobuf"` | Transport protocol (`"http/protobuf"`, `"http/json"`, or `"grpc"`) when `otel.protocol` is unset. |
-| `OTEL_EXPORTER_OTLP_HEADERS` / `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | empty | Comma-separated `key=value` metadata headers (URL-encoded values); overrides `[otel.headers]` on matching keys. |
+| `OTEL_EXPORTER_OTLP_HEADERS` / `OTEL_EXPORTER_OTLP_TRACES_HEADERS` | empty | Comma-separated `key=value` metadata headers (URL-encoded values); `[otel.headers]` overrides matching environment keys. |
 | `OTEL_EXPORTER_OTLP_INSECURE` / `OTEL_EXPORTER_OTLP_TRACES_INSECURE` | `false` | Set `"true"` to disable TLS on schemeless `grpc` environment endpoints (`OTEL_EXPORTER_OTLP_TRACES_INSECURE` overrides `OTEL_EXPORTER_OTLP_INSECURE` whenever set). |
 | `OTEL_EXPORTER_OTLP_COMPRESSION` / `OTEL_EXPORTER_OTLP_TRACES_COMPRESSION` | unset | Payload compression (`"gzip"`, `"zstd"`, or `"none"`). |
 | `OTEL_EXPORTER_OTLP_TIMEOUT` / `OTEL_EXPORTER_OTLP_TRACES_TIMEOUT` | `10000` | OTLP export HTTP or gRPC request timeout in milliseconds. |
@@ -273,7 +273,7 @@ service_name = "my-php-app"
 
 ## Host server spans and W3C context propagation {#host-spans}
 
-When OpenTelemetry is enabled, Rapira extracts incoming W3C `traceparent` and `tracestate` headers. The host starts a `SpanKind::Server` span under scope `rapira` (Semantic Conventions `1.42.0`).
+When OpenTelemetry is enabled, Rapira extracts incoming W3C `traceparent` and `tracestate` headers. If a request sends multiple `traceparent` headers, Rapira ignores the incoming parent context and starts a fresh root trace. Multiple `tracestate` headers join with `,` in arrival order for parent context extraction. The host starts a `SpanKind::Server` span under scope `rapira` (Semantic Conventions `1.42.0`).
 
 Before invoking PHP, Rapira replaces any incoming `traceparent` header with the active host span context (`00-<trace_id>-<host_span_id>-01` when sampled, or `-00` when unsampled). Client `tracestate` and `baggage` headers pass through unchanged. Unsampled requests skip span attribute recording and export, while still forwarding the `-00` `traceparent` header. When OpenTelemetry is disabled, client headers pass to PHP untouched.
 

@@ -81,7 +81,7 @@ connect_timeout_ms = 2000
 resp3 = false
 ```
 
-Supported URL schemes are `redis://` (plain TCP), `rediss://` (TLS with bundled WebPKI roots), and `redis+unix://` on Linux and macOS (for example `redis+unix:///run/redis.sock`). Windows rejects `redis+unix://` URLs at startup. Optional `username`, `password`, `db`, and `resp3` keys override fields parsed from `url`. Omitting `resp3` keeps any `?protocol=resp3` query parameter from `url`, while explicit `resp3 = false` forces RESP2.
+Supported URL schemes are `redis://` (plain TCP), `rediss://` (TLS verified against the operating system certificate store, or `rediss://.../#insecure` to skip certificate verification), and `redis+unix://` on Linux and macOS (for example `redis+unix:///run/redis.sock`). Windows rejects `redis+unix://` URLs at startup. Optional `username`, `password`, `db`, and `resp3` keys override fields parsed from `url`. Omitting `resp3` keeps any `?protocol=resp3` query parameter from `url`, while explicit `resp3 = false` forces RESP2.
 
 #### Cluster
 
@@ -92,7 +92,9 @@ cluster = ["redis://127.0.0.1:7001", "redis://127.0.0.1:7002"]
 prefix = "cat:"
 ```
 
-Cluster mode rejects `db` and `service_name`. Batch writes (`setMany()`), batch deletes (`deleteMany()`), and `clear()` group keys by CRC16 hash slot so each batch targets one primary. Keys that share a `{tag}` hash tag map to the same slot. Setting `resp3 = true` enables RESP3 and `resp3 = false` forces RESP2 across all seeds; omitting `resp3` inherits the protocol from the seed URLs and rejects mixed seed protocols. Cluster mode also rejects Unix sockets, mixed TLS modes, mixed or asymmetric inline credentials when `username` or `password` is unset, and mismatched seed databases. Background Cluster recovery uses a 1-second cooldown.
+Cluster mode rejects `db` and `service_name`. Batch writes (`setMany()`), batch deletes (`deleteMany()`), and prefixed `clear()` group keys by CRC16 hash slot so each batch targets one primary. Unprefixed `clear()` runs `FLUSHDB ASYNC` on every primary. Keys that share a `{tag}` hash tag map to the same slot.
+
+Setting `resp3 = true` enables RESP3 and `resp3 = false` forces RESP2 across all seeds. When you omit `resp3`, Rapira inherits the seed URL protocol and rejects mixed protocols. Cluster mode rejects Unix sockets, mixed TLS modes (including verified `rediss://` with `rediss://.../#insecure`), and mismatched seed databases. It also rejects mixed or asymmetric inline credentials when `username` or `password` is unset. Background Cluster recovery uses a 1-second cooldown. When Cluster recovery is unavailable or in cooldown, commands fail with `StorageException` (`"Redis cluster connection is unavailable"`) without retrying automatically.
 
 #### Sentinel
 
@@ -104,7 +106,7 @@ service_name = "mymaster"
 db = 0
 ```
 
-Sentinel mode requires a non-empty `service_name`. Every URL in `sentinel` must use the same TLS mode (all `redis://`, all `rediss://`, or all `rediss://.../#insecure`). Primary connections inherit that TLS scheme automatically.
+Sentinel mode requires a non-empty `service_name`. Every URL in `sentinel` must use the same TLS mode (all `redis://`, all `rediss://`, or all `rediss://.../#insecure`). Primary connections inherit that TLS scheme automatically. Primary lookups poll Sentinels unordered (up to 3 concurrently per wave) with `connect_timeout_ms` split across waves. TCP keepalive and Linux `TCP_USER_TIMEOUT` settings apply to Sentinel and primary connections.
 
 Unrecoverable connection errors, `READONLY`, `MASTERDOWN`, and operation timeouts trigger one background primary refresh (with a 500 ms cooldown) outside the caller's operation timeout. Successful reads can continue on a demoted primary until a write or error triggers refresh. Rapira returns the original `StorageException` to PHP without retrying the failed operation automatically.
 
@@ -116,10 +118,11 @@ Redis TTLs use millisecond precision (`PX` and `PEXPIRE`). Positive microsecond 
 
 - **Standalone or Sentinel without `prefix`:** Runs `FLUSHDB ASYNC` on the configured database.
 - **Standalone or Sentinel with `prefix`:** Scans matching keys with `SCAN` (`COUNT 500`) using an escaped glob pattern and removes them with `UNLINK`.
-- **Cluster:** Verifies full 16,384-slot primary coverage via `CLUSTER SLOTS`, scans every primary, and unlinks matching keys per hash slot.
+- **Cluster without `prefix`:** Verifies full 16,384-slot primary coverage via `CLUSTER SLOTS` and runs `FLUSHDB ASYNC` on every primary.
+- **Cluster with `prefix`:** Verifies full 16,384-slot primary coverage via `CLUSTER SLOTS`, scans every primary, and runs per-slot `UNLINK` with bounded concurrency (`32`).
 
 > [!NOTE]
-> TLS connections (`rediss://`) trust Mozilla's bundled WebPKI root certificates and ignore the operating system certificate store. Use certificates signed by a public WebPKI authority, or terminate private TLS in a local proxy.
+> TLS connections (`rediss://`) verify certificates against the operating system certificate store. Append `/#insecure` (`rediss://host:6379/#insecure`) to skip certificate verification for self-signed or private test servers.
 
 ## PHP API {#php-api}
 

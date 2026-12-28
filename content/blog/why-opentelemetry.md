@@ -41,7 +41,7 @@ protocol = "http/protobuf"
 service_name = "orders-api"
 ```
 
-The `[otel]` section accepts only four keys: `endpoint`, `protocol` (`"http/protobuf"`, `"http/json"`, or `"grpc"`), `service_name`, and `[otel.headers]`. Standard `OTEL_*` environment variables configure sampling (`OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG`), batching (`OTEL_BSP_*`), compression (`OTEL_EXPORTER_OTLP_COMPRESSION`), and headers (`OTEL_EXPORTER_OTLP_HEADERS`, which merge with and override matching `[otel.headers]` keys).
+The `[otel]` section accepts only four keys: `endpoint`, `protocol` (`"http/protobuf"`, `"http/json"`, or `"grpc"`), `service_name`, and `[otel.headers]`. Standard `OTEL_*` environment variables configure sampling (`OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG`), batching (`OTEL_BSP_*`), compression (`OTEL_EXPORTER_OTLP_COMPRESSION`), and headers (`OTEL_EXPORTER_OTLP_HEADERS`, which merge with `[otel.headers]`; `[otel.headers]` overrides matching environment keys).
 
 When OpenTelemetry is active, Rapira automatically creates `SpanKind::Server` spans for HTTP, gRPC, gRPC-Web, and Connect requests. The host replaces incoming `traceparent` with its own span context (`-01` when sampled or `-00` when unsampled) while preserving `tracestate` and `baggage`.
 

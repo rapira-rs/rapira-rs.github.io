@@ -22,7 +22,7 @@ Startup follows this order:
 
 {{< process-diagram >}}
 
-The HTTP plugin runs dedicated single-threaded I/O shards (one per CPU, clamped to `1` through `16`). The gRPC plugin and async client plugins (such as the `redis` [key-value driver](/docs/kv/)) share a multi-threaded I/O runtime (one thread per CPU). Each PHP worker thread pulls units from its pool queue.
+The HTTP plugin runs dedicated single-threaded I/O shards (one per CPU, clamped to `1` through `16`). When gRPC, a Redis [key-value storage](/docs/kv/), or a Temporal-enabled build is active, those plugins share the multi-threaded `rapira-io` runtime (one thread per CPU, capped at `16`). Otherwise Rapira runs the `rapira-ctrl` runtime with `2` threads when OpenTelemetry is configured or `1` thread when it is not. Each PHP worker thread pulls units from its pool queue.
 
 Each PHP worker thread has its own working directory and thread-local `putenv()` layer. All threads share the process ID, file descriptor table, `umask()`, and `setlocale()`. On shutdown, the main thread runs PHP module shutdown (`MSHUTDOWN`) after all worker threads join.
 

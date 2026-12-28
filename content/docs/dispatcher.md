@@ -258,7 +258,7 @@ Rapira returns `413` if the request exceeds the [`[http.uploads]`](/docs/configu
 
 ## Send a file {#send-a-file}
 
-`sendFile()` reads only files inside the sendfile root (default: the `http.pool.entrypoint` directory). Relative paths start in the PHP working directory, and `chdir()` persists across exchanges in the same app instance. Rapira resolves symbolic links before checking containment and resolves the root once per app instance so symlink deploys take effect on reload. See [The `[http.sendfile]` table](/docs/configuration#the-http-sendfile-table).
+`sendFile()` reads only files inside the sendfile root (default: the `http.pool.entrypoint` directory). Relative paths start in the PHP working directory, and `chdir()` persists across exchanges in the same app instance. In `/app` VFS mode, `file://` paths bypass VFS lookup and resolve on the host filesystem, so an `/app` root rejects them. Rapira resolves symbolic links before checking containment and resolves the root once per app instance so symlink deploys take effect on reload. See [The `[http.sendfile]` table](/docs/configuration#the-http-sendfile-table).
 
 The host opens the file directly, so PHP `open_basedir` does not restrict `sendFile()`; the sendfile root enforces containment.
 

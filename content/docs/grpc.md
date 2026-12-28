@@ -498,9 +498,9 @@ grpcurl -plaintext -H "authorization: Bearer ci.deploy-token" 127.0.0.1:50051 li
 
 Because the listener uses cleartext, put a [TLS proxy](#protocols-and-limits) in front of untrusted network clients ([RFC 6750 §5.3](https://www.rfc-editor.org/rfc/rfc6750#section-5.3)).
 
-Missing or invalid tokens return `UNAUTHENTICATED` (HTTP `401` with `WWW-Authenticate: Bearer` for Connect unary calls) before Rapira reads the body or invokes PHP.
+Missing, empty (`Bearer ` with spaces only), or invalid tokens return `UNAUTHENTICATED` (HTTP `401` with `WWW-Authenticate: Bearer` for Connect unary calls) before Rapira reads the body or invokes PHP.
 
-- `grpc.health.v1.Health` requires no token so [Kubernetes gRPC probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/#define-a-grpc-liveness-probe) work without metadata.
+- Only `/grpc.health.v1.Health/Check` and `/grpc.health.v1.Health/Watch` require no token so [Kubernetes gRPC probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/#define-a-grpc-liveness-probe) work without metadata. Other methods under `grpc.health.v1.Health` require a valid token.
 - Reflection requires a token.
 - An unauthenticated call to an unknown method returns `UNAUTHENTICATED`, not `UNIMPLEMENTED`.
 - PHP still receives the `authorization` metadata on authenticated calls.
@@ -546,14 +546,14 @@ descriptor_set = "https://schemas.example.com/billing/v42/api.binpb"
 Rapira downloads the descriptor set with one GET request at startup before workers start. Any download failure exits with code `1` without retries, and Rapira saves no local copy.
 
 - The response body must be an uncompressed binary `FileDescriptorSet`.
-- Rapira follows up to 10 redirects (including `https://` to `http://`). HTTP status `400` or higher fails startup.
+- Rapira follows up to 10 redirects and rejects redirects from `https://` to any non-`https://` scheme. HTTP status `400` or higher fails startup.
 - HTTPS uses the system trust store. On Linux, set `SSL_CERT_FILE` or `SSL_CERT_DIR` for a custom CA. On macOS and Windows, Rapira uses the OS certificate store and ignores those variables.
 - URL userinfo (`https://user:password@host/api.binpb`) sends HTTP Basic credentials. Logs strip userinfo and query strings.
 - Proxy settings read `ALL_PROXY`, `HTTPS_PROXY`, `HTTP_PROXY`, and `NO_PROXY`.
 - Connect, response headers, and body each have a 30-second timeout; maximum set size is 64 MiB.
 
 > [!WARNING]
-> Rapira does not verify descriptor set checksums or signatures. Use a trusted `https://` host that never redirects to `http://`. Version every schema URL in the path instead of overwriting one URL in place so every server instance loads the same schema.
+> Rapira does not verify descriptor set checksums or signatures. Use a trusted `https://` host. Version every schema URL in the path instead of overwriting one URL in place so every server instance loads the same schema.
 
 ## Services and reflection
 
@@ -643,7 +643,7 @@ Rapira accepts request bodies up to 4 MiB plus five bytes before decompression. 
 <summary>What limits apply to <code>google.protobuf.Any</code> in JSON responses?</summary>
 <div class="faq-answer">
 
-Connect JSON response encoding decodes each `google.protobuf.Any` payload under a separate 32 MiB budget. Exceeding that budget returns `INTERNAL` and logs a warning. Binary protobuf clients skip this conversion.
+Connect JSON response encoding decodes each `google.protobuf.Any` payload under a separate 32 MiB budget. Connect JSON request decoding also buffers `Any` objects under the 32 MiB budget and enforces a DOM recursion limit of `128`. Exceeding a budget returns `INTERNAL` and logs a warning. Binary protobuf clients skip this conversion.
 
 </div>
 </details>

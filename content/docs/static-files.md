@@ -67,9 +67,9 @@ All HTTP I/O shards share one fixed in-memory file cache:
 - Maximum cached file size: `256` KiB (larger files stream from disk on each request).
 - Total cache capacity: `16` MiB.
 
-After one second, the next request runs `stat` to check device ID, inode, modification time, status change time (`ctime`), and length. If all values match, Rapira keeps the cached bytes; otherwise it reloads the file. Deleted files pass to PHP within one second. When full, the cache evicts expired entries first and skips caching new files if still full. Restarting Rapira clears the cache; a reload keeps it.
+After one second, the next request runs `stat` to check device ID, inode, modification time, status change time (`ctime`), and length. If all values match, Rapira keeps the cached bytes; otherwise it reloads the file. Deleted files pass to PHP within one second. When full, the cache removes expired entries first. It then runs bounded CLOCK eviction (preferring expired entries over referenced ones) until the new entry fits. Restarting Rapira clears the cache; a reload keeps it.
 
-Store `root` on local storage. Because `stat` and `open` run on the connection's I/O shard thread, slow storage delays other connections on that shard.
+Store `root` on local storage. Fresh memory hits and `/app` VFS hits run synchronously. Disk `stat`, `open`, and reads run on the blocking thread pool, so slow storage can saturate the pool.
 
 When `http.static.root` points under `/app` in VFS mode, the middleware serves immutable VFS bytes directly from memory. It bypasses the disk file cache, so the 1-second TTL, 256 KiB cap, 16 MiB cap, and local-storage rule do not apply. See [In-memory `/app` VFS](/docs/packing#vfs).
 

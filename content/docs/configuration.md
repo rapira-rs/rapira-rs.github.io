@@ -168,7 +168,7 @@ Restricts which directory `Rapira\Http\Exchange::sendFile()` may read in Dispatc
 | --- | --- | --- | --- |
 | `root` | string | `http.pool.entrypoint` directory | Allowed root directory for `sendFile()`. Relative paths use the configuration file directory as their base. |
 
-`root` must exist, be a directory, and grant search permission at startup (on host disk or inside `/app` in VFS mode). Rapira resolves the root on the first `sendFile()` call of each app instance so symlink changes take effect on reload.
+`root` must exist, be a directory, and grant search permission at startup (on host disk or inside `/app` in VFS mode).
 
 ### The `[http.uploads]` table {#the-http-uploads-table}
 

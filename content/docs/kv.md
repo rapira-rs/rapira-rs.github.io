@@ -92,7 +92,9 @@ cluster = ["redis://127.0.0.1:7001", "redis://127.0.0.1:7002"]
 prefix = "cat:"
 ```
 
-Cluster mode rejects `db` and `service_name`. Batch writes (`setMany()`), batch deletes (`deleteMany()`), and `clear()` group keys by CRC16 hash slot so each batch targets one primary. Keys that share a `{tag}` hash tag map to the same slot. Setting `resp3 = true` enables RESP3 and `resp3 = false` forces RESP2 across all seeds; omitting `resp3` inherits the protocol from the seed URLs and rejects mixed seed protocols. Cluster mode also rejects Unix sockets, mixed TLS modes (including mixing verified `rediss://` with `rediss://.../#insecure`), mixed or asymmetric inline credentials when `username` or `password` is unset, and mismatched seed databases. Background Cluster recovery uses a 1-second cooldown. When Cluster recovery is unavailable or in cooldown, commands fail with `StorageException` (`"Redis cluster connection is unavailable"`) without retrying automatically.
+Cluster mode rejects `db` and `service_name`. Batch writes (`setMany()`), batch deletes (`deleteMany()`), and prefixed `clear()` group keys by CRC16 hash slot so each batch targets one primary. Unprefixed `clear()` runs `FLUSHDB ASYNC` on every primary. Keys that share a `{tag}` hash tag map to the same slot.
+
+Setting `resp3 = true` enables RESP3 and `resp3 = false` forces RESP2 across all seeds. When you omit `resp3`, Rapira inherits the seed URL protocol and rejects mixed protocols. Cluster mode rejects Unix sockets, mixed TLS modes (including verified `rediss://` with `rediss://.../#insecure`), and mismatched seed databases. It also rejects mixed or asymmetric inline credentials when `username` or `password` is unset. Background Cluster recovery uses a 1-second cooldown. When Cluster recovery is unavailable or in cooldown, commands fail with `StorageException` (`"Redis cluster connection is unavailable"`) without retrying automatically.
 
 #### Sentinel
 

@@ -640,10 +640,10 @@ Rapira accepts request bodies up to 4 MiB plus five bytes before decompression. 
 </div>
 </details>
 <details class="faq-item">
-<summary>What limits apply to <code>google.protobuf.Any</code> in JSON responses?</summary>
+<summary>What limits apply to <code>google.protobuf.Any</code> in Connect JSON?</summary>
 <div class="faq-answer">
 
-Connect JSON response encoding decodes each `google.protobuf.Any` payload under a separate 32 MiB budget. Connect JSON request decoding also buffers `Any` objects under the 32 MiB budget and enforces a DOM recursion limit of `128`. Exceeding a budget returns `INTERNAL` and logs a warning. Binary protobuf clients skip this conversion.
+Connect JSON response encoding decodes each `google.protobuf.Any` payload under a separate 32 MiB budget. Response encoding failures return `INTERNAL` and log a warning. Connect JSON request decoding buffers `Any` objects under the 32 MiB budget and enforces a DOM recursion limit of `128`. Requests that exceed either limit return `INVALID_ARGUMENT` before PHP runs. Binary protobuf clients skip this conversion.
 
 </div>
 </details>

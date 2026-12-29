@@ -40,7 +40,7 @@ zstd_level = 3                        # Optional. Compression level 1..=19.
 [http.tls]                            # Optional. TLS and mTLS for TCP listeners only.
 cert = "server.pem"                   # Required. PEM leaf certificate and chain.
 key = "server.key"                    # Required. PEM private key.
-client_ca = "ca.pem"                  # Required for "optional" or "required" client_auth.
+# client_ca = "ca.pem"                # Required for "optional" or "required"; rejected for "none".
 client_auth = "none"                  # Optional. "none", "optional", or "required".
 min_version = "1.2"                   # Optional. "1.2" or "1.3".
 handshake_timeout_secs = 10           # Optional. Handshake limit in seconds (1..=86400).
@@ -85,7 +85,7 @@ tokens_file = "grpc-tokens"           # Required. One bearer token per line.
 [grpc.tls]                            # Optional. TLS and mTLS for TCP listeners only.
 cert = "server.pem"                   # Required. PEM leaf certificate and chain.
 key = "server.key"                    # Required. PEM private key.
-client_ca = "ca.pem"                  # Required for "optional" or "required" client_auth.
+# client_ca = "ca.pem"                # Required for "optional" or "required"; rejected for "none".
 client_auth = "none"                  # Optional. "none", "optional", or "required".
 min_version = "1.2"                   # Optional. "1.2" or "1.3".
 handshake_timeout_secs = 10           # Optional. Handshake limit in seconds (1..=86400).

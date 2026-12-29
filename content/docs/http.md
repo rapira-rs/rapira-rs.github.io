@@ -18,7 +18,7 @@ Set `cert` to a PEM leaf certificate chain and `key` to the matching PEM private
 
 Set `client_auth` to `"none"` (the default), `"optional"`, or `"required"`. When `client_auth` is `"optional"` or `"required"`, set `client_ca` to a PEM CA certificate bundle. Rapira rejects `client_ca` when `client_auth` is `"none"`.
 
-On TLS connections, Rapira populates [`Request::$tls`](/docs/dispatcher#tls-metadata) with a `Rapira\Tls` instance. It sets `$_SERVER['HTTPS']` to `on` and `$_SERVER['REQUEST_SCHEME']` to `https`. OpenTelemetry HTTP server spans record `url.scheme` as `"https"`.
+On TLS connections in Dispatcher mode, Rapira populates [`Request::$tls`](/docs/dispatcher#tls-metadata) and sets the `https` scheme on `Request::$uri` without filling per-request `$_SERVER` keys. In Classic and Worker modes, Rapira sets `$_SERVER['HTTPS']` to `on` and `$_SERVER['REQUEST_SCHEME']` to `https`. In all modes, OpenTelemetry HTTP server spans record `url.scheme` as `"https"`.
 
 Rapira reads PEM files once at startup. Restart Rapira to load renewed certificates.
 
@@ -57,7 +57,7 @@ Rapira also sets CGI server variables:
 - `SERVER_NAME` uses `http.server_name` (default `localhost`).
 - `SERVER_PORT` uses `http.server_port` (default: TCP listen port, or `80` for a Unix socket).
 - For Unix socket clients, `REMOTE_ADDR` is `127.0.0.1` and `REMOTE_PORT` is `0`.
-- `PATH_INFO` is unset. On TLS connections, Rapira sets `$_SERVER['HTTPS']` to `on` and `$_SERVER['REQUEST_SCHEME']` to `https`. On plain HTTP connections, `$_SERVER['HTTPS']` is empty and `REQUEST_SCHEME` is `http`. Configure your application to read forwarded headers when a proxy terminates TLS.
+- `PATH_INFO` is unset. In Classic and Worker modes, Rapira sets `$_SERVER['HTTPS']` to `on` and `$_SERVER['REQUEST_SCHEME']` to `https` on TLS connections. On plain HTTP connections, `$_SERVER['HTTPS']` is empty and `REQUEST_SCHEME` is `http`. Configure your application to read forwarded headers when a proxy terminates TLS.
 
 When [OpenTelemetry](/docs/opentelemetry/#host-spans) is enabled, Rapira replaces incoming `traceparent` headers with the host server span context while preserving `tracestate` and `baggage`. When OpenTelemetry is disabled, trace headers pass to PHP unchanged.
 

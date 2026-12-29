@@ -51,7 +51,7 @@ label = "Capabilities"
   [[capabilities.items]]
   title = "gRPC & Connect"
   url = "/docs/grpc/"
-  description = "Unary and server-streaming calls over HTTP/1.1 or h2c with binary gRPC-Web and Connect JSON."
+  description = "Unary and server-streaming calls over HTTP/1.1 or HTTP/2 (plaintext or native TLS/mTLS) with binary gRPC-Web and Connect JSON."
 
   [[capabilities.items]]
   title = "Key-Value"

@@ -102,7 +102,7 @@ The default `forbid` list blocks `.php` files, and directory URLs always fall th
 
 ## TLS and proxies
 
-With [`[http.tls]`](/docs/configuration#http-tls), Rapira sets `$_SERVER['HTTPS']` to `on` and `$_SERVER['REQUEST_SCHEME']` to `https` directly. When a proxy terminates TLS over loopback or a Unix socket, `$_SERVER['HTTPS']` is empty and `$_SERVER['REQUEST_SCHEME']` is `http`. Forward hyphenated headers such as `X-Forwarded-Proto` and `X-Forwarded-For`. Configure framework trusted proxies. See [HTTP](/docs/http) and [Running in production](/docs/deployment).
+With [`[http.tls]`](/docs/configuration#http-tls), Rapira sets `$_SERVER['HTTPS']` to `on` and `$_SERVER['REQUEST_SCHEME']` to `https` in Classic and Worker modes. In Dispatcher mode, Rapira sets the `https` scheme on `Request::$uri` and populates `Request::$tls` without filling per-request `$_SERVER` keys. When a proxy terminates TLS over loopback or a Unix socket, Rapira sees plain HTTP. Forward hyphenated headers such as `X-Forwarded-Proto` and `X-Forwarded-For`. Configure framework trusted proxies. See [HTTP](/docs/http) and [Running in production](/docs/deployment).
 
 ## Memory and recycling {#memory-and-recycling}
 

@@ -106,7 +106,7 @@ Rapira routes every non-static request to `worker.php`. Generated URLs are absol
 
 The starter `rapira.toml` serves `public/` via the [static file middleware](/docs/static-files); a CDN or reverse proxy can serve assets instead. Laravel's `/up` route returns `200`, or use Rapira's `/livez` and `/readyz` probes (see [Metrics and health checks](/docs/observability)).
 
-With [`[http.tls]`](/docs/configuration#http-tls), Rapira sets `HTTPS` and `REQUEST_SCHEME` for HTTPS automatically. When a [TLS proxy](/docs/deployment) terminates TLS instead, Laravel sees `http` until you configure Laravel [trusted proxies](https://laravel.com/docs/requests#configuring-trusted-proxies).
+With [`[http.tls]`](/docs/configuration#http-tls), Rapira sets `$_SERVER['HTTPS']` and `$_SERVER['REQUEST_SCHEME']` in Classic and Worker modes, and sets `https` on `Request::$uri` with `Request::$tls` in Dispatcher mode without filling per-request `$_SERVER` keys. When a [TLS proxy](/docs/deployment) terminates TLS instead, Laravel sees `http` until you configure Laravel [trusted proxies](https://laravel.com/docs/requests#configuring-trusted-proxies).
 
 ## Sessions, CSRF, and forms
 

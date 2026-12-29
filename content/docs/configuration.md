@@ -45,6 +45,13 @@ client_auth = "none"                  # Optional. "none", "optional", or "requir
 min_version = "1.2"                   # Optional. "1.2" or "1.3".
 handshake_timeout_secs = 10           # Optional. Handshake limit in seconds (1..=86400).
 
+[http.http2]                          # Optional. Disabled by default even with [http.tls].
+h2c = false                           # Optional. Enables plaintext prior-knowledge HTTP/2.
+concurrent_streams_limit = 100        # Optional. Max concurrent streams (1..=1024).
+header_list_limit_bytes = 65536       # Optional. Max HPACK-decoded header list (1..=16777216).
+keepalive_interval_secs = 10          # Optional. Idle PING interval in seconds (1..=86400).
+keepalive_timeout_secs = 10           # Optional. PING response timeout in seconds (1..=86400).
+
 [http.sendfile]                       # Optional. Sets the sendFile() root in Dispatcher mode.
 root = "public"                       # Optional. Defaults to the entry script directory.
 
@@ -157,7 +164,7 @@ Defines the HTTP listener, CGI server identity, body limits, and middleware chai
 
 ### The `[http.tls]` table {#http-tls}
 
-Terminates TLS 1.2 or later and optional or required mTLS on TCP listeners. The HTTP listener advertises ALPN `http/1.1`. Rapira rejects `[http.tls]` on `unix:` listeners at startup.
+Terminates TLS 1.2 or later and optional or required mTLS on TCP listeners. The HTTP listener advertises ALPN `http/1.1` by default, or `h2` and `http/1.1` when `[http.http2]` is configured. Rapira rejects `[http.tls]` on `unix:` listeners at startup.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -169,6 +176,20 @@ Terminates TLS 1.2 or later and optional or required mTLS on TCP listeners. The 
 | `handshake_timeout_secs` | integer | `10` | Maximum TLS handshake duration (`1` through `86400`). |
 
 Rapira reads TLS PEM files once at startup. Restart Rapira to load renewed certificates. See [TLS and mTLS](/docs/http#tls).
+
+### The `[http.http2]` table {#http-http2}
+
+Enables HTTP/2 on the HTTP listener. Rapira disables HTTP/2 by default, even when `[http.tls]` is configured. Add `[http.http2]` with `[http.tls]` or set `h2c = true` for plaintext prior-knowledge connections. Rapira rejects `[http.http2]` without `[http.tls]` when `h2c` is `false`. Rapira also rejects `h2c = true` together with `[http.tls]`.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `h2c` | boolean | `false` | Enables plaintext HTTP/2 prior-knowledge connections on TCP or `unix:` listeners. |
+| `concurrent_streams_limit` | integer | `100` | Maximum concurrent streams per connection (`1` through `1024`). |
+| `header_list_limit_bytes` | integer | `65536` | Maximum HPACK-decoded request header list size in bytes (`1` through `16777216`). |
+| `keepalive_interval_secs` | integer | `10` | Idle seconds without received bytes before Rapira sends an HTTP/2 `PING` (`1` through `86400`). |
+| `keepalive_timeout_secs` | integer | `10` | Seconds to wait for a `PING` answer before closing the connection (`1` through `86400`). |
+
+See [HTTP/2](/docs/http#http2).
 
 ### The `[http.static]` table
 

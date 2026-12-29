@@ -24,7 +24,7 @@ listen = "127.0.0.1:8000"
 server_name = "localhost"             # Optional. Sets SERVER_NAME for PHP.
 server_port = 8000                    # Optional. Defaults to the TCP listen port.
 max_body_size_mb = 8                  # Optional. Returns 413 for larger request bodies.
-write_timeout_secs = 30               # Optional. Closes connections after stalled writes.
+write_timeout_secs = 30               # Optional. Closes stalled connections or resets HTTP/2 streams.
 keepalive_timeout_secs = 60           # Optional. Limits idle waits and request reads.
 middleware = ["compress", "static"]   # Optional. Runs outermost-first.
 
@@ -44,6 +44,13 @@ key = "server.key"                    # Required. PEM private key.
 client_auth = "none"                  # Optional. "none", "optional", or "required".
 min_version = "1.2"                   # Optional. "1.2" or "1.3".
 handshake_timeout_secs = 10           # Optional. Handshake limit in seconds (1..=86400).
+
+[http.http2]                          # Optional. Disabled by default even with [http.tls].
+h2c = false                           # Optional. Enables plaintext prior-knowledge HTTP/2.
+concurrent_streams_limit = 100        # Optional. Max concurrent streams (1..=1024).
+header_list_limit_bytes = 65536       # Optional. Max HPACK-decoded header list (1..=16777216).
+keepalive_interval_secs = 10          # Optional. Idle PING interval in seconds (1..=86400).
+keepalive_timeout_secs = 10           # Optional. PING response timeout in seconds (1..=86400).
 
 [http.sendfile]                       # Optional. Sets the sendFile() root in Dispatcher mode.
 root = "public"                       # Optional. Defaults to the entry script directory.
@@ -151,13 +158,13 @@ Defines the HTTP listener, CGI server identity, body limits, and middleware chai
 | `server_name` | string | `"localhost"` | Value for `$_SERVER['SERVER_NAME']`. |
 | `server_port` | integer | listen port, or `80` for `unix:` | Value for `$_SERVER['SERVER_PORT']`. Set when a proxy uses a different port. |
 | `max_body_size_mb` | integer | `8` | Maximum request body in MiB (minimum `1`). Larger bodies receive `413`. |
-| `write_timeout_secs` | integer | `30` | Maximum stalled write duration (`1` through `86400`) before closing the connection. |
+| `write_timeout_secs` | integer | `30` | Maximum stalled write duration (`1` through `86400`) before closing the connection or resetting the HTTP/2 stream with `CANCEL`. |
 | `keepalive_timeout_secs` | integer | `60` | Time limit (`1` through `86400`) for idle keep-alive waits, header reads, and gaps between request body frames. A stalled body receives `408` before close. |
 | `middleware` | list of strings | empty | Middleware running before PHP in list order (`"static"`, `"compress"`). Rejects duplicates, unknown names, missing required tables, and unused middleware tables. |
 
 ### The `[http.tls]` table {#http-tls}
 
-Terminates TLS 1.2 or later and optional or required mTLS on TCP listeners. The HTTP listener advertises ALPN `http/1.1`. Rapira rejects `[http.tls]` on `unix:` listeners at startup.
+Terminates TLS 1.2 or later and optional or required mTLS on TCP listeners. The HTTP listener advertises ALPN `http/1.1` by default, or `h2` and `http/1.1` when `[http.http2]` is configured. Rapira rejects `[http.tls]` on `unix:` listeners at startup.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -169,6 +176,20 @@ Terminates TLS 1.2 or later and optional or required mTLS on TCP listeners. The 
 | `handshake_timeout_secs` | integer | `10` | Maximum TLS handshake duration (`1` through `86400`). |
 
 Rapira reads TLS PEM files once at startup. Restart Rapira to load renewed certificates. See [TLS and mTLS](/docs/http#tls).
+
+### The `[http.http2]` table {#http-http2}
+
+Enables HTTP/2 on the HTTP listener. Rapira disables HTTP/2 by default, even when `[http.tls]` is configured. Add `[http.http2]` with `[http.tls]` or set `h2c = true` for plaintext prior-knowledge connections. Rapira rejects `[http.http2]` without `[http.tls]` when `h2c` is `false`. Rapira also rejects `h2c = true` together with `[http.tls]`.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `h2c` | boolean | `false` | Enables plaintext HTTP/2 prior-knowledge connections on TCP or `unix:` listeners. |
+| `concurrent_streams_limit` | integer | `100` | Maximum concurrent streams per connection (`1` through `1024`). |
+| `header_list_limit_bytes` | integer | `65536` | Maximum HPACK-decoded request header list size in bytes (`1` through `16777216`). |
+| `keepalive_interval_secs` | integer | `10` | Idle seconds without received bytes before Rapira sends an HTTP/2 `PING` (`1` through `86400`). |
+| `keepalive_timeout_secs` | integer | `10` | Seconds to wait for a `PING` answer before closing the connection (`1` through `86400`). |
+
+See [HTTP/2](/docs/http#http2).
 
 ### The `[http.static]` table
 

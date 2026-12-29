@@ -53,9 +53,9 @@ On Linux and macOS, send signals to the `rapira` process. On Windows, `Ctrl-C` a
 | `SIGUSR1` | Logs pool and worker status. |
 
 ```bash
-kill -USR2 "$(cat /run/rapira.pid)"   # Reload the app in each worker.
-kill -USR1 "$(cat /run/rapira.pid)"   # Log pool status.
-kill -TERM "$(cat /run/rapira.pid)"   # Drain connections and stop.
+kill -USR2 <PID>   # Reload the app in each worker.
+kill -USR1 <PID>   # Log pool status.
+kill -TERM <PID>   # Drain connections and stop.
 ```
 
 ### Stopping

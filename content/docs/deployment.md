@@ -81,7 +81,7 @@ Each Classic request and each Worker or Dispatcher app instance starts in the re
 
 ## Reverse proxy
 
-Rapira accepts plain HTTP and does not terminate TLS. Put a [TLS termination proxy](https://en.wikipedia.org/wiki/TLS_termination_proxy) (nginx, Caddy, HAProxy, or a cloud load balancer) in front of Rapira over loopback or a Unix socket:
+Rapira can terminate TLS directly with [`[http.tls]`](/docs/configuration#http-tls) or [`[grpc.tls]`](/docs/configuration#grpc-tls). You can also put a [TLS termination proxy](https://en.wikipedia.org/wiki/TLS_termination_proxy) (nginx, Caddy, HAProxy, or a cloud load balancer) in front of Rapira over loopback or a Unix socket:
 
 ```toml
 [http]
@@ -133,7 +133,7 @@ For symlinked release directories, switch the symlink and reload immediately. Wo
 > A reload recycles PHP apps without restarting the server process. Restart Rapira after changing any of these:
 >
 > - The `rapira` binary, an embedded `/app` VFS bundle, `rapira.toml`, `php.ini`, or `OTEL_*` environment variables. Run `sudo systemctl daemon-reload` before `sudo systemctl restart rapira` after editing unit `Environment=` lines.
-> - `grpc.descriptor_set` (file or URL), `[grpc.auth]` tokens file, or `opcache.preload` scripts.
+> - `grpc.descriptor_set` (file or URL), `[grpc.auth]` tokens file, `[http.tls]` and `[grpc.tls]` PEM files (`cert`, `key`, `client_ca`), or `opcache.preload` scripts.
 > - PHP code when `opcache.validate_timestamps = 0` and you set `opcache.restrict_api`.
 > - PHP code when `opcache.validate_timestamps = 0` and you enable `opcache.file_cache`. Clear the file cache directory before reloading or restarting, or deploy each release to a new directory.
 

@@ -8,7 +8,19 @@ Rapira's HTTP server uses [hyper](https://hyper.rs) on dedicated single-threaded
 On Linux and macOS, Rapira monitors each HTTP I/O thread, even when no clients connect. If a thread stops unexpectedly, Rapira logs its number and stops the server with [exit code `1`](/docs/cli/#exit-codes).
 
 > [!NOTE]
-> The HTTP server accepts plain HTTP only. Terminate TLS at a [reverse proxy](/docs/deployment).
+> TCP listeners terminate TLS 1.2 or later and mTLS with [`[http.tls]`](/docs/configuration#http-tls). You can also terminate TLS at a [reverse proxy](/docs/deployment) over loopback or a Unix socket. `unix:` listeners do not support `[http.tls]`.
+
+## TLS and mTLS {#tls}
+
+Configure [`[http.tls]`](/docs/configuration#http-tls) to terminate TLS 1.2 or later and optional or required mTLS on a TCP listener. The HTTP listener advertises ALPN `http/1.1`. Rapira rejects `[http.tls]` on `unix:` listeners at startup.
+
+Set `cert` to a PEM leaf certificate chain and `key` to the matching PEM private key. Set `min_version` to `"1.2"` (the default) or `"1.3"`. `handshake_timeout_secs` defaults to `10` seconds.
+
+Set `client_auth` to `"none"` (the default), `"optional"`, or `"required"`. When `client_auth` is `"optional"` or `"required"`, set `client_ca` to a PEM CA certificate bundle. Rapira rejects `client_ca` when `client_auth` is `"none"`.
+
+On TLS connections in Dispatcher mode, Rapira populates [`Request::$tls`](/docs/dispatcher#tls-metadata) and sets the `https` scheme on `Request::$uri` without filling per-request `$_SERVER` keys. In Classic and Worker modes, Rapira sets `$_SERVER['HTTPS']` to `on` and `$_SERVER['REQUEST_SCHEME']` to `https`. In all modes, OpenTelemetry HTTP server spans record `url.scheme` as `"https"`.
+
+Rapira reads PEM files once at startup. Restart Rapira to load renewed certificates.
 
 ## Request checks
 
@@ -45,7 +57,7 @@ Rapira also sets CGI server variables:
 - `SERVER_NAME` uses `http.server_name` (default `localhost`).
 - `SERVER_PORT` uses `http.server_port` (default: TCP listen port, or `80` for a Unix socket).
 - For Unix socket clients, `REMOTE_ADDR` is `127.0.0.1` and `REMOTE_PORT` is `0`.
-- `PATH_INFO` is unset. `$_SERVER['HTTPS']` is always empty, and `REQUEST_SCHEME` is always `http`. Configure your application to read forwarded headers behind a TLS proxy.
+- `PATH_INFO` is unset. In Classic and Worker modes, Rapira sets `$_SERVER['HTTPS']` to `on` and `$_SERVER['REQUEST_SCHEME']` to `https` on TLS connections. On plain HTTP connections, `$_SERVER['HTTPS']` is empty and `REQUEST_SCHEME` is `http`. Configure your application to read forwarded headers when a proxy terminates TLS.
 
 When [OpenTelemetry](/docs/opentelemetry/#host-spans) is enabled, Rapira replaces incoming `traceparent` headers with the host server span context while preserving `tracestate` and `baggage`. When OpenTelemetry is disabled, trace headers pass to PHP unchanged.
 

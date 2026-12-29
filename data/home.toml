@@ -46,12 +46,12 @@ label = "Capabilities"
   [[capabilities.items]]
   title = "HTTP & Static"
   url = "/docs/http/"
-  description = "Plain HTTP/1.1 with keep-alive, streaming flush(), zstd/gzip compression, and RFC 9110 static files."
+  description = "HTTP/1.1 with native TLS and mTLS, keep-alive, streaming flush(), zstd/gzip compression, and RFC 9110 static files."
 
   [[capabilities.items]]
   title = "gRPC & Connect"
   url = "/docs/grpc/"
-  description = "Unary and server-streaming calls over HTTP/1.1 or h2c with binary gRPC-Web and Connect JSON."
+  description = "Unary and server-streaming calls over HTTP/1.1 or HTTP/2 (plaintext or native TLS/mTLS) with binary gRPC-Web and Connect JSON."
 
   [[capabilities.items]]
   title = "Key-Value"
@@ -71,7 +71,7 @@ label = "Capabilities"
   [[capabilities.items]]
   title = "Next in v0.13"
   url = "/roadmap/"
-  description = "Native TLS, HTTP/2, HTTP/3, Early Hints, lock plugin, and dev reload are in progress."
+  description = "HTTP/2, HTTP/3, Early Hints, lock plugin, and dev reload are in progress."
 
 [writing]
 label = "Writing"

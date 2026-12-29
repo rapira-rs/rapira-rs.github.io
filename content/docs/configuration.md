@@ -37,6 +37,14 @@ min_size = 1024                       # Optional. Minimum response size in bytes
 gzip_level = 4                        # Optional. Compression level 1..=9.
 zstd_level = 3                        # Optional. Compression level 1..=19.
 
+[http.tls]                            # Optional. TLS and mTLS for TCP listeners only.
+cert = "server.pem"                   # Required. PEM leaf certificate and chain.
+key = "server.key"                    # Required. PEM private key.
+# client_ca = "ca.pem"                # Required for "optional" or "required"; rejected for "none".
+client_auth = "none"                  # Optional. "none", "optional", or "required".
+min_version = "1.2"                   # Optional. "1.2" or "1.3".
+handshake_timeout_secs = 10           # Optional. Handshake limit in seconds (1..=86400).
+
 [http.sendfile]                       # Optional. Sets the sendFile() root in Dispatcher mode.
 root = "public"                       # Optional. Defaults to the entry script directory.
 
@@ -73,6 +81,14 @@ interceptors = ["auth"]               # Optional. Runs in list order.
 
 [grpc.auth]                           # Required when interceptors contains "auth".
 tokens_file = "grpc-tokens"           # Required. One bearer token per line.
+
+[grpc.tls]                            # Optional. TLS and mTLS for TCP listeners only.
+cert = "server.pem"                   # Required. PEM leaf certificate and chain.
+key = "server.key"                    # Required. PEM private key.
+# client_ca = "ca.pem"                # Required for "optional" or "required"; rejected for "none".
+client_auth = "none"                  # Optional. "none", "optional", or "required".
+min_version = "1.2"                   # Optional. "1.2" or "1.3".
+handshake_timeout_secs = 10           # Optional. Handshake limit in seconds (1..=86400).
 
 [grpc.pool]
 entrypoint = "grpc.php"
@@ -138,6 +154,21 @@ Defines the HTTP listener, CGI server identity, body limits, and middleware chai
 | `write_timeout_secs` | integer | `30` | Maximum stalled write duration (`1` through `86400`) before closing the connection. |
 | `keepalive_timeout_secs` | integer | `60` | Time limit (`1` through `86400`) for idle keep-alive waits, header reads, and gaps between request body frames. A stalled body receives `408` before close. |
 | `middleware` | list of strings | empty | Middleware running before PHP in list order (`"static"`, `"compress"`). Rejects duplicates, unknown names, missing required tables, and unused middleware tables. |
+
+### The `[http.tls]` table {#http-tls}
+
+Terminates TLS 1.2 or later and optional or required mTLS on TCP listeners. The HTTP listener advertises ALPN `http/1.1`. Rapira rejects `[http.tls]` on `unix:` listeners at startup.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `cert` | string | required | PEM leaf certificate and optional intermediate chain. Relative paths use the configuration file directory as their base. |
+| `key` | string | required | PEM private key matching `cert`. Relative paths use the configuration file directory as their base. |
+| `client_ca` | string | unset | PEM CA certificate bundle for client verification. Required when `client_auth` is `"optional"` or `"required"`, and rejected when `client_auth` is `"none"`. |
+| `client_auth` | string | `"none"` | Client certificate policy: `"none"`, `"optional"`, or `"required"`. |
+| `min_version` | string | `"1.2"` | Minimum TLS version: `"1.2"` or `"1.3"`. |
+| `handshake_timeout_secs` | integer | `10` | Maximum TLS handshake duration (`1` through `86400`). |
+
+Rapira reads TLS PEM files once at startup. Restart Rapira to load renewed certificates. See [TLS and mTLS](/docs/http#tls).
 
 ### The `[http.static]` table
 
@@ -246,11 +277,15 @@ Requires a valid bearer token before invoking PHP. See [Authentication](/docs/gr
 | --- | --- | --- | --- |
 | `tokens_file` | string | required | Path to a file with one [RFC 6750 bearer token](https://www.rfc-editor.org/rfc/rfc6750#section-2.1) per line (at least one token). Relative paths use the configuration file directory as their base. Trims whitespace and skips blank lines and `#` comments. |
 
+### The `[grpc.tls]` table {#grpc-tls}
+
+Uses the same keys, defaults, and validation rules as [`[http.tls]`](#http-tls). The gRPC listener advertises ALPN `h2` and `http/1.1` and populates `$call->getContext()->tls`. Rapira rejects `[grpc.tls]` on `unix:` listeners at startup.
+
 ### The `[grpc.pool]` table {#grpc-pool}
 
 Uses the same keys and defaults as [`[http.pool]`](#http-pool) with required `entrypoint` and `mode = "dispatcher"` (Rapira rejects Classic and Worker modes). `[grpc.pool.env]` follows the same rules as [`[http.pool.env]`](#http-pool-env).
 
-HTTP and gRPC can run together in one server with separate pools and entry scripts. Rapira reads the descriptor set and tokens file once at startup; restart Rapira after changing them.
+HTTP and gRPC can run together in one server with separate pools and entry scripts. Rapira reads the descriptor set, tokens file, and TLS PEM files once at startup; restart Rapira after changing them.
 
 ## The `[observability]` section {#observability}
 
@@ -352,9 +387,9 @@ Worker counts, body sizes, and upload limits must be at least `1`. Every `*_secs
 
 ## Relative paths {#relative-paths}
 
-Relative paths resolve against the directory containing `rapira.toml` for: pool entrypoints, file-path `grpc.descriptor_set`, `grpc.auth.tokens_file`, `server.pidfile`, `http.static.root`, `http.sendfile.root`, `http.uploads.dir`, and relative `unix:` listener paths. A `grpc.descriptor_set` starting with `http://` or `https://` is a URL, not a file path.
+Relative paths resolve against the directory containing `rapira.toml` for: pool entrypoints, file-path `grpc.descriptor_set`, `grpc.auth.tokens_file`, `http.tls.{cert,key,client_ca}`, `grpc.tls.{cert,key,client_ca}`, `server.pidfile`, `http.static.root`, `http.sendfile.root`, `http.uploads.dir`, and relative `unix:` listener paths. A `grpc.descriptor_set` starting with `http://` or `https://` is a URL, not a file path.
 
-When a packed binary runs from the `/app` VFS, relative paths resolve under `/app` for entrypoints, `http.static.root`, `http.sendfile.root`, file-path `grpc.descriptor_set`, and `grpc.auth.tokens_file`. `http.uploads.dir`, `server.pidfile`, and `unix:` sockets always use writable host paths. See [Packing an application](/docs/packing#vfs).
+When a packed binary runs from the `/app` VFS, relative paths resolve under `/app` for entrypoints, `http.static.root`, `http.sendfile.root`, file-path `grpc.descriptor_set`, and `grpc.auth.tokens_file`. `http.uploads.dir`, `server.pidfile`, and `unix:` sockets always use writable host paths. `http.tls.{cert,key,client_ca}` and `grpc.tls.{cert,key,client_ca}` always read from the host filesystem, not from `/app`. Use absolute host paths for TLS PEM files in VFS mode. See [Packing an application](/docs/packing#vfs).
 
 > [!TIP]
 > Keeping `rapira.toml` inside your application directory lets you write portable relative paths that keep working when you move the directory.

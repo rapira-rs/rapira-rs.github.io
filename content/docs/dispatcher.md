@@ -201,7 +201,7 @@ If the script already handled at least one request, Rapira restarts it on the sa
 | Property | Type | Value |
 | --- | --- | --- |
 | `method` | `string` | Request method, such as `GET`. |
-| `uri` | `string` | Absolute URI, such as `http://example.com/a?b=1`. Scheme is always `http`; missing authority defaults to the server address. |
+| `uri` | `string` | Absolute URI, such as `https://example.com/a?b=1`. Scheme is `https` on TLS connections and `http` on plaintext connections; missing authority defaults to the server address. |
 | `target` | `string` | Raw request target, such as `/a?b=1` for origin-form requests. |
 | `authority` | `?string` | `Host` header value, or the URI authority on an HTTP/1.0 absolute-form request without `Host`; `null` when neither is present. |
 | `protocol` | `string` | `HTTP/1.1` or `HTTP/1.0`. |
@@ -209,8 +209,24 @@ If the script already handled at least one request, Rapira restarts it on the sa
 | `body` | `string` or `Multipart` | Raw body string, or a `Rapira\Http\Multipart` for `multipart/form-data`. |
 | `remote` | `InetAddress` or `UnixAddress` | Client address (`ip`/`port` or `path`). |
 | `server` | `InetAddress` or `UnixAddress` | Listener address. |
-| `tls` | `?Rapira\Tls` | Always `null` (Rapira has no TLS listener). |
+| `tls` | `?Rapira\Tls` | Negotiated TLS and client certificate details on TLS connections, or `null` on plaintext connections. |
 | `receivedAt` | `float` | Unix timestamp in seconds when Rapira received the request. |
+
+### TLS metadata {#tls-metadata}
+
+On TLS connections, `Request::$tls` (HTTP) and `Context::$tls` (gRPC) hold a read-only `Rapira\Tls` instance:
+
+| Property | Type | Value |
+| --- | --- | --- |
+| `version` | `string` | Negotiated TLS version: `"TLSv1.3"` or `"TLSv1.2"`. |
+| `cipher` | `string` | Negotiated IANA cipher suite name, such as `"TLS_AES_128_GCM_SHA256"`. |
+| `negotiatedProtocol` | `?string` | Negotiated ALPN protocol, such as `"http/1.1"` or `"h2"`, or `null`. |
+| `requestedServerName` | `?string` | Client SNI server name, or `null`. |
+| `certSerial` | `?string` | Client certificate serial number as lowercase hex without leading `0x00` padding, or `null`. |
+| `certOrganization` | `?string` | First non-empty Subject `O` RDN from the client certificate, or `null`. |
+| `certFingerprint` | `?string` | SHA-256 fingerprint of the client leaf certificate DER bytes as lowercase hex, or `null`. |
+
+The three client certificate properties are `null` unless the client presented a verified certificate.
 
 Rapira reads raw bodies and multipart fields into memory before PHP receives the request, and spools multipart files to disk. `http.max_body_size_mb` limits total body size. See [HTTP](/docs/http).
 

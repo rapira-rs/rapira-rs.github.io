@@ -23,7 +23,7 @@ link_text = "Read process model"
 
 [architecture]
 label = "Architecture"
-lead = "One process embeds hyper I/O shards and ZTS PHP worker threads with zero IPC serialization."
+lead = "One process embeds HTTP I/O shards and ZTS PHP worker threads with zero IPC serialization."
 link = "/docs/process-model/"
 link_text = "Read process model"
 

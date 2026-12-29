@@ -24,7 +24,7 @@ listen = "127.0.0.1:8000"
 server_name = "localhost"             # Optional. Sets SERVER_NAME for PHP.
 server_port = 8000                    # Optional. Defaults to the TCP listen port.
 max_body_size_mb = 8                  # Optional. Returns 413 for larger request bodies.
-write_timeout_secs = 30               # Optional. Closes connections after stalled writes.
+write_timeout_secs = 30               # Optional. Closes stalled connections or resets HTTP/2 streams.
 keepalive_timeout_secs = 60           # Optional. Limits idle waits and request reads.
 middleware = ["compress", "static"]   # Optional. Runs outermost-first.
 
@@ -158,7 +158,7 @@ Defines the HTTP listener, CGI server identity, body limits, and middleware chai
 | `server_name` | string | `"localhost"` | Value for `$_SERVER['SERVER_NAME']`. |
 | `server_port` | integer | listen port, or `80` for `unix:` | Value for `$_SERVER['SERVER_PORT']`. Set when a proxy uses a different port. |
 | `max_body_size_mb` | integer | `8` | Maximum request body in MiB (minimum `1`). Larger bodies receive `413`. |
-| `write_timeout_secs` | integer | `30` | Maximum stalled write duration (`1` through `86400`) before closing the connection. |
+| `write_timeout_secs` | integer | `30` | Maximum stalled write duration (`1` through `86400`) before closing the connection or resetting the HTTP/2 stream with `CANCEL`. |
 | `keepalive_timeout_secs` | integer | `60` | Time limit (`1` through `86400`) for idle keep-alive waits, header reads, and gaps between request body frames. A stalled body receives `408` before close. |
 | `middleware` | list of strings | empty | Middleware running before PHP in list order (`"static"`, `"compress"`). Rejects duplicates, unknown names, missing required tables, and unused middleware tables. |
 

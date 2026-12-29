@@ -202,7 +202,7 @@ If the script already handled at least one request, Rapira restarts it on the sa
 | --- | --- | --- |
 | `method` | `string` | Request method, such as `GET`. |
 | `uri` | `string` | Absolute URI, such as `https://example.com/a?b=1`. Scheme is `https` on TLS connections and `http` on plaintext connections; missing authority defaults to the server address. |
-| `target` | `string` | Raw request target: origin-form on HTTP/1.x, `:path` on HTTP/2, or `:authority` on HTTP/2 `CONNECT`. |
+| `target` | `string` | Raw request target on HTTP/1.x (such as `/a?b=1` or an absolute-form URI), `:path` on HTTP/2, or `:authority` on HTTP/2 `CONNECT`. |
 | `authority` | `?string` | `:authority` (or `Host`) on HTTP/2, `Host` on HTTP/1.x, or URI authority on HTTP/1.0 absolute-form; `null` on HTTP/1.0 when absent. |
 | `protocol` | `string` | `HTTP/2`, `HTTP/1.1`, or `HTTP/1.0`. |
 | `headers` | `array<string, list<string>>` | Request headers with lowercase names and lists of values. |

@@ -113,7 +113,6 @@ timeout_ms = 5000                     # Optional. Per-operation timeout in ms.
 connect_timeout_ms = 2000             # Optional. Startup connect timeout in ms.
 
 [server]                              # Optional. Server-wide settings.
-pidfile = "/run/rapira.pid"           # Optional. Relative paths use this file's directory.
 stop_timeout_secs = 30                # Total deadline for connection drain and PHP shutdown.
 
 [log]                                 # Optional. Stderr logging.
@@ -317,7 +316,6 @@ Server-wide process settings. See [Running in production](/docs/deployment).
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `pidfile` | string | none | Regular file for the server PID. Relative paths start in the configuration file directory. If set, each running server needs a separate file. |
 | `stop_timeout_secs` | integer | `30` | Total shutdown deadline in seconds (`1` through `86400`). |
 
 Connections drain for `stop_timeout_secs - 5` seconds, or half of `stop_timeout_secs` when below 10 seconds. Default `30` seconds gives 25 seconds for drain and 5 seconds for PHP shutdown.
@@ -352,9 +350,9 @@ Worker counts, body sizes, and upload limits must be at least `1`. Every `*_secs
 
 ## Relative paths {#relative-paths}
 
-Relative paths resolve against the directory containing `rapira.toml` for: pool entrypoints, file-path `grpc.descriptor_set`, `grpc.auth.tokens_file`, `server.pidfile`, `http.static.root`, `http.sendfile.root`, `http.uploads.dir`, and relative `unix:` listener paths. A `grpc.descriptor_set` starting with `http://` or `https://` is a URL, not a file path.
+Relative paths resolve against the directory containing `rapira.toml` for: pool entrypoints, file-path `grpc.descriptor_set`, `grpc.auth.tokens_file`, `http.static.root`, `http.sendfile.root`, `http.uploads.dir`, and relative `unix:` listener paths. A `grpc.descriptor_set` starting with `http://` or `https://` is a URL, not a file path.
 
-When a packed binary runs from the `/app` VFS, relative paths resolve under `/app` for entrypoints, `http.static.root`, `http.sendfile.root`, file-path `grpc.descriptor_set`, and `grpc.auth.tokens_file`. `http.uploads.dir`, `server.pidfile`, and `unix:` sockets always use writable host paths. See [Packing an application](/docs/packing#vfs).
+When a packed binary runs from the `/app` VFS, relative paths resolve under `/app` for entrypoints, `http.static.root`, `http.sendfile.root`, file-path `grpc.descriptor_set`, and `grpc.auth.tokens_file`. `http.uploads.dir` and `unix:` sockets always use writable host paths. See [Packing an application](/docs/packing#vfs).
 
 > [!TIP]
 > Keeping `rapira.toml` inside your application directory lets you write portable relative paths that keep working when you move the directory.

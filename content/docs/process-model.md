@@ -3,7 +3,7 @@ title: Process model
 description: The Rapira single-process architecture, ZTS PHP worker threads, pool size, recycling, watchdog, and signals.
 ---
 
-Rapira runs one server process for all enabled protocols. The process owns the listeners, the initialized PHP engine, the pidfile, and one thread-safe (ZTS) PHP worker pool per enabled protocol. Each pool has a bounded queue and a fixed worker thread count.
+Rapira runs one server process for all enabled protocols. The process owns the listeners, the initialized PHP engine, and one thread-safe (ZTS) PHP worker pool per enabled protocol. Each pool has a bounded queue and a fixed worker thread count.
 
 HTTP and [gRPC](/docs/grpc) run separate listeners, entry scripts, queues, and pools (`[http.pool]` and `[grpc.pool]`). In Dispatcher mode, each worker thread can hold up to 128 concurrent units. The gRPC pool always uses Dispatcher mode.
 
@@ -43,7 +43,7 @@ Worker counts stay fixed while the server runs. Scale capacity horizontally by r
 
 ## Signals {#signals}
 
-On Linux and macOS, send signals to the `rapira` process (set `server.pidfile` for scripts). On Windows, `Ctrl-C` and `Ctrl-Break` trigger the controlled stop (a second event forces exit `130`), and `SIGUSR1`, `SIGUSR2`, and `SIGHUP` do not exist:
+On Linux and macOS, send signals to the `rapira` process. On Windows, `Ctrl-C` and `Ctrl-Break` trigger the controlled stop (a second event forces exit `130`), and `SIGUSR1`, `SIGUSR2`, and `SIGHUP` do not exist:
 
 | Signal | Server action |
 | --- | --- |
@@ -53,9 +53,9 @@ On Linux and macOS, send signals to the `rapira` process (set `server.pidfile` f
 | `SIGUSR1` | Logs pool and worker status. |
 
 ```bash
-kill -USR2 "$(cat /run/rapira.pid)"   # Reload the app in each worker.
-kill -USR1 "$(cat /run/rapira.pid)"   # Log pool status.
-kill -TERM "$(cat /run/rapira.pid)"   # Drain connections and stop.
+kill -USR2 <PID>   # Reload the app in each worker.
+kill -USR1 <PID>   # Log pool status.
+kill -TERM <PID>   # Drain connections and stop.
 ```
 
 ### Stopping

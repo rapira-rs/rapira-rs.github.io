@@ -114,7 +114,6 @@ Relative paths in an embedded `rapira.toml` resolve against `/app/<config>`'s di
 These keys always use writable host paths:
 
 - `http.uploads.dir` (defaults to the host temp directory)
-- `server.pidfile`
 - `unix:` listener sockets in `[http]`, `[grpc]`, and `[observability]`
 
 When `http.static.root` points under `/app`, the [static file middleware](/docs/static-files) serves immutable VFS bytes directly from memory. It avoids disk syscalls and bypasses the disk file cache limits (1-second TTL, 256 KiB per file, 16 MiB total).

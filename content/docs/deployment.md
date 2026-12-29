@@ -47,7 +47,7 @@ Key unit settings:
 - `ExecReload`: `systemctl reload rapira` sends `SIGUSR2` for a zero-downtime reload.
 - `KillMode=mixed`: Sends `SIGTERM` only to Rapira so `proc_open()` children keep running during drain, then sends `SIGKILL` after Rapira exits or `TimeoutStopSec` expires.
 - `Restart=on-failure`: Restarts after crashes without restarting after normal stops.
-- `RuntimeDirectory=rapira`: Creates `/run/rapira` on start and removes it on stop (used below for the pidfile and Unix socket).
+- `RuntimeDirectory=rapira`: Creates `/run/rapira` on start and removes it on stop (used below for the Unix socket).
 - `Environment=PHPRC`: Points PHP to `/etc/rapira/php.ini`.
 
 Set `MemoryMax=` and `CPUQuota=` on the unit (or container limits) to bound server resources.
@@ -57,9 +57,9 @@ All listeners, client sockets, and ZTS PHP workers share one process file descri
 > [!TIP]
 > **Running as a non-root user**
 >
-> Set `User=` and `Group=` under `[Service]`. Systemd grants that user ownership of `/run/rapira/` (`RuntimeDirectory`) so it can create pidfiles and Unix sockets without write access to `/run`.
+> Set `User=` and `Group=` under `[Service]`. Systemd grants that user ownership of `/run/rapira/` (`RuntimeDirectory`) so it can create Unix sockets without write access to `/run`.
 
-To run multiple applications on one host, use a template unit such as `rapira@.service` with `RuntimeDirectory=rapira-%i`. Give each instance its own configuration file, listen address, and `/run/rapira-<instance>/` paths for sockets and pidfiles.
+To run multiple applications on one host, use a template unit such as `rapira@.service` with `RuntimeDirectory=rapira-%i`. Give each instance its own configuration file, listen address, and `/run/rapira-<instance>/` path for sockets.
 
 ## Windows service {#windows-service}
 
@@ -75,7 +75,7 @@ This layout places `rapira.toml` and `php.ini` in `/etc/rapira/` and sets `PHPRC
 
 Rapira runs without `php.ini` and defaults to logging PHP errors rather than printing them in responses. Create `/etc/rapira/php.ini` to configure OPcache, `memory_limit`, or time zones. On PHP 8.4, load `opcache.so` via `zend_extension` (PHP 8.5 and PHP 8.6 bundle OPcache in `libphp`; see [php.ini](/docs/intro/installation#php-ini)).
 
-Relative paths (`entrypoint`, `server.pidfile`, relative `unix:` sockets) resolve against the directory containing `rapira.toml`. When `rapira.toml` lives in `/etc/rapira/` outside the application directory, use an absolute `entrypoint` path.
+Relative paths (`entrypoint`, relative `unix:` sockets) resolve against the directory containing `rapira.toml`. When `rapira.toml` lives in `/etc/rapira/` outside the application directory, use an absolute `entrypoint` path.
 
 Each Classic request and each Worker or Dispatcher app instance starts in the resolved entry script directory, and PHP file operations use that thread-local directory. Calling `proc_open()` without `$cwd` starts children in the systemd `WorkingDirectory=`. Pass `getcwd()` as `$cwd` to use the application directory. See [Configuration](/docs/configuration).
 
@@ -106,22 +106,6 @@ sudo systemctl reload rapira
 ```
 
 `SIGUSR2` recycles every app instance in place without closing listeners or dropping requests. See [A reload restarts the apps](/docs/process-model#a-reload-restarts-the-apps).
-
-Without systemd, configure `server.pidfile` in an existing directory (startup fails if the directory is missing) and send `SIGUSR2` directly:
-
-```toml
-[server]
-pidfile = "/run/rapira/rapira.pid"
-stop_timeout_secs = 30
-```
-
-```bash
-kill -USR2 "$(cat /run/rapira/rapira.pid)"
-```
-
-Rapira locks the pidfile and clears any stale content before PHP starts. A second server cannot start with the same locked file. On Windows, Rapira opens the pidfile with read-only sharing so other tools can read the PID while blocking concurrent writes, deletion, and replacement. The file stays empty until PHP starts. Rapira then writes its PID.
-
-Rapira removes its pidfile on normal shutdown and direct host exits (`70`, `101`, `124`, `130`). On Linux and macOS, if you replace the file, Rapira leaves the replacement in place. After `SIGKILL`, an external forced termination on Windows, a crash, or a power loss, the next start clears and reuses the unlocked file.
 
 `stop_timeout_secs` (default `30` s) limits total shutdown (drain gets `stop_timeout_secs - 5` s, or half when below `10` s). Set systemd `TimeoutStopSec` higher than `stop_timeout_secs`.
 

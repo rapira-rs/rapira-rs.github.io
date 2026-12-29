@@ -10,7 +10,7 @@ Serving HTTP and gRPC requires no separate `php` binary on the host because Rapi
 
 ## HTTP
 
-Rapira includes an HTTP server built on [hyper](https://hyper.rs) using dedicated single-threaded I/O shards. It accepts plain HTTP/1.1 and HTTP/1.0 connections and does not terminate TLS. Put a [TLS termination proxy](/docs/deployment) in front of Rapira to handle HTTPS.
+Rapira includes an HTTP server built on [hyper](https://hyper.rs) using dedicated single-threaded I/O shards. It serves HTTP/1.1 and HTTP/1.0 over plain TCP, Unix sockets, or native TLS and mTLS with [`[http.tls]`](/docs/configuration#http-tls). You can also put a [TLS termination proxy](/docs/deployment) in front of Rapira.
 
 Rapira supports three [PHP execution modes](/docs/execution-modes). Classic and Worker handle one request at a time per worker thread, while Dispatcher handles up to 128 concurrent requests per worker thread with PHP Fibers:
 

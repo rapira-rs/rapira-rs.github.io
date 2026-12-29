@@ -3,9 +3,9 @@ title: gRPC
 description: "Serve unary and server-streaming gRPC, gRPC-Web, and Connect calls from a PHP dispatcher, and call them with grpcurl or curl."
 ---
 
-Rapira serves unary and server-streaming RPC calls from PHP. One listener accepts gRPC, gRPC-Web, and Connect calls over HTTP/1.1 or cleartext HTTP/2 on TCP or Unix sockets. A unary call carries one request and one response message; a server-streaming call carries one request and zero or more response messages.
+Rapira serves unary and server-streaming RPC calls from PHP. One listener accepts gRPC, gRPC-Web, and Connect calls over HTTP/1.1 or HTTP/2 on TCP (plaintext or TLS) or Unix sockets. A unary call carries one request and one response message; a server-streaming call carries one request and zero or more response messages.
 
-The gRPC pool uses Dispatcher mode and passes binary protobuf bytes to PHP. Each worker thread can hold up to 128 concurrent calls with PHP Fibers. Rapira does not support client-streaming or bidirectional streaming methods, and does not terminate TLS.
+The gRPC pool uses Dispatcher mode and passes binary protobuf bytes to PHP. Each worker thread can hold up to 128 concurrent calls with PHP Fibers. Rapira does not support client-streaming or bidirectional streaming methods.
 
 ## Run an echo service
 
@@ -496,7 +496,7 @@ grpcurl -plaintext -H "authorization: Bearer ci.deploy-token" 127.0.0.1:50051 li
 {{< /code-tab >}}
 {{< /code-group >}}
 
-Because the listener uses cleartext, put a [TLS proxy](#protocols-and-limits) in front of untrusted network clients ([RFC 6750 §5.3](https://www.rfc-editor.org/rfc/rfc6750#section-5.3)).
+On a plaintext listener, enable [`[grpc.tls]`](/docs/configuration#grpc-tls) or put a [TLS proxy](/docs/deployment) in front of untrusted network clients ([RFC 6750 §5.3](https://www.rfc-editor.org/rfc/rfc6750#section-5.3)).
 
 Missing, empty (`Bearer ` with spaces only), or invalid tokens return `UNAUTHENTICATED` (HTTP `401` with `WWW-Authenticate: Bearer` for Connect unary calls) before Rapira reads the body or invokes PHP.
 
@@ -611,7 +611,7 @@ curl -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:50051/grpc.hea
 - PHP services accept request messages up to 4 MiB. Rapira checks the message size after decompression and returns `RESOURCE_EXHAUSTED` for larger messages.
 - A PHP response that fails Connect JSON encoding returns `INTERNAL` and logs a warning (binary protobuf skips JSON conversion).
 - Connect JSON request decoding limits decoded element memory to 32 MiB per field and protobuf nesting depth to 100. Requests that exceed either limit return `INVALID_ARGUMENT` before PHP runs. For untrusted clients, put a proxy in front of Rapira to limit decompressed request size.
-- `$call->getContext()->tls` is always `null`. Terminate TLS at a proxy (using HTTP/2 upstream to Rapira for native gRPC).
+- [`[grpc.tls]`](/docs/configuration#grpc-tls) terminates TLS 1.2 or later and optional or required mTLS on TCP listeners (ALPN `h2` and `http/1.1`). `unix:` listeners reject `[grpc.tls]`. On TLS connections, `$call->getContext()->tls` holds a `Rapira\Tls` instance (see [TLS metadata](/docs/dispatcher#tls-metadata)). On plaintext listeners, `$call->getContext()->tls` is `null`; terminate TLS at a proxy with HTTP/2 upstream for native gRPC.
 - HTTP/2 keepalive sends a PING after `grpc.keepalive_interval_secs` idle (default `10` s) and closes the connection after `grpc.keepalive_timeout_secs` (default `10` s) without an answer. These keys do not apply to HTTP/1.1 clients.
 
 ## HTTP and gRPC together

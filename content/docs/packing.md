@@ -117,6 +117,8 @@ These keys always use writable host paths:
 - `server.pidfile`
 - `unix:` listener sockets in `[http]`, `[grpc]`, and `[observability]`
 
+`http.tls.{cert,key,client_ca}` and `grpc.tls.{cert,key,client_ca}` always read from the host filesystem, not from `/app`. Use absolute host paths for TLS PEM files in VFS mode.
+
 When `http.static.root` points under `/app`, the [static file middleware](/docs/static-files) serves immutable VFS bytes directly from memory. It avoids disk syscalls and bypasses the disk file cache limits (1-second TTL, 256 KiB per file, 16 MiB total).
 
 In Dispatcher mode, [`Exchange::sendFile()`](/docs/dispatcher#send-a-file) resolves `/app` roots and relative paths against the VFS working directory and streams bytes from memory. VFS and host roots stay isolated: `/app` roots reject host paths and host roots reject `/app` paths. `file://` paths bypass VFS lookup and resolve on the host filesystem, so an `/app` root rejects them.

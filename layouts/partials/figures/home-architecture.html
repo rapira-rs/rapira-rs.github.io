@@ -37,7 +37,7 @@
         </div>
         <div class="pipe-body">
           <div class="ffi-lanes">
-            <div class="ffi-lane"><span class="ffi-lane-lbl">HTTP</span><span class="ffi-hop">TCP</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop is-accent">HTTP I/O shard</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop">zstd/gzip</span></div>
+            <div class="ffi-lane"><span class="ffi-lane-lbl">HTTP</span><span class="ffi-hop">TCP/UDP</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop is-accent">HTTP I/O shard</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop">zstd/gzip</span></div>
             <div class="ffi-lane"><span class="ffi-lane-lbl">Static</span><span class="ffi-hop">io_uring</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop is-fast">RFC 9110</span><span class="ffi-arrow">-&gt;</span><span class="ffi-hop">ETag</span></div>
           </div>
           <p class="vis-caption">Each shard runs a single-threaded Tokio runtime with zero cross-shard lock contention.</p>

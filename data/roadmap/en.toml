@@ -41,7 +41,7 @@ description = "Extend native TLS, mTLS, HTTP/2, and experimental HTTP/3 support 
 
 [items.early_hints]
 title = "HTTP/1.1 103 Early Hints"
-description = "Extend `103 Early Hints` interim responses from HTTP/2 to HTTP/1.1 so all clients preload critical assets earlier."
+description = "Extend `103 Early Hints` interim responses from HTTP/2 and HTTP/3 to HTTP/1.1 so all clients preload critical assets earlier."
 
 [items.websockets_broadcast]
 title = "WebSockets and broadcast plugin"

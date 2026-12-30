@@ -46,7 +46,7 @@ label = "Capabilities"
   [[capabilities.items]]
   title = "HTTP & Static"
   url = "/docs/http/"
-  description = "HTTP/1.1 and HTTP/2 (ALPN and h2c) with TLS/mTLS, 103 Early Hints, trailers, zstd/gzip, and RFC 9110 static files."
+  description = "HTTP/1.1, HTTP/2 (ALPN and h2c), and experimental HTTP/3 with TLS/mTLS, 103 Early Hints, trailers, zstd/gzip, and RFC 9110 static files."
 
   [[capabilities.items]]
   title = "gRPC & Connect"
@@ -71,7 +71,7 @@ label = "Capabilities"
   [[capabilities.items]]
   title = "Next in v0.13"
   url = "/roadmap/"
-  description = "HTTP/3, HTTP/1.1 Early Hints, lock plugin, and dev reload are in progress."
+  description = "Automatic certificates, HTTP/1.1 Early Hints, lock plugin, and dev reload are in progress."
 
 [writing]
 label = "Writing"

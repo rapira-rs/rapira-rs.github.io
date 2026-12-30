@@ -3,7 +3,7 @@ title: HTTP requests and responses
 description: "How Rapira maps HTTP requests to PHP and returns responses, including headers, body limits, framing, and rapira_finish_request()."
 ---
 
-Rapira's HTTP server uses [hyper](https://hyper.rs) for HTTP/1.1 and HTTP/1.0 and the `h2` crate for optional HTTP/2. Both drivers share dedicated single-threaded I/O shards (one per CPU, `1` to `16`). Built-in middleware ([static files](/docs/static-files) and [compression](/docs/configuration#http-compress)) can answer or transform requests before PHP runs.
+Rapira's HTTP server uses [hyper](https://hyper.rs) for HTTP/1.1 and HTTP/1.0, the `h2` crate for optional HTTP/2, and `quinn` with `h3` for optional experimental HTTP/3 over QUIC. All three drivers share dedicated single-threaded I/O shards (one per CPU, `1` to `16`). Built-in middleware ([static files](/docs/static-files) and [compression](/docs/configuration#http-compress)) can answer or transform requests before PHP runs.
 
 On Linux and macOS, Rapira monitors each HTTP I/O thread, even when no clients connect. If a thread stops unexpectedly, Rapira logs its number and stops the server with [exit code `1`](/docs/cli/#exit-codes).
 
@@ -12,7 +12,7 @@ On Linux and macOS, Rapira monitors each HTTP I/O thread, even when no clients c
 
 ## TLS and mTLS {#tls}
 
-Configure [`[http.tls]`](/docs/configuration#http-tls) to terminate TLS 1.2 or later and optional or required mTLS on a TCP listener. The HTTP listener advertises ALPN `http/1.1` by default, or `h2` and `http/1.1` when `[http.http2]` is configured. Rapira rejects `[http.tls]` on `unix:` listeners at startup.
+Configure [`[http.tls]`](/docs/configuration#http-tls) to terminate TLS 1.2 or later and optional or required mTLS on a TCP listener. The HTTP listener advertises ALPN `http/1.1` by default, or `h2` and `http/1.1` when `[http.http2]` is configured. When `[http.http3]` is configured, it reuses `[http.tls]` certificates and mTLS settings over UDP with TLS 1.3 and ALPN `h3` regardless of `min_version`. Rapira rejects `[http.tls]` on `unix:` listeners at startup.
 
 Set `cert` to a PEM leaf certificate chain and `key` to the matching PEM private key. Set `min_version` to `"1.2"` (the default) or `"1.3"`. `handshake_timeout_secs` defaults to `10` seconds.
 
@@ -34,6 +34,20 @@ Rapira sends HTTP/2 `PING` probes after `keepalive_interval_secs` (default `10`)
 
 In Dispatcher mode, HTTP/2 supports `103 Early Hints` via `writeHead(103, ...)` and trailing headers via `writeTrailers()`. Rapira preserves the `Trailer` header on HTTP/2 responses and drops trailers on `204`, `304`, and `HEAD` responses.
 
+## HTTP/3 {#http3}
+
+Add [`[http.http3]`](/docs/configuration#http-http3) to enable experimental HTTP/3 over QUIC (`h3` `0.0.x`). Rapira keeps HTTP/3 disabled by default, even when `[http.tls]` is configured.
+
+`[http.http3]` requires `[http.tls]` and rejects `unix:` listeners at startup. It forces TLS 1.3 with ALPN `h3` regardless of `http.tls.min_version`. Rapira disables 0-RTT early data, QUIC datagrams, and WebTransport.
+
+By default, the UDP socket binds the same address as the bound TCP listener. Set `listen` to override the UDP bind address.
+
+When `alt_svc_max_age_secs` is nonzero (default `86400`), Rapira adds `Alt-Svc: h3=":<port>"; ma=<seconds>` to HTTPS HTTP/1.1 and HTTP/2 responses. Existing `Alt-Svc` headers from PHP or middleware stay unchanged. Set `alt_svc_port` to override the advertised port. Set `alt_svc_max_age_secs = 0` to omit the header.
+
+Each HTTP/3 connection multiplexes up to `concurrent_streams_limit` (default `100`, max `1024`) bidirectional streams. Idle QUIC connections close after `idle_timeout_secs` (default `60`) without packets. On shutdown, Rapira sends `GOAWAY`, waits briefly to drain in-flight streams and peer ACKs, and omits `Connection: close`.
+
+In Dispatcher mode, HTTP/3 supports `103 Early Hints` via `writeHead(103, ...)` and trailing headers via `writeTrailers()`. `Request::$tls->cipher` is `null` on HTTP/3 because `quinn` does not expose the negotiated cipher suite.
+
 ## Request checks
 
 Rapira validates every request before invoking PHP and rejects invalid requests at the HTTP layer.
@@ -42,9 +56,9 @@ Rapira passes `CONNECT` requests to PHP like other methods without creating tunn
 
 Rapira accepts absolute-form request targets such as `GET http://host.example/admin?x=1 HTTP/1.1`. `Request::$authority` uses `Host` when present, or the URI authority on HTTP/1.0 requests without `Host`. PHP receives the origin-form path and query in `$_SERVER['REQUEST_URI']`, while `Request::$target` in Dispatcher mode keeps the full target.
 
-On HTTP/2, Rapira validates `:authority` and `Host`. If both are present, their host (ASCII case-insensitive) and port must match. If neither is present, Rapira returns `400`. `Request::$authority` prefers `:authority` and falls back to `Host`. `Request::$target` holds `:path`, or `:authority` for `CONNECT`.
+On HTTP/2 and HTTP/3, Rapira validates `:authority` and `Host`. If both are present, their host (ASCII case-insensitive) and port must match. If neither is present, Rapira returns `400`. `Request::$authority` prefers `:authority` and falls back to `Host`. `Request::$target` holds `:path`, or `:authority` for `CONNECT`.
 
-`http.keepalive_timeout_secs` (default `60` seconds) limits idle keep-alive waits, header reads, and gaps between request body frames. Rapira returns `408` and closes the connection if a request body frame does not arrive within the limit:
+`http.keepalive_timeout_secs` (default `60` seconds) limits idle keep-alive waits, header reads, and gaps between request body frames. Rapira returns `408` and closes the connection if an HTTP/1.x or HTTP/2 request body frame stalls past the limit. On HTTP/3, it limits request header reads and body frame gaps (`408`), while `http.http3.idle_timeout_secs` limits idle QUIC connections:
 
 ```toml
 [http]
@@ -70,8 +84,8 @@ Rapira also sets CGI server variables:
 
 - `SERVER_NAME` uses `http.server_name` (default `localhost`).
 - `SERVER_PORT` uses `http.server_port` (default: TCP listen port, or `80` for a Unix socket).
-- `SERVER_PROTOCOL` is `HTTP/1.0`, `HTTP/1.1`, or `HTTP/2.0`.
-- In Classic and Worker modes, Rapira populates `$_SERVER['HTTP_HOST']` from HTTP/2 `:authority` when `Host` is absent.
+- `SERVER_PROTOCOL` is `HTTP/1.0`, `HTTP/1.1`, `HTTP/2.0`, or `HTTP/3.0`.
+- In Classic and Worker modes, Rapira populates `$_SERVER['HTTP_HOST']` from HTTP/2 or HTTP/3 `:authority` when `Host` is absent.
 - For Unix socket clients, `REMOTE_ADDR` is `127.0.0.1` and `REMOTE_PORT` is `0`.
 - `PATH_INFO` is unset. In Classic and Worker modes, Rapira sets `$_SERVER['HTTPS']` to `on` and `$_SERVER['REQUEST_SCHEME']` to `https` on TLS connections. On plain HTTP connections, `$_SERVER['HTTPS']` is empty and `REQUEST_SCHEME` is `http`. Configure your application to read forwarded headers when a proxy terminates TLS.
 
@@ -94,7 +108,7 @@ Rapira enforces `http.max_body_size_mb` (default `8` MiB, matching PHP's default
 
 Rapira checks the size twice: first against declared `Content-Length`, and again as body chunks arrive for chunked requests.
 
-Rapira supports `Expect: 100-continue` on HTTP/1.1 and HTTP/2. It checks `Content-Length` before replying `100 Continue`, so oversized uploads fail with `413` before sending data. Rapira ignores `Expect: 100-continue` on HTTP/1.0 ([RFC 9110 §10.1.1](https://www.rfc-editor.org/rfc/rfc9110#section-10.1.1)).
+Rapira supports `Expect: 100-continue` on HTTP/1.1, HTTP/2, and HTTP/3. It checks `Content-Length` before replying `100 Continue`, so oversized uploads fail with `413` before sending data. Rapira ignores `Expect: 100-continue` on HTTP/1.0 ([RFC 9110 §10.1.1](https://www.rfc-editor.org/rfc/rfc9110#section-10.1.1)).
 
 ```toml
 [http]
@@ -108,23 +122,23 @@ Response buffering depends on the execution mode:
 - **Classic and Worker modes:** Rapira buffers the response in memory up to 1 GiB until the script ends or calls `rapira_finish_request()`. Calling PHP `flush()` or enabling `ob_implicit_flush(true)` sends the response head and buffered bytes immediately and starts streaming. After the first flush, Rapira coalesces writes up to 64 KiB, drains on each `flush()`, and streams larger writes directly. If an unflushed response exceeds 1 GiB, Rapira aborts the request with an incomplete response.
 - **Dispatcher mode:** Rapira sends the head on the first body write or `Exchange::flush()`, then streams each chunk as PHP writes it.
 
-`http.write_timeout_secs` (default `30` seconds) limits how long one client write can stall. On HTTP/1.x, Rapira closes the connection. On HTTP/2, stalled stream capacity resets that stream with `CANCEL`, and stalled socket writes close the connection.
+`http.write_timeout_secs` (default `30` seconds) limits how long one client write can stall. On HTTP/1.x, Rapira closes the connection. On HTTP/2, stalled stream capacity resets that stream with `CANCEL`, and stalled socket writes close the connection. On HTTP/3, stalled stream writes reset that stream with `H3_REQUEST_CANCELLED`.
 
-Rapira controls HTTP message framing. It strips `Content-Length` and connection-specific headers (`Transfer-Encoding`, `Connection`, `Keep-Alive`, `Upgrade`, `TE`, `Proxy-Connection`; [RFC 9110 §7.6.1](https://www.rfc-editor.org/rfc/rfc9110#section-7.6.1)). It strips `Trailer` on HTTP/1.x and preserves `Trailer` on HTTP/2. It also strips any header named in `Connection`. Rapira then applies its own framing so `Connection: content-length` cannot break message boundaries:
+Rapira controls HTTP message framing. It strips `Content-Length` and connection-specific headers (`Transfer-Encoding`, `Connection`, `Keep-Alive`, `Upgrade`, `TE`, `Proxy-Connection`; [RFC 9110 §7.6.1](https://www.rfc-editor.org/rfc/rfc9110#section-7.6.1)). It strips `Trailer` on HTTP/1.x and preserves `Trailer` on HTTP/2 and HTTP/3. It also strips any header named in `Connection`. Rapira then applies its own framing so `Connection: content-length` cannot break message boundaries:
 
 - **Classic and Worker modes (unflushed):** Sets `Content-Length` to the buffered body length.
-- **Classic and Worker modes (streamed with `flush()`):** Uses a valid declared `Content-Length` header when PHP sends one. Otherwise it uses chunked transfer coding on HTTP/1.1, close-delimited on HTTP/1.0, or `DATA` frames on HTTP/2. If the stream ends short of a declared `Content-Length`, Rapira closes HTTP/1.x connections or resets HTTP/2 streams with `INTERNAL_ERROR`. If PHP writes past it, Rapira logs a warning and drops the extra bytes.
-- **Dispatcher mode with declared `Content-Length`:** Uses the declared length. If the body finishes short, Rapira closes HTTP/1.x connections or resets HTTP/2 streams with `INTERNAL_ERROR`. If PHP writes past the declared length, Rapira sends only the bytes that fit, ends the response, and throws `ContentLengthExceededError`.
-- **Dispatcher mode with single final write:** Computes `Content-Length` automatically when the first `writeBody()` or `sendFile()` ends the response before Rapira sends the head. A trailers-only response sends `Content-Length: 0` on HTTP/1.x and ends with trailing `HEADERS` on HTTP/2.
-- **Dispatcher mode streaming or early `flush()`:** Uses chunked transfer coding on HTTP/1.1, close-delimited on HTTP/1.0, or `DATA` frames on HTTP/2.
+- **Classic and Worker modes (streamed with `flush()`):** Uses a valid declared `Content-Length` header when PHP sends one. Otherwise it uses chunked transfer coding on HTTP/1.1, close-delimited on HTTP/1.0, or `DATA` frames on HTTP/2 and HTTP/3. If the stream ends short of a declared `Content-Length`, Rapira closes HTTP/1.x connections, resets HTTP/2 streams with `INTERNAL_ERROR`, or resets HTTP/3 streams with `H3_INTERNAL_ERROR`. If PHP writes past it, Rapira logs a warning and drops the extra bytes.
+- **Dispatcher mode with declared `Content-Length`:** Uses the declared length. If the body finishes short, Rapira closes HTTP/1.x connections, resets HTTP/2 streams with `INTERNAL_ERROR`, or resets HTTP/3 streams with `H3_INTERNAL_ERROR`. If PHP writes past the declared length, Rapira sends only the bytes that fit, ends the response, and throws `ContentLengthExceededError`.
+- **Dispatcher mode with single final write:** Computes `Content-Length` automatically when the first `writeBody()` or `sendFile()` ends the response before Rapira sends the head. A trailers-only response sends `Content-Length: 0` on HTTP/1.x and ends with trailing `HEADERS` on HTTP/2 and HTTP/3.
+- **Dispatcher mode streaming or early `flush()`:** Uses chunked transfer coding on HTTP/1.1, close-delimited on HTTP/1.0, or `DATA` frames on HTTP/2 and HTTP/3.
 
 For `204` and `304` responses, Rapira always removes `Content-Length` and sends no body. For `HEAD` PHP responses, Rapira sends no body and never computes `Content-Length` from discarded output. Rapira keeps a `Content-Length` explicitly declared by PHP unless the status is `204`/`304` or `[http.compress]` applies. For eligible `304` responses and unknown-length `HEAD` responses, `[http.compress]` omits `Content-Encoding` and adds `Vary: Accept-Encoding`. It also weakens strong `ETag` values when the client accepts compression.
 
 For [static files](/docs/static-files/), `HEAD` returns the file length only if Rapira selects the uncompressed response. If Rapira selects compression, it sends `Content-Encoding` and omits `Content-Length`.
 
-Rapira forwards other PHP headers unchanged, including repeated `Set-Cookie`, `Vary`, and `Link` headers. In Classic and Worker modes, invalid response headers are dropped with a `debug` log record while the rest of the response still sends. In Dispatcher mode, HTTP/2 delivers `103 Early Hints` and trailers, while HTTP/1.x drops them.
+Rapira forwards other PHP headers unchanged, including repeated `Set-Cookie`, `Vary`, and `Link` headers. In Classic and Worker modes, invalid response headers are dropped with a `debug` log record while the rest of the response still sends. In Dispatcher mode, HTTP/2 and HTTP/3 deliver `103 Early Hints` and trailers, while HTTP/1.x drops them.
 
-If a worker stops or hits a fatal error after output starts, Rapira cuts HTTP/1.x connections without a terminator. On HTTP/2, it resets only that stream with `INTERNAL_ERROR`. An uncaught Worker-mode exception after output starts does the same, so the client detects the incomplete response.
+If a worker stops or hits a fatal error after output starts, Rapira cuts HTTP/1.x connections without a terminator. On HTTP/2, it resets only that stream with `INTERNAL_ERROR`. On HTTP/3, it resets only that stream with `H3_INTERNAL_ERROR`. An uncaught Worker-mode exception after output starts does the same, so the client detects the incomplete response.
 
 In Classic and Worker modes, `flush()` runs any `header_register_callback()` handler and locks response headers (`headers_sent()` returns `true`). When a client disconnects during a streamed write, `connection_aborted()` returns `1` and Rapira stops PHP unless `ignore_user_abort(true)` is set.
 
@@ -134,13 +148,13 @@ When Rapira rejects a request before PHP sends a response head, it sends an empt
 
 | Status | Cause |
 | --- | --- |
-| `400` | Duplicate `Host`, missing or empty `Host` on HTTP/1.1, missing or mismatched HTTP/2 `:authority` and `Host`, or failed body read. In Dispatcher mode, invalid multipart bodies, repeated `Content-Type` on multipart requests, or duplicate parameter names also return `400`. |
+| `400` | Duplicate `Host`, missing or empty `Host` on HTTP/1.1, missing or mismatched HTTP/2 or HTTP/3 `:authority` and `Host`, or failed body read. In Dispatcher mode, invalid multipart bodies, repeated `Content-Type` on multipart requests, or duplicate parameter names also return `400`. |
 | `408` | Request body stalled past `http.keepalive_timeout_secs`. |
 | `413` | Body exceeds `http.max_body_size_mb` or an `[http.uploads]` limit. |
-| `431` | HTTP/1.x request head exceeds 64 KiB, or HTTP/2 header list exceeds `http.http2.header_list_limit_bytes`. |
+| `431` | HTTP/1.x request head exceeds 64 KiB, HTTP/2 header list exceeds `http.http2.header_list_limit_bytes`, or HTTP/3 header list exceeds `http.http3.header_list_limit_bytes`. |
 | `500` | Dispatcher upload spool failure, compression failure, dropped Dispatcher exchange before head, or PHP failure before head. |
 | `502` | Worker pool stopped or PHP worker exited before sending the response head, or PHP sent a final status below `200` (such as `101`). |
-| `503` | Pool queue stayed full for 30 seconds, or no worker is ready during boot-failure backoff. The 64 MiB request body budget or per-connection HTTP/2 body buffer can also be full. In Dispatcher mode, the budget also covers unread exchanges until `$exchange->getRequest()` runs. |
+| `503` | Pool queue stayed full for 30 seconds, or no worker is ready during boot-failure backoff. The 64 MiB request body budget or per-connection HTTP/2 or HTTP/3 body buffer can also be full. In Dispatcher mode, the budget also covers unread exchanges until `$exchange->getRequest()` runs. |
 
 Classic/Worker `503` responses during boot-failure backoff omit `cache-control: private, no-store` and keep the connection open unless draining. `502` responses for a PHP status below `200` behave the same way.
 

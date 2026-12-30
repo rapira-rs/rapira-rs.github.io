@@ -202,9 +202,9 @@ If the script already handled at least one request, Rapira restarts it on the sa
 | --- | --- | --- |
 | `method` | `string` | Request method, such as `GET`. |
 | `uri` | `string` | Absolute URI, such as `https://example.com/a?b=1`. Scheme is `https` on TLS connections and `http` on plaintext connections; missing authority defaults to the server address. |
-| `target` | `string` | Raw request target on HTTP/1.x (such as `/a?b=1` or an absolute-form URI), `:path` on HTTP/2, or `:authority` on HTTP/2 `CONNECT`. |
-| `authority` | `?string` | `:authority` (or `Host`) on HTTP/2, `Host` on HTTP/1.x, or URI authority on HTTP/1.0 absolute-form; `null` on HTTP/1.0 when absent. |
-| `protocol` | `string` | `HTTP/2`, `HTTP/1.1`, or `HTTP/1.0`. |
+| `target` | `string` | Raw request target on HTTP/1.x (such as `/a?b=1` or an absolute-form URI), `:path` on HTTP/2 and HTTP/3, or `:authority` on HTTP/2 and HTTP/3 `CONNECT`. |
+| `authority` | `?string` | `:authority` (or `Host`) on HTTP/2 and HTTP/3, `Host` on HTTP/1.x, or URI authority on HTTP/1.0 absolute-form; `null` on HTTP/1.0 when absent. |
+| `protocol` | `string` | `HTTP/3`, `HTTP/2`, `HTTP/1.1`, or `HTTP/1.0`. |
 | `headers` | `array<string, list<string>>` | Request headers with lowercase names and lists of values. |
 | `body` | `string` or `Multipart` | Raw body string, or a `Rapira\Http\Multipart` for `multipart/form-data`. |
 | `remote` | `InetAddress` or `UnixAddress` | Client address (`ip`/`port` or `path`). |
@@ -219,8 +219,8 @@ On TLS connections, `Request::$tls` (HTTP) and `Context::$tls` (gRPC) hold a rea
 | Property | Type | Value |
 | --- | --- | --- |
 | `version` | `string` | Negotiated TLS version: `"TLSv1.3"` or `"TLSv1.2"`. |
-| `cipher` | `string` | Negotiated IANA cipher suite name, such as `"TLS_AES_128_GCM_SHA256"`. |
-| `negotiatedProtocol` | `?string` | Negotiated ALPN protocol, such as `"http/1.1"` or `"h2"`, or `null`. |
+| `cipher` | `?string` | Negotiated IANA cipher suite name, such as `"TLS_AES_128_GCM_SHA256"`, or `null` on HTTP/3. |
+| `negotiatedProtocol` | `?string` | Negotiated ALPN protocol, such as `"http/1.1"`, `"h2"`, or `"h3"`, or `null`. |
 | `requestedServerName` | `?string` | Client SNI server name, or `null`. |
 | `certSerial` | `?string` | Client certificate serial number as lowercase hex without leading `0x00` padding, or `null`. |
 | `certOrganization` | `?string` | First non-empty Subject `O` RDN from the client certificate, or `null`. |
@@ -238,10 +238,10 @@ Rapira reads raw bodies and multipart fields into memory before PHP receives the
 
 | Method | Behavior |
 | --- | --- |
-| `writeHead(int $status, array $headers = []): void` | Sets status (`100` to `599`) and headers. Sends `103 Early Hints` immediately on HTTP/2, drops other `1xx` heads and all HTTP/1.x `1xx` heads, and maps `101` to `502`. Final heads send with the first body write, `flush()`, or `writeTrailers()`. |
+| `writeHead(int $status, array $headers = []): void` | Sets status (`100` to `599`) and headers. Sends `103 Early Hints` immediately on HTTP/2 and HTTP/3, drops other `1xx` heads and all HTTP/1.x `1xx` heads, and maps `101` to `502`. Final heads send with the first body write, `flush()`, or `writeTrailers()`. |
 | `writeBody(string $content, bool $eos = true): void` | Writes body bytes. Defaults to status `200` if called without `writeHead()`. Pass `$eos = false` to stream more chunks. |
 | `sendFile(string $path, int $offset = 0, ?int $length = null, bool $eos = true): void` | Streams a file or byte range as body data. See [Send a file](#send-a-file). |
-| `writeTrailers(array $trailers): void` | Finalizes the response after `writeHead()` or a body write. Sends trailing `HEADERS` on HTTP/2 (dropped on `204`, `304`, and `HEAD`) and drops trailers on HTTP/1.x. |
+| `writeTrailers(array $trailers): void` | Finalizes the response after `writeHead()` or a body write. Sends trailing `HEADERS` on HTTP/2 and HTTP/3 (dropped on `204`, `304`, and `HEAD`) and drops trailers on HTTP/1.x. |
 | `flush(): void` | Sends the response head immediately (status `200` if no `writeHead()` ran). |
 | `isFinalized(): bool` | Returns `true` when PHP finalizes the exchange or Rapira detects cancellation. |
 | `isCancelled(): bool` | Returns `true` when Rapira detects cancellation before complete delivery. |

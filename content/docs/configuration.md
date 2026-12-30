@@ -24,7 +24,7 @@ listen = "127.0.0.1:8000"
 server_name = "localhost"             # Optional. Sets SERVER_NAME for PHP.
 server_port = 8000                    # Optional. Defaults to the TCP listen port.
 max_body_size_mb = 8                  # Optional. Returns 413 for larger request bodies.
-write_timeout_secs = 30               # Optional. Closes stalled connections or resets HTTP/2 streams.
+write_timeout_secs = 30               # Optional. Closes stalled connections or resets HTTP/2 or HTTP/3 streams.
 keepalive_timeout_secs = 60           # Optional. Limits idle waits and request reads.
 middleware = ["compress", "static"]   # Optional. Runs outermost-first.
 
@@ -51,6 +51,14 @@ concurrent_streams_limit = 100        # Optional. Max concurrent streams (1..=10
 header_list_limit_bytes = 65536       # Optional. Max HPACK-decoded header list (1..=16777216).
 keepalive_interval_secs = 10          # Optional. Idle PING interval in seconds (1..=86400).
 keepalive_timeout_secs = 10           # Optional. PING response timeout in seconds (1..=86400).
+
+[http.http3]                          # Optional experimental HTTP/3 over QUIC. Requires [http.tls].
+# listen = "0.0.0.0:443"              # Optional UDP bind override. Defaults to the bound TCP address.
+# alt_svc_port = 443                  # Optional Alt-Svc port override. Defaults to the bound UDP port.
+alt_svc_max_age_secs = 86400          # Optional Alt-Svc max-age (0..=31536000). 0 omits Alt-Svc.
+concurrent_streams_limit = 100        # Optional. Max concurrent bidi streams (1..=1024).
+header_list_limit_bytes = 65536       # Optional. Max decoded header list bytes (1..=16777216).
+idle_timeout_secs = 60                # Optional. QUIC idle connection timeout (1..=86400).
 
 [http.sendfile]                       # Optional. Sets the sendFile() root in Dispatcher mode.
 root = "public"                       # Optional. Defaults to the entry script directory.
@@ -158,13 +166,13 @@ Defines the HTTP listener, CGI server identity, body limits, and middleware chai
 | `server_name` | string | `"localhost"` | Value for `$_SERVER['SERVER_NAME']`. |
 | `server_port` | integer | listen port, or `80` for `unix:` | Value for `$_SERVER['SERVER_PORT']`. Set when a proxy uses a different port. |
 | `max_body_size_mb` | integer | `8` | Maximum request body in MiB (minimum `1`). Larger bodies receive `413`. |
-| `write_timeout_secs` | integer | `30` | Maximum stalled write duration (`1` through `86400`) before closing the connection or resetting the HTTP/2 stream with `CANCEL`. |
+| `write_timeout_secs` | integer | `30` | Maximum stalled write duration (`1` through `86400`) before closing the connection, resetting the HTTP/2 stream with `CANCEL`, or resetting the HTTP/3 stream with `H3_REQUEST_CANCELLED`. |
 | `keepalive_timeout_secs` | integer | `60` | Time limit (`1` through `86400`) for idle keep-alive waits, header reads, and gaps between request body frames. A stalled body receives `408` before close. |
 | `middleware` | list of strings | empty | Middleware running before PHP in list order (`"static"`, `"compress"`). Rejects duplicates, unknown names, missing required tables, and unused middleware tables. |
 
 ### The `[http.tls]` table {#http-tls}
 
-Terminates TLS 1.2 or later and optional or required mTLS on TCP listeners. The HTTP listener advertises ALPN `http/1.1` by default, or `h2` and `http/1.1` when `[http.http2]` is configured. Rapira rejects `[http.tls]` on `unix:` listeners at startup.
+Terminates TLS 1.2 or later and optional or required mTLS on TCP listeners. The HTTP listener advertises ALPN `http/1.1` by default, or `h2` and `http/1.1` when `[http.http2]` is configured. When `[http.http3]` is configured, it reuses `[http.tls]` over UDP with TLS 1.3 and ALPN `h3`. Rapira rejects `[http.tls]` on `unix:` listeners at startup.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -190,6 +198,21 @@ Enables HTTP/2 on the HTTP listener. Rapira disables HTTP/2 by default, even whe
 | `keepalive_timeout_secs` | integer | `10` | Seconds to wait for a `PING` answer before closing the connection (`1` through `86400`). |
 
 See [HTTP/2](/docs/http#http2).
+
+### The `[http.http3]` table {#http-http3}
+
+Enables experimental HTTP/3 over QUIC (`h3` `0.0.x`). Rapira disables HTTP/3 by default, even when `[http.tls]` is configured. `[http.http3]` requires `[http.tls]` and rejects `unix:` listeners at startup. It forces TLS 1.3 and ALPN `h3`, and disables 0-RTT early data, QUIC datagrams, and WebTransport.
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `listen` | string | bound TCP address | Optional UDP bind address (`host:port`). Rejects `unix:` sockets. |
+| `alt_svc_port` | integer | bound UDP port | Optional advertised port for `Alt-Svc` (`1` through `65535`). |
+| `alt_svc_max_age_secs` | integer | `86400` | `Alt-Svc` `ma` value in seconds (`0` through `31536000`). Set `0` to omit `Alt-Svc`. |
+| `concurrent_streams_limit` | integer | `100` | Maximum concurrent bidirectional streams per connection (`1` through `1024`). |
+| `header_list_limit_bytes` | integer | `65536` | Maximum decoded request header list size in bytes (`1` through `16777216`). |
+| `idle_timeout_secs` | integer | `60` | Seconds without QUIC packets before closing an idle connection (`1` through `86400`). |
+
+See [HTTP/3](/docs/http#http3).
 
 ### The `[http.static]` table
 
@@ -401,7 +424,7 @@ Controls stderr logging. See [Logging](/docs/logging).
 
 Rapira rejects unknown tables, unknown keys, misplaced keys, and invalid values at startup instead of falling back to defaults. The only open-key tables are `[http.pool.env]`, `[grpc.pool.env]`, `[otel.headers]`, `[kv]` (whose keys name `[kv.<name>]` storage tables with strict per-driver keys), and `[log.targets]`. Pool `env` tables reject empty names, names with `=` or NUL, and values with NUL. `[otel.headers]` requires valid HTTP header names and values. `[log.targets]` accepts target names matching [`[log]`](#log).
 
-Worker counts, body sizes, and upload limits must be at least `1`. Every `*_secs` key and `sweep_interval_sec` accept `1` through `86400`, and `request_terminate_timeout_secs` and `sweep_interval_sec` also accept `0`. Every `*_ms` key accepts `1` through `86400000`.
+Worker counts, body sizes, and upload limits must be at least `1`. Every `*_secs` key and `sweep_interval_sec` accept `1` through `86400`, except `alt_svc_max_age_secs` accepts `0` through `31536000`, and `request_terminate_timeout_secs` and `sweep_interval_sec` also accept `0`. Every `*_ms` key accepts `1` through `86400000`.
 
 > [!WARNING]
 > Rapira reads `rapira.toml` once at startup. Reload signals (`SIGHUP`, `SIGUSR2`) do not reload configuration; restart Rapira after editing `rapira.toml`.

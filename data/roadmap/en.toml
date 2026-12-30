@@ -36,8 +36,8 @@ title = "Kafka, PostgreSQL, and disk queue drivers"
 description = "Extend the `jobs` plugin with Apache Kafka consumer groups, PostgreSQL `SKIP LOCKED` queues, and an embedded disk-backed driver with no external broker."
 
 [items.tls_http2_http3]
-title = "Automatic certificates and HTTP/3"
-description = "Extend native TLS, mTLS, and HTTP/2 support with automatic certificates and a QUIC-based HTTP/3 listener."
+title = "Automatic TLS certificates"
+description = "Extend native TLS, mTLS, HTTP/2, and experimental HTTP/3 support with automatic ACME certificates."
 
 [items.early_hints]
 title = "HTTP/1.1 103 Early Hints"

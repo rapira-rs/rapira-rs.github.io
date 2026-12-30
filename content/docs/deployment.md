@@ -81,7 +81,7 @@ Each Classic request and each Worker or Dispatcher app instance starts in the re
 
 ## Reverse proxy
 
-Rapira can terminate TLS directly with [`[http.tls]`](/docs/configuration#http-tls) or [`[grpc.tls]`](/docs/configuration#grpc-tls). You can also put a [TLS termination proxy](https://en.wikipedia.org/wiki/TLS_termination_proxy) (nginx, Caddy, HAProxy, or a cloud load balancer) in front of Rapira over loopback or a Unix socket:
+Rapira can terminate TLS directly with [`[http.tls]`](/docs/configuration#http-tls) or [`[grpc.tls]`](/docs/configuration#grpc-tls). When you expose [`[http.http3]`](/docs/configuration#http-http3) directly, open the configured UDP port alongside TCP. You can also put a [TLS termination proxy](https://en.wikipedia.org/wiki/TLS_termination_proxy) (nginx, Caddy, HAProxy, or a cloud load balancer) in front of Rapira over loopback or a Unix socket:
 
 ```toml
 [http]
